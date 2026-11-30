@@ -1,0 +1,55 @@
+using Microsoft.EntityFrameworkCore;
+using Planner.Application.Abstractions;
+using Planner.Application.Common;
+using Planner.Domain.Common;
+using Planner.Domain.Entities;
+
+namespace Planner.Application.Settings;
+
+public sealed class SettingsService(IAppDbContext db, IAppClock clock, ICurrentUser currentUser) : IApplicationService
+{
+    public async Task<SettingsDto> GetAsync(CancellationToken ct)
+    {
+        var settings = await db.Settings.FirstOrDefaultAsync(ct);
+        return ToDto(settings ?? Defaults(currentUser.UserId));
+    }
+
+    public async Task<SettingsDto> UpdateAsync(UpdateSettingsRequest request, CancellationToken ct)
+    {
+        var start = request.BulanMulaiRencana!.Value;
+        if (!MonthBounds.IsAllowed(start, clock.CurrentMonth))
+        {
+            throw QueryParsing.Invalid(
+                "bulanMulaiRencana",
+                $"Bulan mulai rencana harus antara {MonthBounds.Min(clock.CurrentMonth)} dan {MonthBounds.Max(clock.CurrentMonth)}.");
+        }
+
+        var settings = await db.Settings.FirstOrDefaultAsync(ct);
+        if (settings is null)
+        {
+            settings = Defaults(currentUser.UserId);
+            db.Settings.Add(settings);
+        }
+
+        settings.SaldoAwal = request.SaldoAwal!.Value;
+        settings.TanggalSaldoAwal = request.TanggalSaldoAwal!.Value;
+        settings.BulanMulaiRencana = start;
+        settings.GajiDefault = request.GajiDefault!.Value;
+        settings.TanggalBatasGaji = request.TanggalBatasGaji!.Value;
+        settings.TargetTabunganPerBulan = request.TargetTabunganPerBulan!.Value;
+        settings.BufferMinimum = request.BufferMinimum!.Value;
+        await db.SaveChangesAsync(ct);
+        return ToDto(settings);
+    }
+
+    private UserSettings Defaults(Guid userId) => new()
+    {
+        UserId = userId,
+        TanggalSaldoAwal = clock.Today,
+        BulanMulaiRencana = clock.CurrentMonth,
+    };
+
+    private static SettingsDto ToDto(UserSettings s) => new(
+        s.SaldoAwal, s.TanggalSaldoAwal, s.BulanMulaiRencana, s.GajiDefault, s.TanggalBatasGaji,
+        s.TargetTabunganPerBulan, s.BufferMinimum, s.Timezone, s.MataUang);
+}

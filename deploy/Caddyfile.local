@@ -1,0 +1,18 @@
+# Caddy lokal: HTTPS dengan CA internal Caddy (browser akan memperingatkan sampai CA-nya dipercaya).
+# Pasangan produksinya ada di deploy/srv/planner.caddy.
+{
+	auto_https disable_redirects
+}
+
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	tls internal
+	reverse_proxy web:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

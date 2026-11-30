@@ -1,0 +1,307 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using ClosedXML.Excel;
+using Microsoft.Extensions.DependencyInjection;
+using Planner.Domain.Common;
+using Planner.Infrastructure.Seeding;
+using Planner.TestSupport;
+
+namespace Planner.IntegrationTests;
+
+public sealed class ExportTests : IClassFixture<ApiFixture>
+{
+    private readonly ApiFactory _factory;
+
+    public ExportTests(ApiFixture fixture)
+    {
+        _factory = fixture.Factory;
+        _factory.Clock.Set(TestClock.Start);
+    }
+
+    private static async Task<string> CsvTextAsync(HttpResponseMessage response)
+    {
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        bytes.Take(3).Should().Equal(0xEF, 0xBB, 0xBF);
+        return new UTF8Encoding(false).GetString(bytes, 3, bytes.Length - 3);
+    }
+
+    [Fact]
+    public async Task Csv_BomHeaderAndFormulaEscaping()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var dec = new YearMonth(2026, 12);
+        var day = new DateOnly(2026, 12, 1);
+        await seed.AddTransactionAsync(_factory, "Kos", day, dec, 2_000_000, "=HYPERLINK(\"http://x\")");
+        await seed.AddTransactionAsync(_factory, "Kos", day, dec, 1, "+62 811");
+        await seed.AddTransactionAsync(_factory, "Kos", day, dec, 2, "-cmd");
+        await seed.AddTransactionAsync(_factory, "Kos", day, dec, 3, "@SUM(A1)");
+        await seed.AddTransactionAsync(_factory, "Kos", day, dec, 4, "a,b \"q\"\nline2");
+        await seed.AddTransactionAsync(_factory, "Kos", day, dec, 5, null);
+
+        var response = await seed.Client.GetAsync("/api/export/transactions.csv");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.ToString().Should().Be("text/csv; charset=utf-8");
+        response.Content.Headers.ContentDisposition!.ToString().Should().Contain("attachment").And.Contain("transaksi-20261201.csv");
+        var text = await CsvTextAsync(response);
+        text.Should().StartWith("tanggal,bulan_anggaran,platform,jenis,nominal,keterangan\r\n");
+        text.Should().EndWith("\r\n");
+        text.Should().Contain("2026-12-01,2026-12,Kos,pengeluaran_rutin,2000000,\"'=HYPERLINK(\"\"http://x\"\")\"\r\n");
+        text.Should().Contain(",1,'+62 811\r\n").And.Contain(",2,'-cmd\r\n").And.Contain(",3,'@SUM(A1)\r\n");
+        text.Should().Contain(",4,\"a,b \"\"q\"\"\nline2\"\r\n");
+        text.Should().Contain(",5,\r\n");
+    }
+
+    [Fact]
+    public async Task Csv_PlatformNameStartingWithFormula_IsNeutralized()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        await seed.AddPlatformAsync(_factory, "=cmd|calc", Jenis.PengeluaranRutin);
+        await seed.AddTransactionAsync(_factory, "=cmd|calc", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 9, null);
+
+        var text = await CsvTextAsync(await seed.Client.GetAsync("/api/export/transactions.csv"));
+
+        text.Should().Contain("2026-12-01,2026-12,'=cmd|calc,pengeluaran_rutin,9,");
+    }
+
+    [Fact]
+    public async Task Csv_RangeFilterAndOwnership()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        await seed.AddTransactionAsync(_factory, "Kos", new DateOnly(2026, 11, 20), new YearMonth(2026, 11), 111, null);
+        await seed.AddTransactionAsync(_factory, "Kos", new DateOnly(2026, 12, 2), new YearMonth(2026, 12), 222, null);
+        await seed.AddTransactionAsync(_factory, "Kos", new DateOnly(2027, 1, 2), new YearMonth(2027, 1), 333, null);
+        var other = await BudgetSeedData.CreateAsync(_factory);
+        await other.AddTransactionAsync(_factory, "Kos", new DateOnly(2026, 12, 2), new YearMonth(2026, 12), 999, null);
+
+        var text = await CsvTextAsync(await seed.Client.GetAsync("/api/export/transactions.csv?from=2026-12&to=2026-12"));
+
+        text.Should().Contain(",222,").And.NotContain(",111,").And.NotContain(",333,").And.NotContain(",999,");
+    }
+
+    [Theory]
+    [InlineData("from=2026-13")]
+    [InlineData("from=2027-01&to=2026-12")]
+    [InlineData("to=abc")]
+    public async Task Csv_InvalidRange_400(string query)
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+
+        var response = await seed.Client.GetAsync($"/api/export/transactions.csv?{query}");
+
+        await response.AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+    }
+
+    [Fact]
+    public async Task Workbook_HasSummaryAndRencanaSheets_Jan2027SaldoMinus()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+
+        var response = await seed.Client.GetAsync("/api/export/workbook.xlsx?mode=proyeksi");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.Content.Headers.ContentDisposition!.ToString().Should().Contain("planner-20261201.xlsx");
+        using var workbook = new XLWorkbook(new MemoryStream(await response.Content.ReadAsByteArrayAsync()));
+        workbook.Worksheets.Select(w => w.Name).Should().Equal("Summary", "Rencana");
+
+        var summary = workbook.Worksheet("Summary");
+        summary.Cell(1, 1).GetString().Should().Be("Bulan");
+        summary.Cell(1, 5).GetString().Should().Be("Total Saldo");
+        var jan = summary.RowsUsed().Single(r => r.Cell(1).GetString() == "2027-01");
+        jan.Cell(5).GetDouble().Should().Be(ExampleData.Jan2027.Saldo);
+        jan.Cell(5).Style.NumberFormat.Format.Should().Be("#,##0");
+        jan.Cell(6).GetString().Should().Be("MINUS");
+        summary.RowsUsed().Count().Should().Be(ExampleData.Rencana.Count + 1);
+
+        var rencana = workbook.Worksheet("Rencana");
+        rencana.Cell(1, 3).GetString().Should().Be("2026-12");
+        var lastColumn = rencana.LastColumnUsed()!.ColumnNumber();
+        rencana.Cell(1, lastColumn).GetString().Should().Be("Total");
+        var paylater = rencana.RowsUsed().Single(r => r.Cell(2).GetString() == "Paylater A");
+        paylater.Cell(1).GetString().Should().Be("Cicilan Utang");
+        paylater.Cell(3).GetDouble().Should().Be(2_450_000);
+        Enumerable.Range(3, lastColumn - 3).Sum(c => paylater.Cell(c).GetDouble()).Should().Be(paylater.Cell(lastColumn).GetDouble());
+        rencana.RowsUsed().Select(r => r.Cell(2).GetString()).Should().NotContain("Pinjol J");
+    }
+
+    [Fact]
+    public async Task Workbook_ArchivedPlatformStillCounted()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        await seed.ArchiveAsync(_factory, "Kartu Kredit B");
+
+        var response = await seed.Client.GetAsync("/api/export/workbook.xlsx?mode=rencana");
+
+        using var workbook = new XLWorkbook(new MemoryStream(await response.Content.ReadAsByteArrayAsync()));
+        var dec = workbook.Worksheet("Summary").RowsUsed().Single(r => r.Cell(1).GetString() == "2026-12");
+        dec.Cell(3).GetDouble().Should().Be(ExampleData.Dec2026.Keluar);
+        workbook.Worksheet("Rencana").RowsUsed().Select(r => r.Cell(2).GetString()).Should().Contain("Kartu Kredit B");
+    }
+
+    [Fact]
+    public async Task Workbook_InvalidMode_400_And_Unauthenticated_401()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+
+        await (await seed.Client.GetAsync("/api/export/workbook.xlsx?mode=zzz")).AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+        await (await _factory.CreateClient().GetAsync("/api/export/workbook.xlsx")).AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+        await (await _factory.CreateClient().GetAsync("/api/export/backup.json")).AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+        await (await _factory.CreateClient().GetAsync("/api/export/transactions.csv")).AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+    }
+
+    [Fact]
+    public async Task Backup_UsesSeedFormat_ManualPlansOnly_NoSecrets()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        await seed.AddTransactionAsync(_factory, "Paylater A", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 2_000_000, "cicil");
+        await seed.MarkPaidAsync(_factory, "Kos", new YearMonth(2026, 12));
+        await seed.Client.PostAsync("/api/scenarios", new
+        {
+            nama = "Opsi",
+            input = new { excludeLoanIds = new[] { seed.Loan1Id } },
+        });
+
+        var response = await seed.Client.GetAsync("/api/export/backup.json");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentDisposition!.ToString().Should().Contain("backup-planner-20261201.json");
+        var raw = await response.Content.ReadAsStringAsync();
+        raw.ToLowerInvariant().Should().NotContain("password").And.NotContain("hash");
+        var body = JsonDocument.Parse(raw).RootElement;
+
+        body.GetProperty("version").GetInt32().Should().Be(1);
+        body.GetProperty("user").EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("email", "name");
+        var settings = body.GetProperty("settings");
+        settings.GetProperty("saldo_awal").GetInt64().Should().Be(ExampleData.SaldoAwal);
+        settings.GetProperty("tanggal_saldo_awal").GetString().Should().Be("2026-11-30");
+        settings.GetProperty("bulan_mulai_rencana").GetString().Should().Be("2026-12");
+        settings.GetProperty("target_tabungan_per_bulan").GetInt64().Should().Be(ExampleData.Target);
+        settings.GetProperty("buffer_minimum").GetInt64().Should().Be(ExampleData.Buffer);
+        settings.GetProperty("gaji_default").GetInt64().Should().Be(ExampleData.GajiDefault);
+        settings.GetProperty("tanggal_batas_gaji").GetInt32().Should().Be(25);
+
+        var platforms = body.GetProperty("platforms").EnumerateArray().ToList();
+        platforms.Should().HaveCount(ExampleData.Counts.GetProperty("platforms").GetInt32());
+        platforms.Count(p => p.GetProperty("is_active").GetBoolean()).Should().Be(ExampleData.Counts.GetProperty("platformsActive").GetInt32());
+        platforms.Single(p => p.GetProperty("name").GetString() == "Biaya hidup").GetProperty("aliases")[0].GetString().Should().Be("Needs");
+        platforms.Single(p => p.GetProperty("name").GetString() == "Kos").GetProperty("jenis").GetString().Should().Be("pengeluaran_rutin");
+
+        var loans = body.GetProperty("loans").EnumerateArray().ToList();
+        loans.Should().HaveCount(2);
+        loans.ForEach(l => Guid.TryParse(l.GetProperty("id").GetString(), out _).Should().BeTrue());
+        var loan1 = loans.Single(l => l.GetProperty("nama").GetString() == "Pinjaman Bank H");
+        loan1.GetProperty("tipe").GetString().Should().Be("institusi");
+        loan1.GetProperty("status").GetString().Should().Be("aktif");
+        loan1.GetProperty("platform_cair").GetString().Should().Be("Pinjaman cair");
+        loan1.GetProperty("platform_cicilan").GetString().Should().Be("Pinjaman Bank H");
+        loan1.GetProperty("cicilan").GetInt64().Should().Be(ExampleData.Loan1Cicilan);
+        loan1.GetProperty("tenor_bulan").GetInt32().Should().Be(12);
+        loan1.GetProperty("bulan_cicilan_pertama").GetString().Should().Be("2027-01");
+        var loan2 = loans.Single(l => l.GetProperty("nama").GetString() == "Pinjam ke teman");
+        loan2.GetProperty("status").GetString().Should().Be("rencana");
+        loan2.GetProperty("total_kembali").GetInt64().Should().Be(ExampleData.Loan2TotalKembali);
+        loan2.GetProperty("jadwal_kembali")[0].GetProperty("bulan").GetString().Should().Be("2027-02");
+        loan2.GetProperty("jadwal_kembali")[0].GetProperty("nominal").GetInt64().Should().Be(ExampleData.Loan2TotalKembali);
+
+        var plans = body.GetProperty("plans");
+        plans.EnumerateObject().Sum(p => p.Value.EnumerateObject().Count()).Should().Be(ExampleData.Counts.GetProperty("manualPlanItems").GetInt32());
+        plans.TryGetProperty("Pinjaman cair", out _).Should().BeFalse();
+        plans.GetProperty("Paylater A").GetProperty("2026-12").GetInt64().Should().Be(2_450_000);
+
+        var transactions = body.GetProperty("transactions");
+        transactions.GetArrayLength().Should().Be(1);
+        transactions[0].GetProperty("platform").GetString().Should().Be("Paylater A");
+        transactions[0].GetProperty("tanggal").GetString().Should().Be("2026-12-01");
+        transactions[0].GetProperty("bulan_anggaran").GetString().Should().Be("2026-12");
+        transactions[0].GetProperty("nominal").GetInt64().Should().Be(2_000_000);
+        transactions[0].GetProperty("keterangan").GetString().Should().Be("cicil");
+        Guid.TryParse(transactions[0].GetProperty("id").GetString(), out _).Should().BeTrue();
+
+        var adjustments = body.GetProperty("bill_adjustments");
+        adjustments.GetArrayLength().Should().Be(1);
+        adjustments[0].GetProperty("platform").GetString().Should().Be("Kos");
+        adjustments[0].GetProperty("bulan").GetString().Should().Be("2026-12");
+
+        var scenarios = body.GetProperty("scenarios");
+        scenarios.GetArrayLength().Should().Be(1);
+        scenarios[0].GetProperty("nama").GetString().Should().Be("Opsi");
+        scenarios[0].GetProperty("input").GetProperty("excludeLoanIds")[0].GetGuid().Should().Be(seed.Loan1Id);
+
+        var legacy = body.GetProperty("legacy");
+        legacy.EnumerateObject().Should().HaveCount(ExampleData.Counts.GetProperty("legacyMonths").GetInt32());
+        var first = ExampleData.Expected.GetProperty("legacy")[0];
+        var jun = legacy.GetProperty(first.GetProperty("bulan").GetString()!);
+        jun.GetProperty("status").GetString().Should().Be("lunas");
+        jun.GetProperty("pendapatan_bersih").GetInt64().Should().Be(first.GetProperty("pendapatanBersih").GetInt64());
+        jun.GetProperty("pendapatan_rumus").ValueKind.Should().Be(JsonValueKind.Null);
+        jun.GetProperty("needs").ValueKind.Should().Be(JsonValueKind.Null);
+        jun.GetProperty("total_cicilan").GetInt64().Should().Be(first.GetProperty("totalCicilan").GetInt64());
+        jun.GetProperty("cicilan").GetProperty("Pinjol J").GetInt64().Should().Be(1_200_000);
+        legacy.GetProperty("2026-09").GetProperty("cicilan").GetProperty("Pinjol C").GetInt64().Should().Be(1_500_000);
+    }
+
+    [Fact]
+    public async Task Backup_IsPerUser()
+    {
+        var owner = await BudgetSeedData.CreateAsync(_factory);
+        await owner.AddTransactionAsync(_factory, "Kos", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 777, null);
+        var other = await _factory.LoggedInClientAsync();
+
+        var body = await (await other.GetAsync("/api/export/backup.json")).ReadJsonAsync();
+
+        body.GetProperty("platforms").GetArrayLength().Should().Be(0);
+        body.GetProperty("transactions").GetArrayLength().Should().Be(0);
+        body.GetProperty("legacy").EnumerateObject().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Backup_RoundTrip_ReimportGivesSameSummary()
+    {
+        var source = await BudgetSeedData.CreateAsync(_factory);
+        await source.AddTransactionAsync(_factory, "Paylater A", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 2_000_000, "cicil");
+        await source.AddTransactionAsync(_factory, "Gaji", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 100_000);
+        await source.MarkPaidAsync(_factory, "Kos", new YearMonth(2026, 12));
+        var backup = await (await source.Client.GetAsync("/api/export/backup.json")).Content.ReadAsStringAsync();
+
+        // Restore targets a fresh database: the importer reuses the backup's loan and transaction ids as primary keys.
+        await using var fresh = new ApiFactory(await PostgresFixture.CreateDatabaseAsync());
+        fresh.Clock.Set(TestClock.Start);
+        var email = $"{Guid.NewGuid():N}@planner.test";
+        using (var scope = fresh.Services.CreateScope())
+        {
+            var report = await scope.ServiceProvider.GetRequiredService<SeedImporter>()
+                .ImportAsync(SeedDocument.Parse(backup), email, ApiFactory.DefaultPassword, null, false, CancellationToken.None);
+            report.Platforms.Should().Be(ExampleData.Counts.GetProperty("platforms").GetInt32());
+            report.PlanItems.Should().Be(ExampleData.Counts.GetProperty("planItems").GetInt32());
+            report.Loans.Should().Be(2);
+            report.LegacyMonths.Should().Be(ExampleData.Counts.GetProperty("legacyMonths").GetInt32());
+            report.Transactions.Should().Be(2);
+        }
+
+        var restored = fresh.CreateClient();
+        (await restored.LoginAsync(email, ApiFactory.DefaultPassword)).StatusCode.Should().Be(HttpStatusCode.OK);
+        foreach (var path in new[] { "/api/summary?mode=rencana", "/api/summary?mode=realisasi", "/api/summary?mode=proyeksi", "/api/history" })
+        {
+            var expected = (await (await source.Client.GetAsync(path)).ReadJsonAsync()).GetRawText();
+            var actual = (await (await restored.GetAsync(path)).ReadJsonAsync()).GetRawText();
+            if (path.StartsWith("/api/history", StringComparison.Ordinal))
+            {
+                Normalize(actual).Should().Be(Normalize(expected), path);
+            }
+            else
+            {
+                actual.Should().Be(expected, path);
+            }
+        }
+
+        var dashboard = await (await restored.GetAsync("/api/dashboard")).ReadJsonAsync();
+        dashboard.GetProperty("saldoSekarang").GetInt64().Should().Be(ExampleData.SaldoAwal + 100_000 - 2_000_000);
+        dashboard.GetProperty("tagihan").GetProperty("lunas").GetInt32().Should().Be(1);
+    }
+
+    // History items carry per-user platform ids; only names and amounts must survive a restore.
+    private static string Normalize(string json) =>
+        System.Text.RegularExpressions.Regex.Replace(json, "\"platformId\":\"[0-9a-f-]+\",?", "");
+}

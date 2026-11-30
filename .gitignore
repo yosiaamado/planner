@@ -1,0 +1,37 @@
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+playwright-report/
+test-results/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Data pribadi (angka asli): hanya lokal, tidak boleh masuk git atau image.
+# Yang tetap di-commit: seed/seed.example.json, tools/, tests/fixtures/.
+seed/seed.json
+seed/expected.local.json
+docs/PRD_Debt_Planner.md
+docs/Seed_Data_Debt_Planner.md
+docs/specs/debt-planner.md
+.claude/

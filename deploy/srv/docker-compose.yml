@@ -1,0 +1,80 @@
+# Stack Planner (satu stack pribadi, BUKAN cetakan per klien) di /srv/planner.
+#
+#   cd /srv/planner && docker compose up -d
+#
+# Pembagian network sama seperti stack lain: `internal` privat, `dbnet` hanya untuk api,
+# `edge` hanya untuk web (api sengaja tidak ikut edge — lihat README infra, "Pembagian network").
+# Caddy memanggil planner_web:3000 lewat network edge; port tidak dipublish.
+
+name: planner
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    image: ghcr.io/yosiaamado/planner-api:${IMAGE_TAG:?IMAGE_TAG kosong di .env}
+    container_name: planner_api
+    restart: unless-stopped
+    env_file: .env.api
+    environment:
+      # Hanya subnet `internal` (peer = container web) yang boleh mengirim X-Real-IP; container
+      # stack lain di dbnet tidak. Nilainya dari .env supaya selalu sama dengan network di bawah.
+      ReverseProxy__TrustedNetworks: ${PLANNER_SUBNET:?PLANNER_SUBNET kosong di .env}
+    networks:
+      - internal
+      - dbnet
+    logging: *default-logging
+    <<: *hardening
+
+  web:
+    image: ghcr.io/yosiaamado/planner-web:${IMAGE_TAG:?IMAGE_TAG kosong di .env}
+    container_name: planner_web
+    restart: unless-stopped
+    env_file: .env.web
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    logging: *default-logging
+    <<: *hardening
+
+  # Impor data awal (sekali). Data asli TIDAK ada di image: taruh seed.json di /srv/planner/seed/
+  # (chown 1654:1654 = user `app` di image, chmod 600, tidak di git), jalankan, lalu hapus filenya.
+  #   SEED_USER_EMAIL=... SEED_USER_PASSWORD=... docker compose --profile tools run --rm seed
+  seed:
+    profiles: [tools]
+    image: ghcr.io/yosiaamado/planner-api:${IMAGE_TAG:?IMAGE_TAG kosong di .env}
+    env_file: .env.api
+    environment:
+      SEED_USER_EMAIL:
+      SEED_USER_PASSWORD:
+      SEED_USER_NAME:
+    command: ["seed", "--file", "/app/seed/seed.json"]
+    restart: "no"
+    volumes:
+      - ./seed:/app/seed:ro
+    networks:
+      - internal
+      - dbnet
+    <<: *hardening
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: ${PLANNER_SUBNET:?PLANNER_SUBNET kosong di .env}
+  edge:
+    external: true
+  dbnet:
+    external: true

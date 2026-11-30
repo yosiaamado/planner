@@ -1,0 +1,220 @@
+using Planner.Domain.Common;
+
+namespace Planner.Domain.Calculation;
+
+public static class CashflowEngine
+{
+    public const int MaxMonths = 1200;
+    private const int ProjectionMonthsAhead = 12;
+
+    public static CashflowResult Compute(CashflowInput input)
+    {
+        var jenisById = input.Platforms.ToDictionary(p => p.Id, p => p.Jenis);
+        var plan = GroupByMonth(input.Plans, jenisById);
+        var real = input.Mode == CashflowMode.Rencana
+            ? new Dictionary<YearMonth, Dictionary<Guid, long>>()
+            : GroupByMonth(input.Actuals, jenisById);
+
+        var cicilanByMonth = new Dictionary<YearMonth, long>();
+        YearMonth? lastCicilanMonth = null;
+        foreach (var (month, cells) in plan)
+        {
+            long sum = 0;
+            foreach (var (platformId, nominal) in cells)
+            {
+                if (jenisById[platformId] != Jenis.CicilanUtang)
+                {
+                    continue;
+                }
+
+                sum += nominal;
+                if (nominal > 0 && (lastCicilanMonth is null || month > lastCicilanMonth.Value))
+                {
+                    lastCicilanMonth = month;
+                }
+            }
+
+            if (sum != 0)
+            {
+                cicilanByMonth[month] = sum;
+            }
+        }
+
+        var start = input.StartMonth;
+        var lastAllowed = start.AddMonths(MaxMonths - 1);
+        var end = input.CurrentMonth.AddMonths(ProjectionMonthsAhead);
+        if (lastCicilanMonth is { } last && last > end)
+        {
+            end = last;
+        }
+
+        // Stored data can fall outside the window after bulan_mulai_rencana changes; clamp instead of failing.
+        if (end > lastAllowed)
+        {
+            end = lastAllowed;
+        }
+
+        if (input.RequestedEnd is { } requested && requested > end)
+        {
+            if (requested > lastAllowed)
+            {
+                throw new CashflowRangeException(start.MonthsUntil(requested) + 1);
+            }
+
+            end = requested;
+        }
+
+        if (end < start)
+        {
+            end = start;
+        }
+
+        var count = start.MonthsUntil(end) + 1;
+
+        var masuk = new long[count];
+        var keluar = new long[count];
+        var saldo = new long[count];
+        var byJenis = new Dictionary<Jenis, long>[count];
+        var byPlatform = new Dictionary<Guid, long>[count];
+        var ids = new HashSet<Guid>();
+        var running = input.SaldoAwal;
+
+        for (var i = 0; i < count; i++)
+        {
+            var month = start.AddMonths(i);
+            plan.TryGetValue(month, out var planCells);
+            real.TryGetValue(month, out var realCells);
+            ids.Clear();
+            if (input.Mode != CashflowMode.Realisasi && planCells is not null)
+            {
+                ids.UnionWith(planCells.Keys);
+            }
+
+            if (input.Mode != CashflowMode.Rencana && realCells is not null)
+            {
+                ids.UnionWith(realCells.Keys);
+            }
+
+            var jenisTotals = new Dictionary<Jenis, long>
+            {
+                [Jenis.Pemasukan] = 0,
+                [Jenis.PemasukanTambahan] = 0,
+                [Jenis.PengeluaranRutin] = 0,
+                [Jenis.CicilanUtang] = 0,
+            };
+            var platformTotals = new Dictionary<Guid, long>();
+            foreach (var platformId in ids)
+            {
+                var planned = planCells?.GetValueOrDefault(platformId) ?? 0;
+                var actual = realCells?.GetValueOrDefault(platformId) ?? 0;
+                var value = ValueOf(input, month, platformId, planned, actual);
+                if (value == 0)
+                {
+                    continue;
+                }
+
+                platformTotals[platformId] = value;
+                jenisTotals[jenisById[platformId]] += value;
+            }
+
+            masuk[i] = jenisTotals[Jenis.Pemasukan] + jenisTotals[Jenis.PemasukanTambahan];
+            keluar[i] = jenisTotals[Jenis.PengeluaranRutin] + jenisTotals[Jenis.CicilanUtang];
+            running += masuk[i] - keluar[i];
+            saldo[i] = running;
+            byJenis[i] = jenisTotals;
+            byPlatform[i] = platformTotals;
+        }
+
+        var aman = new long[count];
+        var suffixMin = long.MaxValue;
+        for (var i = count - 1; i >= 0; i--)
+        {
+            suffixMin = Math.Min(suffixMin, saldo[i]);
+            aman[i] = Math.Max(0, suffixMin);
+        }
+
+        var cicilanAhead = 0L;
+        foreach (var (month, sum) in cicilanByMonth)
+        {
+            if (month > end)
+            {
+                cicilanAhead += sum;
+            }
+        }
+
+        var months = new MonthResult[count];
+        for (var i = count - 1; i >= 0; i--)
+        {
+            var month = start.AddMonths(i);
+            var expected = i == 0 ? aman[0] : aman[i] - aman[i - 1];
+            months[i] = new MonthResult(
+                month,
+                masuk[i],
+                keluar[i],
+                masuk[i] - keluar[i],
+                saldo[i],
+                aman[i],
+                expected,
+                Math.Min(expected, input.TargetTabungan),
+                cicilanAhead,
+                StatusOf(saldo[i], input.BufferMinimum),
+                byJenis[i],
+                byPlatform[i]);
+            cicilanAhead += cicilanByMonth.GetValueOrDefault(month);
+        }
+
+        return new CashflowResult(start, end, months);
+    }
+
+    private static MonthStatus StatusOf(long saldo, long buffer) =>
+        saldo < 0 ? MonthStatus.Minus : saldo < buffer ? MonthStatus.DiBawahBuffer : MonthStatus.Aman;
+
+    private static long ValueOf(CashflowInput input, YearMonth month, Guid platformId, long planned, long actual)
+    {
+        switch (input.Mode)
+        {
+            case CashflowMode.Rencana:
+                return planned;
+            case CashflowMode.Realisasi:
+                return actual;
+            case CashflowMode.Proyeksi:
+                if (month < input.CurrentMonth)
+                {
+                    return actual;
+                }
+
+                if (month == input.CurrentMonth)
+                {
+                    return input.PaidAdjustments.Contains((platformId, month)) ? actual : Math.Max(actual, planned);
+                }
+
+                return planned;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(input), input.Mode, "Mode tidak dikenal.");
+        }
+    }
+
+    private static Dictionary<YearMonth, Dictionary<Guid, long>> GroupByMonth(
+        IReadOnlyList<MonthAmount> amounts,
+        Dictionary<Guid, Jenis> jenisById)
+    {
+        var grouped = new Dictionary<YearMonth, Dictionary<Guid, long>>();
+        foreach (var amount in amounts)
+        {
+            if (!jenisById.ContainsKey(amount.PlatformId))
+            {
+                throw new ArgumentException($"Platform {amount.PlatformId} tidak ada di daftar platform input.", nameof(amounts));
+            }
+
+            if (!grouped.TryGetValue(amount.Month, out var cells))
+            {
+                cells = [];
+                grouped[amount.Month] = cells;
+            }
+
+            cells[amount.PlatformId] = cells.GetValueOrDefault(amount.PlatformId) + amount.Nominal;
+        }
+
+        return grouped;
+    }
+}

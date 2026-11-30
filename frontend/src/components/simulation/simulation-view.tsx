@@ -1,0 +1,211 @@
+"use client";
+
+import { Calculator, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { describeError } from "@/lib/api/errors";
+import { usePlatforms } from "@/lib/api/platforms";
+import { useSettings } from "@/lib/api/settings";
+import { MAX_SCENARIOS, useLoanOptions, useRunSimulation, useSaveScenario, type SavedScenario, type ScenarioInput, type ScenarioResult } from "@/lib/api/simulation";
+import { addMonths, monthOf, todayJakarta } from "@/lib/month";
+import { cn } from "@/lib/utils";
+import { ApplySheet } from "./apply-sheet";
+import { BreakEvenCard } from "./break-even-card";
+import { SavedScenarios } from "./saved-scenarios";
+import { draftToInput, findThr, inputToDraft, newDraft, type Draft } from "./scenario-draft";
+import { ScenarioForm } from "./scenario-form";
+import { ScenarioResults } from "./scenario-results";
+
+const MONTH_SPAN = 36;
+
+type Ran = { results: ScenarioResult[]; inputs: ScenarioInput[]; names: string[]; signature: string };
+
+export function SimulationView() {
+  const [currentMonth] = useState(() => monthOf(todayJakarta()));
+  const [drafts, setDrafts] = useState<Draft[]>(() => [newDraft(0, monthOf(todayJakarta()))]);
+  const [activeId, setActiveId] = useState(drafts[0].id);
+  const [ran, setRan] = useState<Ran | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [applyIndex, setApplyIndex] = useState<number | null>(null);
+
+  const settings = useSettings();
+  const platformsQ = usePlatforms(false);
+  const loansQ = useLoanOptions();
+  const run = useRunSimulation();
+  const save = useSaveScenario();
+
+  const platforms = platformsQ.data ?? [];
+  const thrId = findThr(platforms)?.id;
+  const months = Array.from({ length: MONTH_SPAN }, (_, i) => addMonths(currentMonth, i));
+  const active = drafts.find((d) => d.id === activeId) ?? drafts[0];
+  const atLimit = drafts.length >= MAX_SCENARIOS;
+
+  const signature = JSON.stringify(drafts.map((d) => draftToInput(d, { thrPlatformId: thrId })));
+  const stale = ran !== null && ran.signature !== signature;
+
+  function patch(id: string, p: Partial<Draft>) {
+    setDrafts((list) => list.map((d) => (d.id === id ? { ...d, ...p } : d)));
+    setErrors((e) => (id in e ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== id)) : e));
+  }
+
+  function add(d?: Draft) {
+    if (atLimit) return;
+    const next = d ?? newDraft(drafts.length, currentMonth);
+    setDrafts((list) => [...list, next]);
+    setActiveId(next.id);
+  }
+
+  function remove(id: string) {
+    if (drafts.length <= 1) return;
+    const rest = drafts.filter((d) => d.id !== id);
+    setDrafts(rest);
+    if (activeId === id) setActiveId(rest[0].id);
+    setRan(null);
+  }
+
+  function submit() {
+    const built = drafts.map((d) => ({ d, r: draftToInput(d, { thrPlatformId: thrId }) }));
+    const bad = built.filter((b) => !b.r.ok);
+    if (bad.length > 0) {
+      setErrors(Object.fromEntries(bad.map((b) => [b.d.id, b.r.ok ? "" : b.r.error])));
+      setActiveId(bad[0].d.id);
+      return;
+    }
+    setErrors({});
+    const inputs = built.map((b) => (b.r.ok ? b.r.input : (undefined as never)));
+    run.mutate(inputs, {
+      onSuccess: ({ results }) => setRan({ results, inputs, names: drafts.map((d) => d.nama.trim()), signature }),
+    });
+  }
+
+  function saveScenario(i: number) {
+    if (!ran) return;
+    save.mutate(
+      { nama: ran.names[i], input: ran.inputs[i] },
+      { onSuccess: () => toast.success(`${ran.names[i]} tersimpan`), onError: (e) => toast.error(describeError(e)) },
+    );
+  }
+
+  function loadSaved(s: SavedScenario) {
+    add(inputToDraft(s.input, s.nama, drafts.length, currentMonth, thrId));
+  }
+
+  const buffer = settings.data?.bufferMinimum;
+  const activeError = errors[active.id];
+
+  return (
+    <div className="space-y-4">
+      <header>
+        <p className="text-xs font-medium uppercase tracking-wider text-muted">Tidak mengubah data asli</p>
+        <h1 className="text-2xl font-semibold">Simulasi</h1>
+        <p className="mt-1 max-w-xl text-sm text-muted">Coba sampai {MAX_SCENARIOS} skenario pinjaman berdampingan dan lihat dampaknya pada saldo tiap bulan.</p>
+      </header>
+
+      <SavedScenarios canLoad={!atLimit} onLoad={loadSaved} />
+
+      <section aria-label="Skenario" className="rounded-2xl border border-border bg-surface p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="Skenario" className="flex min-w-0 flex-1 flex-wrap gap-2">
+            {drafts.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="tab"
+                id={`tab-${d.id}`}
+                aria-selected={d.id === active.id}
+                aria-controls={`panel-${d.id}`}
+                onClick={() => setActiveId(d.id)}
+                className={cn(
+                  "min-h-11 max-w-44 truncate rounded-lg px-4 text-sm font-semibold transition-colors duration-150",
+                  d.id === active.id ? "bg-accent-soft text-accent-text" : "text-muted hover:bg-surface-2 hover:text-text",
+                  errors[d.id] && "ring-2 ring-danger",
+                )}
+              >
+                {d.nama.trim() || "Tanpa nama"}
+              </button>
+            ))}
+          </div>
+          <Button variant="secondary" onClick={() => add()} disabled={atLimit}>
+            <Plus className="size-4" aria-hidden />
+            Tambah skenario
+          </Button>
+        </div>
+        {atLimit ? <p className="mt-2 text-xs text-muted">Maksimal {MAX_SCENARIOS} skenario. Hapus satu untuk menambah yang baru.</p> : null}
+
+        <div role="tabpanel" id={`panel-${active.id}`} aria-labelledby={`tab-${active.id}`} className="mt-5 border-t border-border pt-5">
+          <ScenarioForm
+            draft={active}
+            onChange={(p) => patch(active.id, p)}
+            loans={loansQ.data ?? []}
+            platforms={platforms}
+            months={months}
+            currentMonth={currentMonth}
+            bufferMinimum={buffer ?? 0}
+            build={(opts) => draftToInput(active, { thrPlatformId: thrId, ...opts })}
+          />
+          {drafts.length > 1 ? (
+            <Button variant="ghost" className="mt-4 text-danger" onClick={() => remove(active.id)}>
+              <Trash2 className="size-4" aria-hidden />
+              Hapus {active.nama.trim() || "skenario ini"}
+            </Button>
+          ) : null}
+        </div>
+
+        {activeError ? (
+          <p role="alert" className="mt-4 rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
+            {activeError}
+          </p>
+        ) : null}
+        {Object.keys(errors).length > 1 ? <p className="mt-2 text-xs text-danger">Skenario bertanda merah masih perlu dilengkapi.</p> : null}
+
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Button onClick={submit} disabled={run.isPending || !settings.data} className="sm:min-w-56">
+            <Calculator className="size-4" aria-hidden />
+            {run.isPending ? "Menghitung…" : `Hitung ${drafts.length > 1 ? `${drafts.length} skenario` : "simulasi"}`}
+          </Button>
+          {!settings.data && !settings.isError ? <span className="text-xs text-muted">Memuat pengaturan…</span> : null}
+          {settings.isError ? <span className="text-xs text-danger">Pengaturan belum termuat, buffer tidak diketahui. Muat ulang halaman.</span> : null}
+        </div>
+        {run.isError ? (
+          <p role="alert" className="mt-3 text-sm font-medium text-danger">
+            Simulasi gagal. {describeError(run.error)}
+          </p>
+        ) : null}
+      </section>
+
+      {ran && buffer !== undefined ? (
+        <div className={cn("space-y-4 transition-opacity duration-150", run.isPending && "opacity-60")}>
+          {stale ? (
+            <p role="status" className="rounded-xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
+              Isian berubah sejak hitungan terakhir. Tekan Hitung untuk memperbarui hasil.
+            </p>
+          ) : null}
+          <ScenarioResults
+            results={ran.results}
+            names={ran.names}
+            buffer={buffer}
+            stale={stale}
+            canApply={ran.inputs.map((i) => i.loans.length > 0)}
+            onSave={saveScenario}
+            onApply={setApplyIndex}
+            saving={save.isPending}
+          />
+        </div>
+      ) : null}
+
+      <BreakEvenCard />
+
+      {ran && applyIndex !== null && ran.inputs[applyIndex] ? (
+        <ApplySheet
+          open
+          onOpenChange={(o) => !o && setApplyIndex(null)}
+          name={ran.names[applyIndex]}
+          input={ran.inputs[applyIndex]}
+          loan={ran.results[applyIndex]?.loans[0]}
+          platforms={platforms}
+        />
+      ) : null}
+    </div>
+  );
+}

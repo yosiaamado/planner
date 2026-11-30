@@ -1,0 +1,65 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "./client";
+import { queryKeys } from "./query-keys";
+import type { Jenis } from "./types";
+
+export type Platform = {
+  id: string;
+  name: string;
+  jenis: Jenis;
+  aliases: string[];
+  isActive: boolean;
+  sortOrder: number;
+  warna: string | null;
+  catatan: string | null;
+  hasData: boolean;
+  recentUseCount: number;
+};
+
+export type PlatformInput = {
+  name: string;
+  jenis: Jenis;
+  aliases?: string[];
+  warna?: string | null;
+  catatan?: string | null;
+  sortOrder?: number;
+};
+
+export function usePlatforms(includeArchived = false) {
+  return useQuery({
+    queryKey: queryKeys.platforms(includeArchived),
+    queryFn: () => apiFetch<Platform[]>(`/api/platforms?includeArchived=${includeArchived}`),
+    staleTime: 5 * 60_000,
+  });
+}
+
+function useInvalidatePlatforms() {
+  const qc = useQueryClient();
+  return () => Promise.all(["platforms", "plans", "summary", "summary-platforms", "bills", "dashboard"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+}
+
+export function useSavePlatform(editId?: string) {
+  const invalidate = useInvalidatePlatforms();
+  return useMutation({
+    mutationFn: (body: PlatformInput) =>
+      editId ? apiFetch<Platform>(`/api/platforms/${editId}`, { method: "PUT", json: body }) : apiFetch<Platform>("/api/platforms", { method: "POST", json: body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useArchivePlatform() {
+  const invalidate = useInvalidatePlatforms();
+  return useMutation({
+    mutationFn: ({ id, archive }: { id: string; archive: boolean }) =>
+      apiFetch<Platform>(`/api/platforms/${id}/${archive ? "archive" : "unarchive"}`, { method: "POST" }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeletePlatform() {
+  const invalidate = useInvalidatePlatforms();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(`/api/platforms/${id}`, { method: "DELETE" }),
+    onSuccess: invalidate,
+  });
+}

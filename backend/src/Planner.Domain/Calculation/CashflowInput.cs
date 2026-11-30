@@ -1,0 +1,20 @@
+using Planner.Domain.Common;
+
+namespace Planner.Domain.Calculation;
+
+public sealed record PlatformRef(Guid Id, string Name, Jenis Jenis, bool IsVirtual = false);
+
+public sealed record MonthAmount(Guid PlatformId, YearMonth Month, long Nominal);
+
+public sealed record CashflowInput(
+    YearMonth StartMonth,
+    YearMonth CurrentMonth,
+    YearMonth? RequestedEnd,
+    long SaldoAwal,
+    long BufferMinimum,
+    long TargetTabungan,
+    CashflowMode Mode,
+    IReadOnlyList<PlatformRef> Platforms,
+    IReadOnlyList<MonthAmount> Plans,
+    IReadOnlyList<MonthAmount> Actuals,
+    IReadOnlySet<(Guid PlatformId, YearMonth Month)> PaidAdjustments);

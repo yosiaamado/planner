@@ -1,0 +1,12 @@
+# /srv/edge/sites/planner.caddy (tidak ter-track git di repo infra: isinya keadaan server).
+# Setelah ditulis: docker exec caddy caddy reload --config /etc/caddy/conf/Caddyfile
+planner.dozlab.tech {
+	import common
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
+	}
+	reverse_proxy planner_web:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

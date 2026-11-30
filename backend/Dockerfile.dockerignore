@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/TestResults/
+backend/tests/
+backend/Dockerfile*
+.git/
+.github/
+.claude/
+.env
+.env.*
+frontend/
+seed/
+tools/
+docs/
+deploy/
+**/*.user
+**/.vs/

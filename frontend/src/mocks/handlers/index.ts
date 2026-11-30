@@ -1,0 +1,29 @@
+import { accountHandlers } from "./account";
+import { authHandlers } from "./auth";
+import { billsHandlers } from "./bills";
+import { dashboardHandlers } from "./dashboard";
+import { exportHandlers } from "./export";
+import { historyHandlers } from "./history";
+import { loansHandlers } from "./loans";
+import { plansHandlers } from "./plans";
+import { platformsHandlers } from "./platforms";
+import { settingsHandlers } from "./settings";
+import { simulationHandlers } from "./simulation";
+import { summaryHandlers } from "./summary";
+import { transactionsHandlers } from "./transactions";
+
+export const handlers = [
+  ...authHandlers,
+  ...accountHandlers,
+  ...settingsHandlers,
+  ...dashboardHandlers,
+  ...transactionsHandlers,
+  ...platformsHandlers,
+  ...billsHandlers,
+  ...plansHandlers,
+  ...loansHandlers,
+  ...summaryHandlers,
+  ...simulationHandlers,
+  ...historyHandlers,
+  ...exportHandlers,
+];

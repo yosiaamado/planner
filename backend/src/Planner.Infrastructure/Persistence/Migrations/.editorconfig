@@ -1,0 +1,4 @@
+[*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
+dotnet_style_namespace_match_folder = false

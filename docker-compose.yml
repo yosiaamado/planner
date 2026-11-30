@@ -1,0 +1,145 @@
+# Menjalankan Planner secara lokal, mirip produksi: postgres -> api -> web -> caddy (HTTPS).
+#
+#   cp .env.example .env     # isi POSTGRES_PASSWORD, lalu
+#   docker compose up --build
+#   buka https://localhost   (CA internal Caddy: peringatan sertifikat di browser itu normal)
+#
+# Hanya caddy yang membuka port ke host; api dan web tidak dipublish.
+
+name: planner
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      POSTGRES_DB: planner
+      POSTGRES_USER: planner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi di .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planner -d planner"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+    networks: [net]
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: planner-api:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=planner;Username=planner;Password=${POSTGRES_PASSWORD}"
+      App__PublicOrigin: ${PUBLIC_ORIGIN:-https://localhost}
+      Auth__CookieName: ${AUTH_COOKIE_NAME:-dp_session}
+      Auth__CookieSecure: ${AUTH_COOKIE_SECURE:-true}
+      Auth__RefreshAfterHours: ${AUTH_REFRESH_AFTER_HOURS:-24}
+      # Hanya subnet network ini (peer = container web); tidak seluruh RFC1918.
+      ReverseProxy__TrustedNetworks: ${PLANNER_SUBNET:-172.29.250.0/24}
+      Startup__RunMigrations: ${RUN_MIGRATIONS:-true}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    logging: *default-logging
+    networks: [net]
+    <<: *hardening
+
+  web:
+    build:
+      context: frontend
+      args:
+        API_INTERNAL_URL: http://api:8080
+    image: planner-web:local
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-dp_session}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/login || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging: *default-logging
+    networks: [net]
+    <<: *hardening
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "127.0.0.1:${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *default-logging
+    networks: [net]
+    security_opt:
+      - no-new-privileges:true
+
+  # Impor data awal (sekali): docker compose --profile tools run --rm seed
+  seed:
+    profiles: [tools]
+    image: planner-api:local
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=planner;Username=planner;Password=${POSTGRES_PASSWORD}"
+      SEED_USER_EMAIL: ${SEED_USER_EMAIL:-}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
+      SEED_USER_NAME: ${SEED_USER_NAME:-}
+    # Data asli tidak ada di image: folder seed/ lokal (di-ignore git) di-mount read-only.
+    volumes:
+      - ./seed:/app/seed:ro
+    command: ["seed", "--file", "/app/seed/seed.json"]
+    restart: "no"
+    networks: [net]
+    <<: *hardening
+
+networks:
+  net:
+    ipam:
+      config:
+        - subnet: ${PLANNER_SUBNET:-172.29.250.0/24}
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

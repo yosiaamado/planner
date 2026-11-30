@@ -1,0 +1,162 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Planner.Application.Abstractions;
+using Planner.Application.Export;
+using Planner.Domain.Common;
+using Planner.Domain.Entities;
+
+namespace Planner.Infrastructure.Export;
+
+public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUser currentUser)
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        WriteIndented = true,
+    };
+
+    public async Task<ExportFile> ExportAsync(CancellationToken ct)
+    {
+        var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == currentUser.UserId, ct);
+        var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct)
+            ?? new UserSettings { TanggalSaldoAwal = clock.Today, BulanMulaiRencana = clock.CurrentMonth };
+        var platforms = await db.Platforms.AsNoTracking().OrderBy(p => p.SortOrder).ThenBy(p => p.Name).ToListAsync(ct);
+        var nameById = platforms.ToDictionary(p => p.Id, p => p.Name);
+
+        var manualPlans = await db.PlanItems.AsNoTracking().Where(p => p.LoanId == null).ToListAsync(ct);
+        var loans = await db.Loans.AsNoTracking().OrderBy(l => l.CreatedAt).ThenBy(l => l.Id).ToListAsync(ct);
+        var transactions = await db.Transactions.AsNoTracking().OrderBy(t => t.Tanggal).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id).ToListAsync(ct);
+        var adjustments = await db.BillAdjustments.AsNoTracking().OrderBy(a => a.Bulan).ThenBy(a => a.CreatedAt).ToListAsync(ct);
+        var scenarios = await db.Scenarios.AsNoTracking().OrderBy(s => s.CreatedAt).ThenBy(s => s.Id).ToListAsync(ct);
+        var legacy = await db.LegacyMonths.AsNoTracking().Include(m => m.Items).OrderBy(m => m.Bulan).ToListAsync(ct);
+
+        var plans = new Dictionary<string, Dictionary<string, long>>();
+        foreach (var platform in platforms)
+        {
+            var cells = manualPlans.Where(p => p.PlatformId == platform.Id).OrderBy(p => p.Bulan).ToList();
+            if (cells.Count > 0)
+            {
+                plans[platform.Name] = cells.ToDictionary(c => c.Bulan.ToString(), c => c.Nominal);
+            }
+        }
+
+        var document = new BackupDocument(
+            1,
+            new BackupUser(user.Email, user.Name),
+            new BackupSettings(
+                settings.SaldoAwal,
+                settings.TanggalSaldoAwal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                settings.BulanMulaiRencana.ToString(),
+                settings.TargetTabunganPerBulan,
+                settings.BufferMinimum,
+                settings.GajiDefault,
+                settings.TanggalBatasGaji,
+                settings.MataUang,
+                settings.Timezone),
+            platforms.Select(p => new BackupPlatform(
+                p.Name, SnakeCase.From(p.Jenis.ToString()), p.Aliases, p.IsActive, p.SortOrder, p.Warna, p.Catatan)).ToList(),
+            loans.Select(l => ToBackup(l, nameById)).ToList(),
+            plans,
+            transactions.Select(t => new BackupTransaction(
+                t.Id.ToString(),
+                t.Tanggal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                t.BulanAnggaran.ToString(),
+                nameById[t.PlatformId],
+                t.Nominal,
+                t.Keterangan)).ToList(),
+            adjustments.Select(a => new BackupAdjustment(nameById[a.PlatformId], a.Bulan.ToString(), a.Catatan)).ToList(),
+            scenarios.Select(s => new BackupScenario(s.Id.ToString(), s.Nama, JsonDocument.Parse(s.Input).RootElement.Clone())).ToList(),
+            legacy.ToDictionary(
+                m => m.Bulan.ToString(),
+                m => new BackupLegacyMonth(
+                    m.Status,
+                    m.PendapatanBersih,
+                    m.PendapatanRumus,
+                    m.Needs,
+                    m.Items.OrderBy(i => nameById[i.PlatformId], StringComparer.Ordinal).ToDictionary(i => nameById[i.PlatformId], i => i.Nominal),
+                    m.TotalCicilan)));
+
+        var content = JsonSerializer.SerializeToUtf8Bytes(document, Options);
+        return new ExportFile(content, "application/json", $"backup-planner-{ExportText.DateStamp(clock.Today)}.json");
+    }
+
+    private static BackupLoan ToBackup(Loan l, Dictionary<Guid, string> nameById) => new(
+        l.Id.ToString(),
+        l.Nama,
+        l.Tipe.ToString().ToLowerInvariant(),
+        nameById[l.PlatformCairId],
+        nameById[l.PlatformCicilanId],
+        l.Pokok,
+        l.Cair,
+        l.BulanCair.ToString(),
+        l.Cicilan,
+        l.TenorBulan,
+        l.BulanCicilanPertama?.ToString(),
+        l.TotalKembali,
+        l.JadwalKembali?.Select(r => new BackupRepayment(r.Bulan.ToString(), r.Nominal)).ToList(),
+        l.Status.ToString().ToLowerInvariant(),
+        l.Catatan);
+
+    private sealed record BackupDocument(
+        int Version,
+        BackupUser User,
+        BackupSettings Settings,
+        List<BackupPlatform> Platforms,
+        List<BackupLoan> Loans,
+        Dictionary<string, Dictionary<string, long>> Plans,
+        List<BackupTransaction> Transactions,
+        List<BackupAdjustment> BillAdjustments,
+        List<BackupScenario> Scenarios,
+        Dictionary<string, BackupLegacyMonth> Legacy);
+
+    private sealed record BackupUser(string Email, string Name);
+
+    private sealed record BackupSettings(
+        long SaldoAwal,
+        string TanggalSaldoAwal,
+        string BulanMulaiRencana,
+        long TargetTabunganPerBulan,
+        long BufferMinimum,
+        long GajiDefault,
+        int TanggalBatasGaji,
+        string MataUang,
+        string Timezone);
+
+    private sealed record BackupPlatform(string Name, string Jenis, List<string> Aliases, bool IsActive, int SortOrder, string? Warna, string? Catatan);
+
+    private sealed record BackupRepayment(string Bulan, long Nominal);
+
+    private sealed record BackupLoan(
+        string Id,
+        string Nama,
+        string Tipe,
+        string PlatformCair,
+        string PlatformCicilan,
+        long? Pokok,
+        long Cair,
+        string BulanCair,
+        long? Cicilan,
+        int? TenorBulan,
+        string? BulanCicilanPertama,
+        long? TotalKembali,
+        List<BackupRepayment>? JadwalKembali,
+        string Status,
+        string? Catatan);
+
+    private sealed record BackupTransaction(string Id, string Tanggal, string BulanAnggaran, string Platform, long Nominal, string? Keterangan);
+
+    private sealed record BackupAdjustment(string Platform, string Bulan, string? Catatan);
+
+    private sealed record BackupScenario(string Id, string Nama, JsonElement Input);
+
+    private sealed record BackupLegacyMonth(
+        string Status,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? PendapatanBersih,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PendapatanRumus,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? Needs,
+        Dictionary<string, long> Cicilan,
+        long TotalCicilan);
+}

@@ -1,0 +1,433 @@
+{
+  "version": 1,
+  "user": {
+    "email": "owner@example.test",
+    "name": "Pemilik Contoh"
+  },
+  "settings": {
+    "saldo_awal": 900000,
+    "tanggal_saldo_awal": "2026-11-30",
+    "bulan_mulai_rencana": "2026-12",
+    "target_tabungan_per_bulan": 2000000,
+    "buffer_minimum": 400000,
+    "gaji_default": 9100000,
+    "mata_uang": "IDR",
+    "timezone": "Asia/Jakarta",
+    "konvensi_gaji": "Gaji yang diterima akhir bulan M-1 dicatat sebagai pemasukan bulan M"
+  },
+  "platforms": [
+    {
+      "name": "Gaji",
+      "jenis": "pemasukan",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 1
+    },
+    {
+      "name": "THR",
+      "jenis": "pemasukan_tambahan",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 2
+    },
+    {
+      "name": "Pinjaman cair",
+      "jenis": "pemasukan_tambahan",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 3
+    },
+    {
+      "name": "Pinjam ke teman",
+      "jenis": "pemasukan_tambahan",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 4
+    },
+    {
+      "name": "Pemasukan lain",
+      "jenis": "pemasukan_tambahan",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 5
+    },
+    {
+      "name": "Kos",
+      "jenis": "pengeluaran_rutin",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 6
+    },
+    {
+      "name": "Biaya hidup",
+      "jenis": "pengeluaran_rutin",
+      "aliases": [
+        "Needs"
+      ],
+      "is_active": true,
+      "sort_order": 7
+    },
+    {
+      "name": "Kebutuhan khusus",
+      "jenis": "pengeluaran_rutin",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 8
+    },
+    {
+      "name": "Pengeluaran lain",
+      "jenis": "pengeluaran_rutin",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 9
+    },
+    {
+      "name": "Paylater A",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 10
+    },
+    {
+      "name": "Pinjol C",
+      "jenis": "cicilan_utang",
+      "aliases": [
+        "PinjolC",
+        "PinjolC/Dompet Pinjam"
+      ],
+      "is_active": true,
+      "sort_order": 11
+    },
+    {
+      "name": "Paylater D",
+      "jenis": "cicilan_utang",
+      "aliases": [
+        "Paylater D/Lama"
+      ],
+      "is_active": true,
+      "sort_order": 12
+    },
+    {
+      "name": "Kartu Kredit B",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 13
+    },
+    {
+      "name": "Kartu Kredit E",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 14
+    },
+    {
+      "name": "Kartu Kredit F",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 15
+    },
+    {
+      "name": "Multifinance G",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 16
+    },
+    {
+      "name": "Pinjaman Bank H",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 17
+    },
+    {
+      "name": "Bayar ke teman",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": true,
+      "sort_order": 18
+    },
+    {
+      "name": "Pinjol J",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": false,
+      "sort_order": 100,
+      "catatan": "Platform lama, hanya ada di riwayat"
+    },
+    {
+      "name": "Dompet Pinjam",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": false,
+      "sort_order": 101,
+      "catatan": "Platform lama, hanya ada di riwayat"
+    },
+    {
+      "name": "Dompet Later",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": false,
+      "sort_order": 102,
+      "catatan": "Platform lama, hanya ada di riwayat"
+    },
+    {
+      "name": "Multifinance K",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": false,
+      "sort_order": 103,
+      "catatan": "Platform lama, hanya ada di riwayat"
+    },
+    {
+      "name": "Multifinance K/G",
+      "jenis": "cicilan_utang",
+      "aliases": [],
+      "is_active": false,
+      "sort_order": 104,
+      "catatan": "Platform lama, hanya ada di riwayat"
+    }
+  ],
+  "loans": [
+    {
+      "id": "loan-1",
+      "nama": "Pinjaman Bank H",
+      "tipe": "institusi",
+      "platform_cair": "Pinjaman cair",
+      "platform_cicilan": "Pinjaman Bank H",
+      "pokok": 18000000,
+      "cair": 17850000,
+      "bulan_cair": "2026-12",
+      "cicilan": 2250000,
+      "tenor_bulan": 12,
+      "bulan_cicilan_pertama": "2027-01",
+      "status": "aktif",
+      "perlu_konfirmasi": [
+        "Tenor 12 bulan masih asumsi",
+        "Bulan cicilan pertama Januari 2027 masih asumsi"
+      ]
+    },
+    {
+      "id": "loan-2",
+      "nama": "Pinjam ke teman",
+      "tipe": "pribadi",
+      "platform_cair": "Pinjam ke teman",
+      "platform_cicilan": "Bayar ke teman",
+      "pokok": 3000000,
+      "cair": 3000000,
+      "bulan_cair": "2026-12",
+      "total_kembali": 4000000,
+      "bulan_kembali": "2027-02",
+      "status": "rencana",
+      "catatan": "Belum diambil. Status rencana = tidak masuk rencana bulanan sampai diaktifkan."
+    }
+  ],
+  "plans": {
+    "Gaji": {
+      "2027-01": 9100000,
+      "2027-02": 9100000,
+      "2027-03": 9100000,
+      "2027-04": 9100000,
+      "2027-05": 9100000,
+      "2027-06": 9100000,
+      "2027-07": 9100000,
+      "2027-08": 9100000,
+      "2027-09": 9100000,
+      "2027-10": 9100000,
+      "2027-11": 9100000,
+      "2027-12": 9100000
+    },
+    "THR": {
+      "2027-02": 5308333
+    },
+    "Kos": {
+      "2026-12": 1450000,
+      "2027-01": 1450000,
+      "2027-02": 1450000,
+      "2027-03": 1450000,
+      "2027-04": 1450000,
+      "2027-05": 1450000,
+      "2027-06": 1450000,
+      "2027-07": 1450000,
+      "2027-08": 1450000,
+      "2027-09": 1450000,
+      "2027-10": 1450000,
+      "2027-11": 1450000,
+      "2027-12": 1450000
+    },
+    "Biaya hidup": {
+      "2026-12": 2400000,
+      "2027-01": 2400000,
+      "2027-02": 2400000,
+      "2027-03": 2400000,
+      "2027-04": 2400000,
+      "2027-05": 2400000,
+      "2027-06": 2400000,
+      "2027-07": 2400000,
+      "2027-08": 2400000,
+      "2027-09": 2400000,
+      "2027-10": 2400000,
+      "2027-11": 2400000,
+      "2027-12": 2400000
+    },
+    "Kebutuhan khusus": {
+      "2027-01": 5500000
+    },
+    "Paylater A": {
+      "2026-12": 2450000,
+      "2027-01": 1780000,
+      "2027-02": 1780000,
+      "2027-03": 1780000,
+      "2027-04": 1780000,
+      "2027-05": 1780000
+    },
+    "Pinjol C": {
+      "2026-12": 1620000,
+      "2027-01": 1620000
+    },
+    "Paylater D": {
+      "2026-12": 640000,
+      "2027-01": 810000,
+      "2027-02": 690000,
+      "2027-03": 725000,
+      "2027-04": 640000
+    },
+    "Kartu Kredit B": {
+      "2026-12": 350000,
+      "2027-01": 350000,
+      "2027-02": 350000,
+      "2027-03": 350000,
+      "2027-04": 350000,
+      "2027-05": 350000,
+      "2027-06": 350000,
+      "2027-07": 350000,
+      "2027-08": 350000,
+      "2027-09": 350000,
+      "2027-10": 350000,
+      "2027-11": 350000,
+      "2027-12": 350000
+    },
+    "Kartu Kredit E": {
+      "2026-12": 300000,
+      "2027-01": 300000,
+      "2027-02": 300000,
+      "2027-03": 300000,
+      "2027-04": 300000,
+      "2027-05": 300000,
+      "2027-06": 300000,
+      "2027-07": 300000,
+      "2027-08": 300000,
+      "2027-09": 300000,
+      "2027-10": 300000,
+      "2027-11": 300000,
+      "2027-12": 300000
+    },
+    "Kartu Kredit F": {
+      "2026-12": 250000,
+      "2027-01": 250000,
+      "2027-02": 250000,
+      "2027-03": 250000,
+      "2027-04": 250000,
+      "2027-05": 250000,
+      "2027-06": 250000,
+      "2027-07": 250000,
+      "2027-08": 250000,
+      "2027-09": 250000,
+      "2027-10": 250000,
+      "2027-11": 250000,
+      "2027-12": 250000
+    },
+    "Multifinance G": {
+      "2027-01": 2900000
+    }
+  },
+  "transactions": [],
+  "legacy": {
+    "2026-06": {
+      "status": "lunas",
+      "pendapatan_bersih": 7800000,
+      "pendapatan_rumus": null,
+      "needs": null,
+      "cicilan": {
+        "Pinjol J": 1200000,
+        "Paylater A": 900000,
+        "Kartu Kredit B": 300000
+      },
+      "total_cicilan": 2400000
+    },
+    "2026-07": {
+      "status": "lunas",
+      "pendapatan_bersih": 9500000,
+      "pendapatan_rumus": "=10800000-1500000",
+      "needs": 1000000,
+      "cicilan": {
+        "Pinjol J": 800000,
+        "Dompet Pinjam": 1100000,
+        "Paylater A": 950000,
+        "Kartu Kredit B": 300000
+      },
+      "total_cicilan": 3150000
+    },
+    "2026-08": {
+      "status": "lunas",
+      "pendapatan_bersih": 10300000,
+      "pendapatan_rumus": "=12000000-1500000",
+      "needs": 1500000,
+      "cicilan": {
+        "Dompet Pinjam": 1100000,
+        "Paylater A": 1250000,
+        "Paylater D/Lama": 700000,
+        "Kartu Kredit B": 300000,
+        "Kartu Kredit E": 300000
+      },
+      "total_cicilan": 3650000
+    },
+    "2026-09": {
+      "status": "lunas",
+      "pendapatan_bersih": 13600000,
+      "pendapatan_rumus": "=12000000-1500000+3500000",
+      "needs": 1500000,
+      "cicilan": {
+        "Multifinance K": 1400000,
+        "PinjolC": 1500000,
+        "Paylater A": 1300000,
+        "Kartu Kredit B": 300000,
+        "Kartu Kredit E": 300000,
+        "Kartu Kredit F": 250000
+      },
+      "total_cicilan": 5050000
+    },
+    "2026-10": {
+      "status": "lunas",
+      "pendapatan_bersih": 9000000,
+      "pendapatan_rumus": "=10300000-1500000",
+      "needs": 1500000,
+      "cicilan": {
+        "Multifinance K/G": 1400000,
+        "Pinjol C": 1500000,
+        "Paylater D": 650000,
+        "Kartu Kredit B": 350000,
+        "Kartu Kredit F": 250000
+      },
+      "total_cicilan": 4150000
+    },
+    "2026-11": {
+      "status": "lunas",
+      "pendapatan_bersih": 9000000,
+      "pendapatan_rumus": "=10300000-1500000",
+      "needs": 1500000,
+      "cicilan": {
+        "Multifinance K/G": 1400000,
+        "PinjolC/Dompet Pinjam": 1500000,
+        "Paylater A": 1400000,
+        "Paylater D": 700000,
+        "Kartu Kredit B": 350000,
+        "Kartu Kredit E": 300000,
+        "Kartu Kredit F": 250000
+      },
+      "total_cicilan": 5900000
+    }
+  }
+}
