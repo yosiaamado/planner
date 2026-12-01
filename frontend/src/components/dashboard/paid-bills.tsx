@@ -33,7 +33,7 @@ export function PaidBills({ bulan, count }: { bulan: Month; count: number }) {
         aria-expanded={open}
         aria-controls="paid-bills-list"
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-1 text-sm font-medium text-muted hover:text-text"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-1 text-sm font-medium text-muted transition-colors hover:text-text"
       >
         Sudah lunas ({count})
         <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
@@ -45,7 +45,7 @@ export function PaidBills({ bulan, count }: { bulan: Month; count: number }) {
             <Skeleton className="h-12" />
           </div>
         ) : q.isError ? (
-          <div role="alert" className="space-y-3 rounded-lg bg-danger-soft p-3 text-sm text-danger">
+          <div role="alert" className="space-y-3 rounded-2xl bg-danger-soft p-3 text-sm text-danger">
             <p className="font-medium">Daftar tagihan lunas belum bisa dimuat. {describeError(q.error)}</p>
             <Button variant="secondary" onClick={() => void q.refetch()}>
               <RefreshCw className="size-4" aria-hidden />

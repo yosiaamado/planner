@@ -4,8 +4,8 @@ export type NavItem = { href: string; label: string; icon: LucideIcon; descripti
 
 export const MAIN_NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/catat", label: "Catat", icon: SquarePen },
   { href: "/rencana", label: "Rencana", icon: CalendarDays },
+  { href: "/catat", label: "Catat", icon: SquarePen },
   { href: "/summary", label: "Summary", icon: ChartColumn },
   { href: "/lainnya", label: "Lainnya", icon: Ellipsis },
 ];

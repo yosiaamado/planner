@@ -3,6 +3,7 @@
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/field";
 import { Money } from "@/components/ui/money";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,32 +22,31 @@ export function PlatformBreakdown({ from, to, currentMonth }: { from?: Month; to
   const month = picked && months.includes(picked) ? picked : months.includes(currentMonth) ? currentMonth : (months[0] ?? null);
 
   return (
-    <section aria-labelledby="platform-title" className="rounded-2xl border border-border bg-surface p-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 id="platform-title" className="text-base font-semibold">
-            Rincian per platform
-          </h2>
-          <p className="text-sm text-muted">Rencana, realisasi, dan selisihnya (realisasi dikurangi rencana).</p>
-        </div>
-        {months.length > 0 ? (
-          <div className="w-full sm:w-52">
-            <Field label="Bulan">
-              {(p) => (
-                <Select {...p} value={month ?? ""} onChange={(e) => setPicked(e.target.value)}>
-                  {months.map((m) => (
-                    <option key={m} value={m}>
-                      {formatMonth(m)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          </div>
-        ) : null}
-      </div>
+    <Card aria-labelledby="platform-title" index={6}>
+      <CardHeader
+        title="Rincian per platform"
+        titleId="platform-title"
+        eyebrow="Rencana, realisasi, dan selisihnya (realisasi dikurangi rencana)."
+        action={
+          months.length > 0 ? (
+            <div className="w-40 shrink-0 sm:w-52">
+              <Field label="Bulan">
+                {(p) => (
+                  <Select {...p} value={month ?? ""} onChange={(e) => setPicked(e.target.value)}>
+                    {months.map((m) => (
+                      <option key={m} value={m}>
+                        {formatMonth(m)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          ) : null
+        }
+      />
 
-      <div className="mt-4">
+      <div>
         {q.isPending ? (
           <div className="space-y-2" aria-busy="true">
             <Skeleton className="h-10" />
@@ -62,12 +62,12 @@ export function PlatformBreakdown({ from, to, currentMonth }: { from?: Month; to
             </Button>
           </div>
         ) : month === null ? (
-          <p className="rounded-xl bg-surface-2 p-4 text-sm text-muted">Belum ada rencana atau transaksi pada rentang ini.</p>
+          <p className="rounded-2xl bg-surface-2 p-4 text-sm text-muted">Belum ada rencana atau transaksi pada rentang ini.</p>
         ) : (
           <Groups platforms={q.data} month={month} />
         )}
       </div>
-    </section>
+    </Card>
   );
 }
 

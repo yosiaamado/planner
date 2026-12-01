@@ -1,8 +1,17 @@
 "use client";
 
-import { ArrowLeft, Download, FileJson, FileSpreadsheet, FileText, WifiOff } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+  WifiOff,
+} from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
+import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Field, Input, Select } from "@/components/ui/field";
 import { BACKUP_URL, csvUrl, workbookUrl } from "@/lib/api/export";
 import { MODE_LABEL } from "@/lib/api/summary";
@@ -28,14 +37,22 @@ function useOnline() {
   );
 }
 
-function DownloadLink({ href, online, children }: { href: string; online: boolean; children: React.ReactNode }) {
+function DownloadLink({
+  href,
+  online,
+  children,
+}: {
+  href: string;
+  online: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <a
       href={online ? href : undefined}
       download
       aria-disabled={!online}
       className={cn(
-        "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg transition-[filter] duration-150 hover:brightness-110 sm:w-auto",
+        "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg shadow-[0_6px_20px_-8px_var(--accent)] transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.97] sm:w-auto",
         !online && "pointer-events-none opacity-50",
       )}
     >
@@ -45,20 +62,34 @@ function DownloadLink({ href, online, children }: { href: string; online: boolea
   );
 }
 
-function ExportCard({ icon: Icon, title, description, children }: { icon: typeof FileText; title: string; description: string; children: React.ReactNode }) {
+function ExportCard({
+  icon: Icon,
+  title,
+  description,
+  index,
+  className,
+  children,
+}: {
+  icon: typeof FileText;
+  title: string;
+  description: string;
+  index: number;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section aria-label={title} className="rounded-2xl border border-border bg-surface p-5">
-      <div className="flex items-start gap-4">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text">
-          <Icon className="size-5" aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <p className="mt-0.5 text-sm text-muted">{description}</p>
-        </div>
-      </div>
-      <div className="mt-4 space-y-4">{children}</div>
-    </section>
+    <Card
+      aria-label={title}
+      index={index}
+      className={cn("flex flex-col", className)}
+    >
+      <span className="flex size-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <h2 className="mt-4 text-base font-semibold tracking-tight">{title}</h2>
+      <p className="mt-1 text-sm text-muted">{description}</p>
+      <div className="mt-5 space-y-4 lg:mt-auto lg:pt-5">{children}</div>
+    </Card>
   );
 }
 
@@ -71,60 +102,116 @@ export function ExportView() {
   const fromOk = !from || MONTH_RE.test(from);
   const toOk = !to || MONTH_RE.test(to);
   const rangeOk = fromOk && toOk && !(from && to && from > to);
-  const rangeError = !fromOk || !toOk ? "Isi bulan dengan format YYYY-MM, misalnya 2026-12." : from && to && from > to ? "Bulan awal tidak boleh setelah bulan akhir." : undefined;
+  const rangeError =
+    !fromOk || !toOk
+      ? "Isi bulan dengan format YYYY-MM, misalnya 2026-12."
+      : from && to && from > to
+        ? "Bulan awal tidak boleh setelah bulan akhir."
+        : undefined;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <header className="space-y-2">
-        <Link href="/pengaturan" className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted hover:text-text">
+    <div className="mx-auto max-w-5xl space-y-3 lg:space-y-4">
+      <div className="space-y-2">
+        <Link
+          href="/pengaturan"
+          className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-text"
+        >
           <ArrowLeft className="size-4" aria-hidden />
           Pengaturan
         </Link>
-        <h1 className="text-2xl font-semibold">Export data</h1>
-        <p className="text-sm text-muted">Unduh data Anda sebagai berkas. Semua platform, termasuk yang diarsipkan, ikut diekspor.</p>
-      </header>
+        <PageHeader
+          title="Export data"
+          description="Unduh data Anda sebagai berkas. Semua platform, termasuk yang diarsipkan, ikut diekspor."
+        />
+      </div>
 
       {!online ? (
-        <p role="status" className="flex items-center gap-3 rounded-2xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
+        <p
+          role="status"
+          className="flex items-center gap-3 rounded-3xl bg-warning-soft px-5 py-4 text-sm font-medium text-warning"
+        >
           <WifiOff className="size-5 shrink-0" aria-hidden />
           Anda sedang offline. Export butuh koneksi internet.
         </p>
       ) : null}
 
-      <ExportCard icon={FileText} title="Transaksi (CSV)" description="Semua transaksi, bisa dibuka di Excel atau Google Sheets. Kosongkan bulan untuk mengekspor semuanya.">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Dari bulan anggaran" error={rangeError}>
-            {(p) => <Input {...p} type="month" value={from} placeholder="YYYY-MM" onChange={(e) => setFrom(e.target.value)} />}
+      <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+        <ExportCard
+          index={0}
+          className="lg:col-span-2"
+          icon={FileText}
+          title="Transaksi (CSV)"
+          description="Semua transaksi, bisa dibuka di Excel atau Google Sheets. Kosongkan bulan untuk mengekspor semuanya."
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Dari bulan anggaran" error={rangeError}>
+              {(p) => (
+                <Input
+                  {...p}
+                  type="month"
+                  value={from}
+                  placeholder="YYYY-MM"
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Sampai bulan anggaran">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="month"
+                  value={to}
+                  placeholder="YYYY-MM"
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+          <DownloadLink
+            href={csvUrl(from || undefined, to || undefined)}
+            online={online && rangeOk}
+          >
+            Unduh CSV
+          </DownloadLink>
+        </ExportCard>
+
+        <ExportCard
+          index={1}
+          icon={FileSpreadsheet}
+          title="Summary dan Rencana (Excel)"
+          description="Dua lembar: Summary per bulan dan Rencana per platform, dari bulan awal sampai akhir proyeksi."
+        >
+          <Field label="Mode perhitungan">
+            {(p) => (
+              <Select
+                {...p}
+                value={mode}
+                onChange={(e) => setMode(e.target.value as Mode)}
+              >
+                {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
+                  <option key={m} value={m}>
+                    {MODE_LABEL[m]}
+                  </option>
+                ))}
+              </Select>
+            )}
           </Field>
-          <Field label="Sampai bulan anggaran">{(p) => <Input {...p} type="month" value={to} placeholder="YYYY-MM" onChange={(e) => setTo(e.target.value)} />}</Field>
-        </div>
-        <DownloadLink href={csvUrl(from || undefined, to || undefined)} online={online && rangeOk}>
-          Unduh CSV
-        </DownloadLink>
-      </ExportCard>
+          <DownloadLink href={workbookUrl(mode)} online={online}>
+            Unduh Excel
+          </DownloadLink>
+        </ExportCard>
 
-      <ExportCard icon={FileSpreadsheet} title="Summary dan Rencana (Excel)" description="Dua lembar: Summary per bulan dan Rencana per platform, dari bulan awal sampai akhir proyeksi.">
-        <Field label="Mode perhitungan">
-          {(p) => (
-            <Select {...p} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-              {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
-                <option key={m} value={m}>
-                  {MODE_LABEL[m]}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <DownloadLink href={workbookUrl(mode)} online={online}>
-          Unduh Excel
-        </DownloadLink>
-      </ExportCard>
-
-      <ExportCard icon={FileJson} title="Cadangan lengkap (JSON)" description="Semua data: pengaturan, platform, rencana, pinjaman, transaksi, dan skenario. Dipulihkan lewat perintah seed di server, bukan dari aplikasi ini.">
-        <DownloadLink href={BACKUP_URL} online={online}>
-          Unduh cadangan
-        </DownloadLink>
-      </ExportCard>
+        <ExportCard
+          index={2}
+          icon={FileJson}
+          title="Cadangan lengkap (JSON)"
+          description="Semua data: pengaturan, platform, rencana, pinjaman, transaksi, dan skenario. Dipulihkan lewat perintah seed di server, bukan dari aplikasi ini."
+        >
+          <DownloadLink href={BACKUP_URL} online={online}>
+            Unduh cadangan
+          </DownloadLink>
+        </ExportCard>
+      </div>
     </div>
   );
 }

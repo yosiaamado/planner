@@ -52,7 +52,7 @@ export function LoginForm() {
   const fieldErrors = error instanceof ApiError ? error.errors : undefined;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+    <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-3xl border border-border bg-surface p-6 shadow-card">
       {error ? (
         <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
           {describeError(error)}

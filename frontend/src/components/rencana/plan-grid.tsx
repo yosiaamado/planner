@@ -22,12 +22,12 @@ function Cell({ platformId, name, bulan, cell, onEdit }: { platformId: string; n
   const label = `${name}, ${formatMonth(bulan)}`;
   if (cell?.locked) {
     return (
-      <td className="px-3 py-2 text-right">
+      <td className="p-1 text-right">
         <span
           role="img"
           aria-label={`${label}: ${formatRupiah(cell.nominal)}, dikunci oleh pinjaman`}
           title="Dikunci oleh pinjaman"
-          className="inline-flex min-h-11 items-center justify-end gap-1.5 tabular-nums text-muted"
+          className="hatch flex min-h-9 w-full items-center justify-end gap-1.5 rounded-lg bg-surface-2 px-2 tabular-nums text-muted"
         >
           <Lock className="size-3.5 shrink-0" aria-hidden />
           {plain(cell.nominal)}
@@ -53,7 +53,7 @@ export function PlanGrid({ data, onEdit }: { data: PlanGridData; onEdit: (t: Cel
   const cols = data.months.length + 2;
   const summaryByMonth = new Map(data.summary.map((r) => [r.bulan, r]));
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
+    <div className="overflow-x-auto rounded-3xl border border-border bg-surface shadow-card">
       <table className="w-max min-w-full border-collapse text-sm">
         <caption className="sr-only">Rencana per platform dan bulan, dalam rupiah</caption>
         <thead>

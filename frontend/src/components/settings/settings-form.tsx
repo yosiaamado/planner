@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, describeError } from "@/lib/api/errors";
@@ -18,7 +19,7 @@ type Errors = Partial<Record<Key, string>>;
 export function SettingsForm() {
   const q = useSettings();
   return (
-    <section aria-labelledby="set-title" className="rounded-2xl border border-border bg-surface p-5">
+    <Card index={1} aria-labelledby="set-title">
       <h2 id="set-title" className="text-base font-semibold">
         Keuangan dasar
       </h2>
@@ -40,7 +41,7 @@ export function SettingsForm() {
           <Skeleton className="h-11" />
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 

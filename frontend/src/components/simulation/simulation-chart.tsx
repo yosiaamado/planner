@@ -1,17 +1,13 @@
 "use client";
 
-import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AXIS_TICK, useReducedMotion } from "@/components/summary/chart-utils";
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Card, CardHeader } from "@/components/ui/card";
+import { AXIS_TICK, CHART_GLOW_CLASS, CapsuleCursor, GRID_STROKE, useReducedMotion } from "@/components/ui/chart-kit";
 import type { ScenarioResult } from "@/lib/api/simulation";
 import { formatRupiah, formatRupiahShort } from "@/lib/format";
 import { formatMonth, monthLabelShort } from "@/lib/month";
+import { ScenarioSwatch, scenarioStyle } from "./scenario-style";
 
-const STYLES = [
-  { stroke: "var(--accent)", dash: undefined },
-  { stroke: "var(--text)", dash: "6 3" },
-  { stroke: "var(--text-muted)", dash: "2 3" },
-  { stroke: "var(--warning)", dash: "10 3 2 3" },
-];
 const STEP = 5_000_000;
 
 export default function SimulationChart({ results, names, buffer }: { results: ScenarioResult[]; names: string[]; buffer: number }) {
@@ -26,15 +22,20 @@ export default function SimulationChart({ results, names, buffer }: { results: S
   });
 
   return (
-    <section aria-labelledby="sim-chart-title" className="rounded-2xl border border-border bg-surface p-5">
-      <h2 id="sim-chart-title" className="text-base font-semibold">
-        Saldo per bulan
-      </h2>
-      <p className="text-sm text-muted">Setiap garis punya pola berbeda supaya tetap terbaca tanpa warna.</p>
-      <div role="img" aria-label="Grafik saldo per bulan untuk setiap skenario" className="mt-4 h-72 w-full">
+    <Card aria-labelledby="sim-chart-title" index={1}>
+      <CardHeader title="Saldo per bulan" titleId="sim-chart-title" eyebrow="Setiap garis punya pola berbeda supaya tetap terbaca tanpa warna." />
+      <ul className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+        {results.map((_, i) => (
+          <li key={i} className="flex items-center gap-2">
+            <ScenarioSwatch index={i} />
+            {names[i]}
+          </li>
+        ))}
+      </ul>
+      <div role="img" aria-label="Grafik saldo per bulan untuk setiap skenario" className={`${CHART_GLOW_CLASS} h-72 w-full`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <CartesianGrid vertical={false} stroke={GRID_STROKE} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} tick={AXIS_TICK} />
             <YAxis
               width={64}
@@ -47,19 +48,19 @@ export default function SimulationChart({ results, names, buffer }: { results: S
             <ReferenceLine y={0} stroke="var(--danger)" strokeDasharray="4 4" />
             <ReferenceLine y={buffer} stroke="var(--warning)" strokeDasharray="1 5" />
             <Tooltip
-              cursor={{ stroke: "var(--border)" }}
+              cursor={<CapsuleCursor />}
               content={({ active, payload }) => {
                 const p = active ? (payload?.[0]?.payload as Record<string, string | number | undefined> | undefined) : undefined;
                 if (!p) return null;
                 return (
-                  <div className="space-y-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm shadow-md">
-                    <p className="text-xs text-muted">{formatMonth(String(p.bulan))}</p>
+                  <div className="space-y-1.5 rounded-2xl bg-tooltip px-4 py-3 text-xs text-tooltip-fg shadow-xl">
+                    <p className="font-medium text-tooltip-fg/70">{formatMonth(String(p.bulan))}</p>
                     {results.map((_, i) => {
                       const v = p[`s${i}`];
                       return typeof v === "number" ? (
-                        <p key={i} className="flex justify-between gap-4 tabular-nums">
-                          <span className="text-muted">{names[i]}</span>
-                          <span className={v < 0 ? "font-semibold text-danger" : "font-semibold"}>{formatRupiah(v)}</span>
+                        <p key={i} className="flex justify-between gap-6 tabular-nums">
+                          <span className="text-tooltip-fg/70">{names[i]}</span>
+                          <span className="font-semibold">{formatRupiah(v)}</span>
                         </p>
                       ) : null;
                     })}
@@ -67,15 +68,14 @@ export default function SimulationChart({ results, names, buffer }: { results: S
                 );
               }}
             />
-            <Legend formatter={(v: string) => <span className="text-xs text-muted">{names[Number(v.slice(1))]}</span>} />
             {results.map((_, i) => (
               <Line
                 key={i}
                 type="monotone"
                 dataKey={`s${i}`}
                 name={`s${i}`}
-                stroke={STYLES[i % STYLES.length].stroke}
-                strokeDasharray={STYLES[i % STYLES.length].dash}
+                stroke={scenarioStyle(i).stroke}
+                strokeDasharray={scenarioStyle(i).dash}
                 strokeWidth={2.5}
                 dot={false}
                 isAnimationActive={!reduced}
@@ -85,6 +85,6 @@ export default function SimulationChart({ results, names, buffer }: { results: S
           </LineChart>
         </ResponsiveContainer>
       </div>
-    </section>
+    </Card>
   );
 }

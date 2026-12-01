@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { ApiError, describeError } from "@/lib/api/errors";
 import { useChangePassword } from "@/lib/api/settings";
@@ -53,7 +54,7 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <section aria-labelledby="pw-title" className="rounded-2xl border border-border bg-surface p-5">
+    <Card index={3} aria-labelledby="pw-title">
       <h2 id="pw-title" className="text-base font-semibold">
         Ganti password
       </h2>
@@ -77,6 +78,6 @@ export function ChangePasswordForm() {
           {change.isPending ? "Menyimpan…" : "Ganti password"}
         </Button>
       </form>
-    </section>
+    </Card>
   );
 }

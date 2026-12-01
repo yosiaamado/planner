@@ -4,6 +4,8 @@ import { Calculator, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { describeError } from "@/lib/api/errors";
 import { usePlatforms } from "@/lib/api/platforms";
 import { useSettings } from "@/lib/api/settings";
@@ -95,18 +97,18 @@ export function SimulationView() {
   const activeError = errors[active.id];
 
   return (
-    <div className="space-y-4">
-      <header>
-        <p className="text-xs font-medium uppercase tracking-wider text-muted">Tidak mengubah data asli</p>
-        <h1 className="text-2xl font-semibold">Simulasi</h1>
-        <p className="mt-1 max-w-xl text-sm text-muted">Coba sampai {MAX_SCENARIOS} skenario pinjaman berdampingan dan lihat dampaknya pada saldo tiap bulan.</p>
-      </header>
+    <div className="space-y-3 lg:space-y-4">
+      <PageHeader
+        eyebrow="Tidak mengubah data asli"
+        title="Simulasi"
+        description={`Coba sampai ${MAX_SCENARIOS} skenario pinjaman berdampingan dan lihat dampaknya pada saldo tiap bulan.`}
+      />
 
       <SavedScenarios canLoad={!atLimit} onLoad={loadSaved} />
 
-      <section aria-label="Skenario" className="rounded-2xl border border-border bg-surface p-5">
+      <Card aria-label="Skenario" index={0}>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" aria-label="Skenario" className="flex min-w-0 flex-1 flex-wrap gap-2">
+          <div role="tablist" aria-label="Skenario" className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-3xl border border-border bg-surface-2 p-1 sm:w-fit sm:flex-none">
             {drafts.map((d) => (
               <button
                 key={d.id}
@@ -117,8 +119,8 @@ export function SimulationView() {
                 aria-controls={`panel-${d.id}`}
                 onClick={() => setActiveId(d.id)}
                 className={cn(
-                  "min-h-11 max-w-44 truncate rounded-lg px-4 text-sm font-semibold transition-colors duration-150",
-                  d.id === active.id ? "bg-accent-soft text-accent-text" : "text-muted hover:bg-surface-2 hover:text-text",
+                  "min-h-11 max-w-44 truncate rounded-full px-4 text-sm font-semibold transition-colors duration-150 active:scale-95",
+                  d.id === active.id ? "bg-accent text-accent-fg" : "text-muted hover:text-text",
                   errors[d.id] && "ring-2 ring-danger",
                 )}
               >
@@ -172,10 +174,10 @@ export function SimulationView() {
             Simulasi gagal. {describeError(run.error)}
           </p>
         ) : null}
-      </section>
+      </Card>
 
       {ran && buffer !== undefined ? (
-        <div className={cn("space-y-4 transition-opacity duration-150", run.isPending && "opacity-60")}>
+        <div className={cn("space-y-3 transition-opacity duration-150 lg:space-y-4", run.isPending && "opacity-60")}>
           {stale ? (
             <p role="status" className="rounded-xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
               Isian berubah sejak hitungan terakhir. Tekan Hitung untuk memperbarui hasil.

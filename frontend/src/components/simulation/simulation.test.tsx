@@ -8,6 +8,8 @@ import { server } from "@/mocks/server";
 import { renderWithClient } from "@/test/render";
 import { SimulationView } from "./simulation-view";
 
+vi.mock("recharts", () => import("@/test/recharts-stub"));
+
 const LOANS = [
   { id: "l-1", nama: "Pinjaman 15 jt", tipe: "institusi", status: "aktif", cair: 15000000 },
   { id: "l-2", nama: "Pinjaman pribadi 3 jt", tipe: "pribadi", status: "rencana", cair: 3000000 },

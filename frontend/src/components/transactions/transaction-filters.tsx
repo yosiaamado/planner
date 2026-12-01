@@ -2,6 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
 import type { Platform } from "@/lib/api/platforms";
 import type { Jenis, Month } from "@/lib/api/types";
@@ -30,9 +31,9 @@ export function TransactionFilterBar({
   onClear: () => void;
 }) {
   return (
-    <div className="space-y-3 rounded-2xl border border-border bg-surface p-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="col-span-2 lg:col-span-1">
+    <Card as="div" className="space-y-3 p-4 sm:p-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:col-span-2 lg:col-span-1">
         <Field label="Cari keterangan">
           {(p) => (
             <div className="relative">
@@ -76,6 +77,6 @@ export function TransactionFilterBar({
           </Button>
         </div>
       ) : null}
-    </div>
+    </Card>
   );
 }

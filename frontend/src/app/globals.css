@@ -1,47 +1,122 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f5f6f4;
+/* Light is the base; dark applies via [data-theme=dark] or, with no explicit choice, the OS preference. */
+:root,
+:root[data-theme="light"] {
+  --background: #f4f4f6;
   --surface: #ffffff;
-  --surface-2: #eef1ee;
-  --border: #e1e5e1;
-  --text: #14201c;
-  --text-muted: #55625d;
-  --accent: #0f766e;
+  --surface-2: #f1f1f4;
+  --surface-3: #e4e4ea;
+  --border: rgb(15 15 25 / 0.09);
+  --border-strong: rgb(15 15 25 / 0.18);
+  --text: #0b0b10;
+  --text-muted: #565662;
+  --accent: #7c3aed;
   --accent-fg: #ffffff;
-  --accent-soft: #e3f3f0;
-  --accent-text: #0b5f58;
-  --danger: #b42318;
-  --danger-soft: #fdeceb;
+  --accent-soft: rgb(124 58 237 / 0.1);
+  --accent-text: #6d28d9;
+  --danger: #c2321a;
+  --danger-soft: rgb(220 60 30 / 0.1);
   --warning: #8a5300;
-  --warning-soft: #fff4d6;
-  --success: #067647;
-  --success-soft: #e4f5ea;
-  --ring: #0f766e;
-  --overlay: rgb(10 20 17 / 0.5);
+  --warning-soft: rgb(217 148 0 / 0.14);
+  --success: #3a6410;
+  --success-soft: rgb(101 163 13 / 0.15);
+  --ring: #7c3aed;
+  --overlay: rgb(10 10 20 / 0.45);
+  --card-shadow: 0 1px 2px rgb(15 15 30 / 0.05), 0 8px 24px -12px rgb(15 15 30 / 0.1);
+  --glass: rgb(255 255 255 / 0.78);
+  --tooltip-bg: #14141a;
+  --tooltip-fg: #f5f5f7;
+  --chart-1: #7c3aed;
+  --chart-2: #9b72f0;
+  --chart-3: #b79cf5;
+  --chart-4: #d0bffa;
+  --chart-5: #e6dcfc;
+  --chart-other: #c9c9d3;
+  --chart-grid: rgb(15 15 25 / 0.08);
+  --chart-glow: 0.18;
+  --chart-fill-top: 0.22;
+  --insight-from: #7c3aed;
+  --insight-to: #4c1d95;
   color-scheme: light;
 }
 
+:root[data-theme="dark"] {
+  --background: #0a0a0b;
+  --surface: #141416;
+  --surface-2: #1c1c20;
+  --surface-3: #2a2a31;
+  --border: rgb(255 255 255 / 0.07);
+  --border-strong: rgb(255 255 255 / 0.16);
+  --text: #f5f5f7;
+  --text-muted: #a1a1aa;
+  --accent: #7c3aed;
+  --accent-fg: #ffffff;
+  --accent-soft: rgb(139 92 246 / 0.16);
+  --accent-text: #a78bfa;
+  --danger: #ff8a65;
+  --danger-soft: rgb(255 100 60 / 0.15);
+  --warning: #fbbf24;
+  --warning-soft: rgb(251 191 36 / 0.14);
+  --success: #bef264;
+  --success-soft: rgb(163 230 53 / 0.14);
+  --ring: #a78bfa;
+  --overlay: rgb(0 0 0 / 0.65);
+  --card-shadow: none;
+  --glass: rgb(28 28 32 / 0.72);
+  --tooltip-bg: #f5f5f7;
+  --tooltip-fg: #0b0b10;
+  --chart-1: #a78bfa;
+  --chart-2: #8b5cf6;
+  --chart-3: #6d4bc4;
+  --chart-4: #4b3a8a;
+  --chart-5: #33295c;
+  --chart-other: #3a3a43;
+  --chart-grid: rgb(255 255 255 / 0.07);
+  --chart-glow: 0.55;
+  --chart-fill-top: 0.32;
+  --insight-from: #7c3aed;
+  --insight-to: #4c1d95;
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b110f;
-    --surface: #131b18;
-    --surface-2: #1b2521;
-    --border: #26322e;
-    --text: #e8eeeb;
-    --text-muted: #9fada7;
-    --accent: #2dd4bf;
-    --accent-fg: #04201c;
-    --accent-soft: #123530;
-    --accent-text: #5eead4;
-    --danger: #ff9b92;
-    --danger-soft: #3b1b18;
-    --warning: #f5c26b;
-    --warning-soft: #342a12;
-    --success: #6ee7a0;
-    --success-soft: #11301f;
-    --ring: #5eead4;
+  :root:not([data-theme]) {
+    --background: #0a0a0b;
+    --surface: #141416;
+    --surface-2: #1c1c20;
+    --surface-3: #2a2a31;
+    --border: rgb(255 255 255 / 0.07);
+    --border-strong: rgb(255 255 255 / 0.16);
+    --text: #f5f5f7;
+    --text-muted: #a1a1aa;
+    --accent: #7c3aed;
+    --accent-fg: #ffffff;
+    --accent-soft: rgb(139 92 246 / 0.16);
+    --accent-text: #a78bfa;
+    --danger: #ff8a65;
+    --danger-soft: rgb(255 100 60 / 0.15);
+    --warning: #fbbf24;
+    --warning-soft: rgb(251 191 36 / 0.14);
+    --success: #bef264;
+    --success-soft: rgb(163 230 53 / 0.14);
+    --ring: #a78bfa;
     --overlay: rgb(0 0 0 / 0.65);
+    --card-shadow: none;
+    --glass: rgb(28 28 32 / 0.72);
+    --tooltip-bg: #f5f5f7;
+    --tooltip-fg: #0b0b10;
+    --chart-1: #a78bfa;
+    --chart-2: #8b5cf6;
+    --chart-3: #6d4bc4;
+    --chart-4: #4b3a8a;
+    --chart-5: #33295c;
+    --chart-other: #3a3a43;
+    --chart-grid: rgb(255 255 255 / 0.07);
+    --chart-glow: 0.55;
+    --chart-fill-top: 0.32;
+    --insight-from: #7c3aed;
+    --insight-to: #4c1d95;
     color-scheme: dark;
   }
 }
@@ -50,7 +125,9 @@
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-text: var(--text);
   --color-muted: var(--text-muted);
   --color-accent: var(--accent);
@@ -63,7 +140,16 @@
   --color-warning-soft: var(--warning-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-glass: var(--glass);
+  --color-tooltip: var(--tooltip-bg);
+  --color-tooltip-fg: var(--tooltip-fg);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --shadow-card: var(--card-shadow);
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html {
@@ -76,6 +162,7 @@ body {
   font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
 }
 
 :focus-visible {
@@ -99,17 +186,81 @@ body {
   0%, 100% { opacity: 0.55; }
   50% { opacity: 1; }
 }
+@keyframes rise {
+  from { transform: translateY(12px) scale(0.985); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes seg-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sweep-in {
+  from { opacity: 0; transform: scale(0.92) rotate(-24deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes draw-in {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
 
 .anim-sheet[data-state="open"] { animation: sheet-in 240ms ease-out; }
 .anim-sheet[data-state="closed"] { animation: sheet-out 140ms ease-in forwards; }
 .anim-overlay[data-state="open"] { animation: fade-in 200ms ease-out; }
 .anim-overlay[data-state="closed"] { animation: sheet-out 140ms ease-in forwards; }
 .anim-skeleton { animation: shimmer 1.4s ease-in-out infinite; }
+/* --i is the card's position in reading order; each card enters 50ms after the previous one. */
+.anim-rise { animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.anim-seg { animation: seg-in 240ms ease-out both; animation-delay: calc(300ms + var(--s, 0) * 22ms); }
+.anim-sweep { animation: sweep-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: 250ms; transform-origin: center; transform-box: fill-box; }
+
+/* Floating chrome only; falls back to a solid surface when transparency or contrast is reduced. */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.insight-surface {
+  background-color: var(--insight-to);
+  background-image:
+    radial-gradient(1.5px 1.5px at 78% 18%, rgb(255 255 255 / 0.9), transparent),
+    radial-gradient(1px 1px at 88% 34%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1px 1px at 66% 10%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 93% 12%, rgb(255 255 255 / 0.8), transparent),
+    radial-gradient(120% 90% at 20% 0%, var(--insight-from), transparent 70%),
+    linear-gradient(160deg, var(--insight-from), var(--insight-to));
+}
+
+.hatch {
+  background-image: repeating-linear-gradient(135deg, var(--border-strong) 0 1px, transparent 1px 5px);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+.chart-glow .recharts-area-curve,
+.chart-glow .recharts-line-curve {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--chart-1) calc(var(--chart-glow) * 100%), transparent));
 }

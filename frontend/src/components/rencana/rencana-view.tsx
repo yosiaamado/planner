@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatePanel } from "@/components/ui/state-panel";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeError } from "@/lib/api/errors";
 import { describePlanError, useFillPlan, usePlanGrid } from "@/lib/api/plans";
@@ -49,26 +52,27 @@ export function RencanaView() {
   }
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Rencana</h1>
-          <p className="text-sm text-muted">Pemasukan dan pengeluaran per bulan. Ketuk sel untuk mengubah.</p>
-        </div>
-        <div className="flex items-center gap-1" role="group" aria-label="Rentang bulan">
-          <Button variant="secondary" aria-label="Geser ke bulan sebelumnya" className="px-3" onClick={() => go(addMonths(from, -SHIFT))}>
-            <ChevronLeft className="size-4" aria-hidden />
-          </Button>
-          <span className="min-w-36 text-center text-sm font-medium tabular-nums">
-            {formatMonthShort(from)} – {formatMonthShort(to)}
-          </span>
-          <Button variant="secondary" aria-label="Geser ke bulan berikutnya" className="px-3" onClick={() => go(addMonths(from, SHIFT))}>
-            <ChevronRight className="size-4" aria-hidden />
-          </Button>
-        </div>
-      </header>
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Rencana"
+        eyebrow="12 bulan ke depan"
+        description="Pemasukan dan pengeluaran per bulan. Ketuk sel untuk mengubah."
+        actions={
+          <div className="flex items-center gap-1" role="group" aria-label="Rentang bulan">
+            <IconButton variant="outline" label="Geser ke bulan sebelumnya" onClick={() => go(addMonths(from, -SHIFT))}>
+              <ChevronLeft className="size-4" aria-hidden />
+            </IconButton>
+            <span className="min-w-36 text-center text-sm font-medium tabular-nums">
+              {formatMonthShort(from)} – {formatMonthShort(to)}
+            </span>
+            <IconButton variant="outline" label="Geser ke bulan berikutnya" onClick={() => go(addMonths(from, SHIFT))}>
+              <ChevronRight className="size-4" aria-hidden />
+            </IconButton>
+          </div>
+        }
+      />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 px-1">
         <Button onClick={() => setFillOpen(true)} disabled={!q.data}>
           <CalendarPlus className="size-4" aria-hidden />
           Isi nilai
@@ -85,26 +89,22 @@ export function RencanaView() {
 
       {q.isPending ? (
         <div aria-busy="true" aria-label="Memuat rencana" className="space-y-2">
-          <Skeleton className="h-12 rounded-2xl" />
-          <Skeleton className="h-96 rounded-2xl" />
+          <Skeleton className="h-12 rounded-3xl" />
+          <Skeleton className="h-96 rounded-3xl" />
         </div>
       ) : q.isError ? (
-        <div role="alert" className="space-y-3 rounded-2xl border border-border bg-surface p-6 text-center">
-          <p className="font-semibold">Rencana belum bisa dimuat</p>
-          <p className="text-sm text-muted">{describeError(q.error)}</p>
+        <StatePanel kind="error" title="Rencana belum bisa dimuat" description={describeError(q.error)}>
           <Button onClick={() => void q.refetch()}>
             <RefreshCw className="size-4" aria-hidden />
             Coba lagi
           </Button>
-        </div>
+        </StatePanel>
       ) : q.data.groups.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-          <p className="font-semibold">Belum ada platform untuk direncanakan</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">Tambahkan gaji, tagihan, atau cicilan di halaman Platform, lalu isi rencananya di sini.</p>
-          <Link href="/platform" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg">
+        <StatePanel kind="empty" title="Belum ada platform untuk direncanakan" description="Tambahkan gaji, tagihan, atau cicilan di halaman Platform, lalu isi rencananya di sini.">
+          <Link href="/platform" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg">
             Ke Platform
           </Link>
-        </div>
+        </StatePanel>
       ) : (
         <PlanGrid data={q.data} onEdit={setCell} />
       )}

@@ -3,7 +3,10 @@
 import { ChevronRight, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatePanel } from "@/components/ui/state-panel";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeError } from "@/lib/api/errors";
@@ -23,62 +26,59 @@ export function LoanList() {
   const counted = items.filter((l) => l.status === "aktif" || l.status === "lunas").length;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Pinjaman</h1>
-          <p className="text-sm text-muted">Pinjaman aktif, rencana, dan biaya sebenarnya.</p>
-        </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus className="size-4" aria-hidden />
-          Tambah pinjaman
-        </Button>
-      </header>
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Pinjaman"
+        eyebrow="Utang dan cicilan"
+        description="Pinjaman aktif, rencana, dan biaya sebenarnya."
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus className="size-4" aria-hidden />
+            Tambah pinjaman
+          </Button>
+        }
+      />
 
       {q.isPending ? (
         <div aria-busy="true" aria-label="Memuat pinjaman" className="space-y-3">
-          <Skeleton className="h-24 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-32 rounded-3xl" />
+          <Skeleton className="h-28 rounded-3xl" />
+          <Skeleton className="h-28 rounded-3xl" />
         </div>
       ) : q.isError ? (
-        <div role="alert" className="space-y-3 rounded-2xl border border-border bg-surface p-6 text-center">
-          <p className="font-semibold">Pinjaman belum bisa dimuat</p>
-          <p className="text-sm text-muted">{describeError(q.error)}</p>
+        <StatePanel kind="error" title="Pinjaman belum bisa dimuat" description={describeError(q.error)}>
           <Button onClick={() => void q.refetch()}>
             <RefreshCw className="size-4" aria-hidden />
             Coba lagi
           </Button>
-        </div>
+        </StatePanel>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-          <p className="font-semibold">Belum ada pinjaman</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">Tambahkan pinjaman agar pencairan dan cicilannya otomatis masuk ke Rencana dan proyeksi saldo.</p>
-          <Button className="mt-4" onClick={() => setCreating(true)}>
+        <StatePanel kind="empty" title="Belum ada pinjaman" description="Tambahkan pinjaman agar pencairan dan cicilannya otomatis masuk ke Rencana dan proyeksi saldo.">
+          <Button onClick={() => setCreating(true)}>
             <Plus className="size-4" aria-hidden />
             Tambah pinjaman
           </Button>
-        </div>
+        </StatePanel>
       ) : (
         <>
-          <section aria-labelledby="biaya-total" className="rounded-2xl border border-border bg-surface p-5">
-            <h2 id="biaya-total" className="text-xs font-medium uppercase tracking-wider text-muted">
+          <Card tone="insight" index={0} aria-labelledby="biaya-total">
+            <h2 id="biaya-total" className="text-sm font-medium text-white/90">
               Biaya utang aktif
             </h2>
-            <p className="mt-1 text-3xl font-semibold tabular-nums">{formatRupiah(q.data.totals.biayaUtangAktif)}</p>
-            <p className="text-sm text-muted">Selisih total bayar dan dana cair dari {counted} pinjaman aktif dan lunas.</p>
-          </section>
-          {ORDER.map((status) => {
+            <p className="mt-2 text-4xl font-light leading-none tracking-tight tabular-nums">{formatRupiah(q.data.totals.biayaUtangAktif)}</p>
+            <p className="mt-3 max-w-md text-sm text-white/90">Selisih total bayar dan dana cair dari {counted} pinjaman aktif dan lunas.</p>
+          </Card>
+          {ORDER.map((status, gi) => {
             const group = items.filter((l) => l.status === status);
             if (group.length === 0) return null;
             return (
               <section key={status} aria-labelledby={`s-${status}`}>
-                <h2 id={`s-${status}`} className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">
+                <h2 id={`s-${status}`} className="mb-2 px-1 text-xs font-medium uppercase tracking-wider text-muted">
                   {LOAN_STATUS_LABEL[status]} ({group.length})
                 </h2>
-                <ul className="space-y-3">
-                  {group.map((l) => (
-                    <LoanCard key={l.id} loan={l} />
+                <ul className="grid gap-3 lg:grid-cols-2">
+                  {group.map((l, i) => (
+                    <LoanCard key={l.id} loan={l} index={gi + i + 1} />
                   ))}
                 </ul>
               </section>
@@ -92,10 +92,10 @@ export function LoanList() {
   );
 }
 
-function LoanCard({ loan }: { loan: Loan }) {
+function LoanCard({ loan, index }: { loan: Loan; index: number }) {
   return (
-    <li>
-      <Link href={`/pinjaman/${loan.id}`} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 transition-colors hover:bg-surface-2">
+    <li className="anim-rise" style={{ "--i": index } as React.CSSProperties}>
+      <Link href={`/pinjaman/${loan.id}`} className="flex h-full items-center gap-3 rounded-3xl border border-border bg-surface p-5 shadow-card transition-colors hover:bg-surface-2">
         <div className="min-w-0 flex-1 space-y-1">
           <p className="flex flex-wrap items-center gap-2">
             <span className="truncate font-semibold">{loan.nama}</span>
@@ -111,9 +111,11 @@ function LoanCard({ loan }: { loan: Loan }) {
         </div>
         <div className="shrink-0 text-right">
           <p className="text-xs text-muted">Biaya</p>
-          <p className="font-semibold tabular-nums">{formatRupiah(loan.metrics.biayaPinjaman)}</p>
+          <p className="text-lg font-semibold tabular-nums">{formatRupiah(loan.metrics.biayaPinjaman)}</p>
         </div>
-        <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border-strong text-muted">
+          <ChevronRight className="size-4" />
+        </span>
       </Link>
     </li>
   );

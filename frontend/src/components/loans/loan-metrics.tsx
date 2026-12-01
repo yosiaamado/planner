@@ -15,12 +15,12 @@ export function LoanMetrics({ loan, hero = false }: { loan: Loan; hero?: boolean
   ];
   return (
     <div className="space-y-4">
-      <section aria-labelledby={`biaya-${loan.id}`} className={hero ? "rounded-2xl bg-accent p-5 text-accent-fg" : "rounded-2xl bg-surface-2 p-4"}>
-        <h3 id={`biaya-${loan.id}`} className={hero ? "text-xs font-semibold uppercase tracking-wider opacity-90" : "text-xs font-medium uppercase tracking-wider text-muted"}>
+      <section aria-labelledby={`biaya-${loan.id}`} className={hero ? "insight-surface rounded-2xl border border-white/10 p-5 text-white" : "rounded-2xl bg-surface-2 p-4"}>
+        <h3 id={`biaya-${loan.id}`} className={hero ? "text-xs font-semibold uppercase tracking-wider text-white/90" : "text-xs font-medium uppercase tracking-wider text-muted"}>
           Biaya pinjaman
         </h3>
-        <p className="mt-1 text-3xl font-semibold tabular-nums">{formatRupiah(m.biayaPinjaman)}</p>
-        <p className={hero ? "mt-1 text-sm opacity-90" : "mt-1 text-sm text-muted"}>
+        <p className={hero ? "mt-2 text-4xl font-light leading-none tracking-tight tabular-nums" : "mt-1 text-3xl font-semibold tabular-nums"}>{formatRupiah(m.biayaPinjaman)}</p>
+        <p className={hero ? "mt-3 text-sm text-white/90" : "mt-1 text-sm text-muted"}>
           Membayar {formatRupiah(m.totalDibayar)} untuk dana cair {formatRupiah(loan.cair)}.
         </p>
       </section>

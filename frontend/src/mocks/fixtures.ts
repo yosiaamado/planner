@@ -66,7 +66,7 @@ export function makeBills(): BillItem[] {
 
 export function makeDashboard(): Dashboard {
   const bills = makeBills();
-  const saldo = [8540000, -1480000, 4620000, 4930000, 8150000, 10400000, 14300000, 17500000, 20700000, 23900000, 26900000, 28500000, 24100000];
+  const saldo = [8540000, -1480000, 4620000, 4930000, 8150000, 10400000, 14300000, 17500000, 20700000, 23900000, 26900000, 28500000, 31400000];
   const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11", "2027-12"];
   return {
     today: "2026-12-01",
@@ -82,6 +82,6 @@ export function makeDashboard(): Dashboard {
     proyeksi: months.map((bulan, i) => ({ bulan, saldo: saldo[i] })),
     bufferMinimum: 500000,
     bebasUtang: { bulanTerakhir: "2027-12", sisaCicilanBulanIni: 5410000, sisaCicilanSetelahBulanIni: 48250000 },
-    tabunganAman: { bulanIni: 0, akhirProyeksi: 24100000 },
+    tabunganAman: { bulanIni: 0, akhirProyeksi: 31400000 },
   };
 }

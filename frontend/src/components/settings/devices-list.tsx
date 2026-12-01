@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { logoutAll } from "@/lib/api/auth";
 import { ApiError, describeError } from "@/lib/api/errors";
@@ -44,7 +45,7 @@ export function DevicesList() {
   }
 
   return (
-    <section aria-labelledby="dev-title" className="rounded-2xl border border-border bg-surface p-5">
+    <Card index={4} aria-labelledby="dev-title">
       <h2 id="dev-title" className="text-base font-semibold">
         Perangkat
       </h2>
@@ -69,7 +70,7 @@ export function DevicesList() {
         <ul className="divide-y divide-border">
           {q.data.map((s) => (
             <li key={s.id} className="flex items-center gap-3 py-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted">
                 <Monitor className="size-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -121,6 +122,6 @@ export function DevicesList() {
           </Button>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

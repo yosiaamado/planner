@@ -3,6 +3,7 @@
 import { Scale } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
 import { describeError } from "@/lib/api/errors";
 import { useBreakEven } from "@/lib/api/simulation";
 import { formatRupiah } from "@/lib/format";
@@ -12,7 +13,7 @@ type Offer = { cair: number | null; cicilan: number | null };
 
 function OfferInputs({ title, offer, onChange }: { title: string; offer: Offer; onChange: (o: Offer) => void }) {
   return (
-    <fieldset className="space-y-3 rounded-xl bg-surface-2 p-4">
+    <fieldset className="space-y-3 rounded-2xl bg-surface-2 p-4">
       <legend className="px-1 text-sm font-semibold">{title}</legend>
       <MoneyField label={`Uang cair ${title}`} value={offer.cair} onChange={(cair) => onChange({ ...offer, cair })} />
       <MoneyField label={`Cicilan ${title} per bulan`} value={offer.cicilan} onChange={(cicilan) => onChange({ ...offer, cicilan })} />
@@ -39,12 +40,9 @@ export function BreakEvenCard() {
   const verdict = r ? (r.cheaper === "sama" ? "Kedua penawaran sama mahal." : `Penawaran ${r.cheaper.toUpperCase()} lebih murah ${formatRupiah(Math.abs(r.costA - r.costB))}.`) : null;
 
   return (
-    <section aria-labelledby="impas-title" className="rounded-2xl border border-border bg-surface p-5">
-      <h2 id="impas-title" className="text-base font-semibold">
-        Titik impas dua penawaran
-      </h2>
-      <p className="text-sm text-muted">Pada tenor berapa dua penawaran sama mahal. Cocok untuk membandingkan uang cair lebih besar dengan cicilan lebih besar.</p>
-      <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
+    <Card aria-labelledby="impas-title">
+      <CardHeader title="Titik impas dua penawaran" titleId="impas-title" eyebrow="Pada tenor berapa dua penawaran sama mahal. Cocok untuk membandingkan uang cair lebih besar dengan cicilan lebih besar." />
+      <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-4 md:grid-cols-2">
           <OfferInputs title="A" offer={a} onChange={setA} />
           <OfferInputs title="B" offer={b} onChange={setB} />
@@ -64,7 +62,7 @@ export function BreakEvenCard() {
           </p>
         ) : null}
         {r ? (
-          <div className="space-y-2 rounded-xl bg-accent-soft p-4 text-accent-text">
+          <div className="space-y-2 rounded-2xl bg-accent-soft p-4 text-accent-text">
             <p className="text-xs font-semibold uppercase tracking-wider">Titik impas</p>
             <p className="text-2xl font-semibold tabular-nums">
               {r.breakEvenMonths === null ? "Tidak ada" : `${r.breakEvenMonths.toLocaleString("id-ID", { maximumFractionDigits: 2 })} bulan`}
@@ -76,6 +74,6 @@ export function BreakEvenCard() {
           </div>
         ) : null}
       </div>
-    </section>
+    </Card>
   );
 }

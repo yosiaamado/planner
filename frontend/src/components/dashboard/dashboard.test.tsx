@@ -1,12 +1,14 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeDashboard } from "@/mocks/fixtures";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
 import { renderWithClient } from "@/test/render";
 import { DashboardView } from "./dashboard-view";
+
+vi.mock("recharts", () => import("@/test/recharts-stub"));
 
 beforeEach(() => resetMockState());
 
@@ -46,6 +48,31 @@ describe("DashboardView", () => {
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(within(dialog).getByLabelText("Nominal")).toHaveValue("2.650.000"));
     expect(within(dialog).getByLabelText("Platform")).toHaveDisplayValue("Paylater A");
+  });
+
+  it("shows the bills gauge as 'x dari y lunas' with a progressbar", async () => {
+    renderWithClient(<DashboardView />);
+    expect(await screen.findByText("0 dari 8 lunas")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Tagihan lunas" })).toHaveAttribute("aria-valuetext", "0 dari 8 lunas");
+  });
+
+  it("shows the calm insight when nothing is projected below buffer", async () => {
+    const d = makeDashboard();
+    d.peringatan = [];
+    server.use(http.get("*/api/dashboard", () => HttpResponse.json(d)));
+    renderWithClient(<DashboardView />);
+    expect(await screen.findByRole("status")).toHaveTextContent(/aman di atas buffer/);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("lists the spending composition as an accessible list with percentages", async () => {
+    renderWithClient(<DashboardView />);
+    const list = await screen.findByRole("list", { name: "Komposisi pengeluaran bulan ini" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(6);
+    expect(within(list).getByText("Biaya hidup")).toBeInTheDocument();
+    expect(within(list).getByText("Lainnya")).toBeInTheDocument();
+    expect(items[0]).toHaveTextContent("%");
   });
 
   it("shows an error with retry when the request fails", async () => {

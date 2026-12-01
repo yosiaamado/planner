@@ -14,9 +14,10 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
+// Reduced motion on: no count-up or chart tweens, whose per-frame DOM writes make Testing Library polling very slow.
 if (!window.matchMedia) {
   window.matchMedia = ((q: string) => ({
-    matches: false, media: q, onchange: null,
+    matches: q.includes("prefers-reduced-motion"), media: q, onchange: null,
     addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
 }

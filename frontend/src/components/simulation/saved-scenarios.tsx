@@ -29,14 +29,14 @@ export function SavedScenarios({ canLoad, onLoad }: { canLoad: boolean; onLoad: 
   if (q.data.length === 0) return null;
 
   return (
-    <details className="rounded-2xl border border-border bg-surface">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+    <details className="rounded-3xl border border-border bg-surface shadow-card">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
         <span>Skenario tersimpan</span>
         <span className="text-xs font-medium text-muted">{q.data.length}</span>
       </summary>
       <ul className="divide-y divide-border border-t border-border">
         {q.data.map((s) => (
-          <li key={s.id} className="space-y-3 px-4 py-3">
+          <li key={s.id} className="space-y-3 px-5 py-4">
             <div className="min-w-0">
               <p className="truncate font-medium">{s.nama}</p>
               <p className="text-sm text-muted">

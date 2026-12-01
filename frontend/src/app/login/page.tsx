@@ -1,21 +1,29 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { AmbientGlow } from "@/components/page/ambient-glow";
+import { PageHeader } from "@/components/ui/page-header";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Masuk" };
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-fg" aria-hidden>
+    <main className="relative isolate flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10">
+      <AmbientGlow />
+      <div className="absolute right-4 top-4">
+        <ThemeToggle />
+      </div>
+      <div className="anim-rise w-full max-w-sm">
+        <div className="mb-8 flex flex-col items-center gap-4 text-center">
+          <span className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-fg shadow-[0_10px_40px_-8px_var(--accent)]" aria-hidden>
             <svg viewBox="0 0 24 24" className="size-6" fill="currentColor"><rect x="4" y="13" width="4" height="7" rx="1" /><rect x="10" y="9" width="4" height="11" rx="1" /><rect x="16" y="4" width="4" height="16" rx="1" /></svg>
           </span>
-          <div>
-            <h1 className="text-2xl font-semibold">Masuk ke Planner</h1>
-            <p className="mt-1 text-sm text-muted">Utang, cicilan, dan arus kas bulanan Anda di satu tempat.</p>
-          </div>
+          <PageHeader
+            className="justify-center text-center"
+            title="Masuk ke Debt Planner"
+            description="Utang, cicilan, dan arus kas bulanan Anda di satu tempat."
+          />
         </div>
         <Suspense fallback={null}>
           <LoginForm />

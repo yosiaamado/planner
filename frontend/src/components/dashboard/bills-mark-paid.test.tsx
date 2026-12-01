@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
 import { renderWithClient } from "@/test/render";
 import { DashboardView } from "./dashboard-view";
+
+vi.mock("recharts", () => import("@/test/recharts-stub"));
 
 let bodies: { method: string; path: string; body: unknown }[] = [];
 beforeEach(() => {

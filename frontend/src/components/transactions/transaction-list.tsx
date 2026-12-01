@@ -1,9 +1,11 @@
 "use client";
 
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatePanel } from "@/components/ui/state-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -109,16 +111,17 @@ export function TransactionList() {
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Catat</h1>
-          <p className="text-sm text-muted">Semua transaksi yang sudah terjadi.</p>
-        </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus className="size-4" aria-hidden />
-          Catat transaksi
-        </Button>
-      </header>
+      <PageHeader
+        title="Catat"
+        eyebrow="Riwayat transaksi"
+        description="Semua transaksi yang sudah terjadi."
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus className="size-4" aria-hidden />
+            Catat transaksi
+          </Button>
+        }
+      />
 
       <TransactionFilterBar
         value={filters}
@@ -133,53 +136,49 @@ export function TransactionList() {
 
       {q.isPending ? (
         <div aria-busy="true" aria-label="Memuat transaksi" className="space-y-2">
-          {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-16 rounded-2xl" />)}
+          {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-16 rounded-3xl" />)}
         </div>
       ) : q.isError ? (
-        <div role="alert" className="space-y-3 rounded-2xl border border-border bg-surface p-6 text-center">
-          <p className="font-semibold">Transaksi belum bisa dimuat</p>
-          <p className="text-sm text-muted">{describeError(q.error)}</p>
+        <StatePanel kind="error" title="Transaksi belum bisa dimuat" description={describeError(q.error)}>
           <Button onClick={() => void q.refetch()}>
             <RefreshCw className="size-4" aria-hidden />
             Coba lagi
           </Button>
-        </div>
+        </StatePanel>
       ) : data && data.total === 0 ? (
         activeCount === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-            <p className="font-semibold">Belum ada transaksi</p>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-muted">Catat gaji, tagihan, atau cicilan yang baru dibayar. Dashboard dan proyeksi ikut diperbarui.</p>
-            <Button className="mt-4" onClick={() => setCreating(true)}>
+          <StatePanel kind="empty" title="Belum ada transaksi" description="Catat gaji, tagihan, atau cicilan yang baru dibayar. Dashboard dan proyeksi ikut diperbarui.">
+            <Button onClick={() => setCreating(true)}>
               <Plus className="size-4" aria-hidden />
               Catat transaksi pertama
             </Button>
-          </div>
+          </StatePanel>
         ) : (
-          <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-            <p className="font-semibold">Tidak ada transaksi yang cocok</p>
-            <p className="mx-auto mt-1 max-w-md text-sm text-muted">
-              {[
-                filters.q ? `kata “${filters.q}”` : null,
-                filters.bulan ? formatMonth(filters.bulan) : null,
-                platformName ? platformName : null,
-                filters.jenis ? JENIS_LABEL[filters.jenis] : null,
-              ].filter(Boolean).join(" · ")}
-            </p>
-            <Button variant="secondary" className="mt-4" onClick={clearAll}>
+          <StatePanel
+            kind="no-results"
+            title="Tidak ada transaksi yang cocok"
+            description={[
+              filters.q ? `kata “${filters.q}”` : null,
+              filters.bulan ? formatMonth(filters.bulan) : null,
+              platformName ? platformName : null,
+              filters.jenis ? JENIS_LABEL[filters.jenis] : null,
+            ].filter(Boolean).join(" · ")}
+          >
+            <Button variant="secondary" onClick={clearAll}>
               Hapus filter
             </Button>
-          </div>
+          </StatePanel>
         )
       ) : data ? (
         <>
-          <p aria-live="polite" className="text-sm text-muted tabular-nums">
+          <p aria-live="polite" className="px-1 text-sm text-muted tabular-nums">
             Menampilkan {(data.page - 1) * data.pageSize + 1}–{(data.page - 1) * data.pageSize + data.items.length} dari {data.total} transaksi
           </p>
           <div className={cn("space-y-4", q.isFetching && "opacity-70 transition-opacity")}>
             {grouped.map(([tanggal, items]) => (
               <section key={tanggal} aria-label={formatDateShort(tanggal)}>
-                <h2 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{formatDateShort(tanggal)}</h2>
-                <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+                <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wider text-muted">{formatDateShort(tanggal)}</h2>
+                <ul className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-surface shadow-card">
                   {items.map((t) => (
                     <TransactionRow key={t.id} t={t} onEdit={() => setEditing(t)} onDelete={() => setDeleting(t)} />
                   ))}
@@ -220,12 +219,18 @@ function TransactionRow({ t, onEdit, onDelete }: { t: Transaction; onEdit: () =>
   const income = t.jenis === "pemasukan" || t.jenis === "pemasukan_tambahan";
   const shiftedMonth = t.bulanAnggaran !== t.tanggal.slice(0, 7);
   return (
-    <li className="flex items-center gap-2 px-4 py-3">
+    <li className="flex items-center gap-2 px-4 py-3 transition-colors hover:bg-surface-2/60">
+      <span
+        aria-hidden
+        className={cn("mr-1 hidden size-10 shrink-0 items-center sm:flex justify-center rounded-full", income ? "bg-success-soft text-success" : "bg-surface-2 text-muted")}
+      >
+        {income ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}
+      </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{t.platformName}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
           <span>{JENIS_LABEL[t.jenis]}</span>
-          {shiftedMonth ? <Badge>Anggaran {formatMonth(t.bulanAnggaran)}</Badge> : null}
+          {shiftedMonth ? <Badge className="whitespace-nowrap">Anggaran {formatMonth(t.bulanAnggaran)}</Badge> : null}
         </p>
         {t.keterangan ? <p className="truncate text-sm text-muted">{t.keterangan}</p> : null}
       </div>

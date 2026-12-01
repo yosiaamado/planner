@@ -28,7 +28,7 @@ export function OfflineBanner() {
   if (!offline && !cachedAt) return null;
   const when = cachedAt ? formatClock(cachedAt) : "";
   return (
-    <div role="status" className="sticky top-0 z-40 flex items-center justify-center gap-2 border-b border-border bg-warning-soft px-4 py-2 text-sm font-medium text-warning">
+    <div role="status" className="mx-3 mt-3 flex items-center justify-center gap-2 rounded-2xl border border-border bg-warning-soft px-4 py-2 text-sm font-medium text-warning lg:mx-auto lg:max-w-[1280px]">
       <WifiOff className="size-4 shrink-0" aria-hidden />
       <span>{when ? `Offline · data per ${when}` : "Offline · tidak dapat menyimpan perubahan"}</span>
     </div>

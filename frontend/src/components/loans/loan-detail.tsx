@@ -1,12 +1,15 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { ArrowLeft, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge, BillStatusBadge } from "@/components/ui/badge";
+import { StatePanel } from "@/components/ui/state-panel";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, describeError } from "@/lib/api/errors";
@@ -43,19 +46,22 @@ export function LoanDetail({ id }: { id: string }) {
     return (
       <div aria-busy="true" aria-label="Memuat pinjaman" className="space-y-4">
         <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-40 rounded-2xl" />
-        <Skeleton className="h-64 rounded-2xl" />
+        <Skeleton className="h-40 rounded-3xl" />
+        <Skeleton className="h-64 rounded-3xl" />
       </div>
     );
   }
   if (q.isError) {
     const notFound = q.error instanceof ApiError && q.error.status === 404;
     return (
-      <div role="alert" className="mx-auto max-w-md space-y-3 rounded-2xl border border-border bg-surface p-6 text-center">
-        <p className="font-semibold">{notFound ? "Pinjaman tidak ditemukan" : "Pinjaman belum bisa dimuat"}</p>
-        <p className="text-sm text-muted">{notFound ? "Pinjaman ini mungkin sudah dihapus." : describeError(q.error)}</p>
+      <StatePanel
+        kind="error"
+        className="mx-auto max-w-md"
+        title={notFound ? "Pinjaman tidak ditemukan" : "Pinjaman belum bisa dimuat"}
+        description={notFound ? "Pinjaman ini mungkin sudah dihapus." : describeError(q.error)}
+      >
         {notFound ? (
-          <Link href="/pinjaman" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg">
+          <Link href="/pinjaman" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg">
             Ke daftar pinjaman
           </Link>
         ) : (
@@ -64,7 +70,7 @@ export function LoanDetail({ id }: { id: string }) {
             Coba lagi
           </Button>
         )}
-      </div>
+      </StatePanel>
     );
   }
 
@@ -72,7 +78,7 @@ export function LoanDetail({ id }: { id: string }) {
   const name = (pid: string) => platforms.data?.find((p) => p.id === pid)?.name ?? "—";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       <div>
         <Link href="/pinjaman" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted hover:text-text">
           <ArrowLeft className="size-4" aria-hidden />
@@ -80,7 +86,7 @@ export function LoanDetail({ id }: { id: string }) {
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">{loan.nama}</h1>
+            <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight">{loan.nama}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
               <Badge tone={LOAN_TONE[loan.status]}>{LOAN_STATUS_LABEL[loan.status]}</Badge>
               <Badge>{LOAN_TIPE_LABEL[loan.tipe]}</Badge>
@@ -97,7 +103,7 @@ export function LoanDetail({ id }: { id: string }) {
       <StatusPanel loan={loan} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <section aria-labelledby="ringkasan" className="min-w-0 rounded-2xl border border-border bg-surface p-5 lg:col-span-2">
+        <Card index={1} aria-labelledby="ringkasan" className="min-w-0 lg:col-span-2">
           <h2 id="ringkasan" className="sr-only">Ringkasan biaya</h2>
           <LoanMetrics loan={loan} hero />
           <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
@@ -105,13 +111,13 @@ export function LoanDetail({ id }: { id: string }) {
             <div className="flex justify-between gap-3"><dt className="text-muted">Platform cicilan</dt><dd className="font-medium">{name(loan.platformCicilanId)}</dd></div>
             {loan.catatan ? <div className="flex justify-between gap-3"><dt className="text-muted">Catatan</dt><dd className="text-right">{loan.catatan}</dd></div> : null}
           </dl>
-        </section>
+        </Card>
 
-        <section aria-labelledby="jadwal" className="min-w-0 rounded-2xl border border-border bg-surface p-5 lg:col-span-3">
+        <Card index={2} aria-labelledby="jadwal" className="min-w-0 lg:col-span-3">
           <h2 id="jadwal" className="text-base font-semibold">Jadwal pembayaran</h2>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-96 text-sm">
-              <thead>
+          <div className="mt-3">
+            <table className="w-full text-sm">
+              <thead className="sr-only sm:not-sr-only">
                 <tr className="text-xs text-muted">
                   <th scope="col" className="py-2 text-left font-medium">Bulan</th>
                   <th scope="col" className="py-2 text-right font-medium">Cicilan</th>
@@ -121,17 +127,19 @@ export function LoanDetail({ id }: { id: string }) {
               </thead>
               <tbody className="divide-y divide-border">
                 {loan.schedule.map((r) => (
-                  <tr key={r.bulan}>
-                    <th scope="row" className="py-2.5 text-left font-medium">{formatMonth(r.bulan)}</th>
-                    <td className="py-2.5 text-right tabular-nums">{formatRupiah(r.nominal)}</td>
-                    <td className="py-2.5 text-right tabular-nums">{formatRupiah(r.sisaUtangSetelah)}</td>
-                    <td className="py-2.5 text-right">{r.billStatus ? <BillStatusBadge status={r.billStatus} /> : <span className="text-muted">–</span>}</td>
+                  <tr key={r.bulan} className="grid grid-cols-1 gap-y-1 py-3 sm:table-row sm:py-0">
+                    <th scope="row" className="text-left font-semibold sm:py-2.5 sm:font-medium">{formatMonth(r.bulan)}</th>
+                    <td data-label="Cicilan" className={CELL}>{formatRupiah(r.nominal)}</td>
+                    <td data-label="Sisa utang" className={CELL}>{formatRupiah(r.sisaUtangSetelah)}</td>
+                    <td data-label="Tagihan" className={cn(CELL, "sm:tabular-nums")}>
+                      {r.billStatus ? <BillStatusBadge status={r.billStatus} /> : <span className="text-muted">–</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </section>
+        </Card>
       </div>
 
       <div className="border-t border-border pt-4">
@@ -147,11 +155,15 @@ export function LoanDetail({ id }: { id: string }) {
   );
 }
 
+// Phones stack each month as a small card (labels come from data-label); sm+ is a real table.
+const CELL =
+  "flex items-center justify-between gap-3 tabular-nums before:text-xs before:text-muted before:content-[attr(data-label)] sm:table-cell sm:py-2.5 sm:text-right sm:before:content-none";
+
 function StatusPanel({ loan }: { loan: Loan }) {
   const change = useLoanStatus(loan.id);
   const [error, setError] = useState<string | null>(null);
   return (
-    <section aria-labelledby="status-title" className="space-y-3 rounded-2xl border border-border bg-surface p-5">
+    <Card index={0} aria-labelledby="status-title" className="space-y-3">
       <h2 id="status-title" className="text-base font-semibold">Status: {LOAN_STATUS_LABEL[loan.status]}</h2>
       <p className="text-sm text-muted">{STATUS_HINT[loan.status]}</p>
       {error ? <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">{error}</div> : null}
@@ -175,7 +187,7 @@ function StatusPanel({ loan }: { loan: Loan }) {
           ))}
         </div>
       ) : null}
-    </section>
+    </Card>
   );
 }
 

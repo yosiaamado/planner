@@ -2,7 +2,7 @@ import { forwardRef, useId } from "react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "block min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-base text-text placeholder:text-muted/70 focus-visible:outline-2 aria-[invalid=true]:border-danger sm:text-sm";
+  "block min-h-11 w-full rounded-xl border border-border-strong bg-surface-2 px-3 text-base text-text placeholder:text-muted/70 focus-visible:outline-2 aria-[invalid=true]:border-danger sm:text-sm";
 
 export function Field({
   id: idProp,
