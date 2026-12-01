@@ -56,6 +56,10 @@ public interface IAppDbContext
 
     DbSet<LegacyItem> LegacyItems { get; }
 
+    DbSet<DailyCategory> DailyCategories { get; }
+
+    DbSet<DailyCategoryBudget> DailyCategoryBudgets { get; }
+
     DatabaseFacade Database { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);

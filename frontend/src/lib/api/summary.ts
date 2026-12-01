@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { queryKeys } from "./query-keys";
+import type { DailyKind } from "./daily-reports";
 import type { ByJenis, Jenis, Mode, Month, MonthStatus } from "./types";
 
 export type MonthRow = {
@@ -32,6 +33,7 @@ export type PlatformSummary = {
   name: string;
   jenis: Jenis;
   isActive: boolean;
+  dailyLink?: DailyKind | null;
   months: Record<Month, { rencana: number; realisasi: number; selisih: number }>;
 };
 

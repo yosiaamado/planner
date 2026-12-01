@@ -29,4 +29,8 @@ public sealed class UserSettings : IUserOwned
     public string Timezone { get; set; } = DefaultTimezone;
 
     public string MataUang { get; set; } = DefaultMataUang;
+
+    public Guid? DailyExpensePlatformId { get; set; }
+
+    public Guid? DailyIncomePlatformId { get; set; }
 }

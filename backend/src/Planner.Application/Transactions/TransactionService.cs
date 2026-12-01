@@ -34,7 +34,9 @@ public sealed class TransactionService(
         var jenis = QueryParsing.ParseEnum<Jenis>(filter.Jenis, "jenis");
         var query = from t in db.Transactions.AsNoTracking()
                     join p in db.Platforms.AsNoTracking() on t.PlatformId equals p.Id
-                    select new { t, p };
+                    join c in db.DailyCategories.AsNoTracking() on t.DailyCategoryId equals c.Id into categories
+                    from c in categories.DefaultIfEmpty()
+                    select new { t, p, c };
         if (filter.Bulan is { } bulan)
         {
             query = query.Where(x => x.t.BulanAnggaran == bulan);
@@ -61,7 +63,7 @@ public sealed class TransactionService(
             .OrderByDescending(x => x.t.Tanggal).ThenByDescending(x => x.t.CreatedAt).ThenBy(x => x.t.Id)
             .Skip((int)Math.Min((long)(page - 1) * pageSize, int.MaxValue)).Take(pageSize)
             .ToListAsync(ct);
-        return new Page<TransactionDto>(rows.Select(x => ToDto(x.t, x.p)).ToList(), page, pageSize, total);
+        return new Page<TransactionDto>(rows.Select(x => ToDto(x.t, x.p, x.c)).ToList(), page, pageSize, total);
     }
 
     public async Task<TransactionResult> CreateAsync(CreateTransactionRequest request, CancellationToken ct)
@@ -95,6 +97,11 @@ public sealed class TransactionService(
     public async Task<TransactionResult> UpdateAsync(Guid id, UpdateTransactionRequest request, CancellationToken ct)
     {
         var transaction = await db.Transactions.FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw new NotFoundException();
+        if (transaction.DailyCategoryId is not null)
+        {
+            throw new DomainException(ErrorCodes.DailyEntryManaged, "Catatan Daily Budget diubah lewat /api/daily/entries.");
+        }
+
         (await bounds.BeginAsync(ct)).Month("bulanAnggaran", request.BulanAnggaran).ThrowIfInvalid();
         var platform = await db.RequireAsync(request.PlatformId!.Value, ct);
         var previousPlatformId = transaction.PlatformId;
@@ -144,7 +151,8 @@ public sealed class TransactionService(
 
     private static string? Clean(string? keterangan) => string.IsNullOrWhiteSpace(keterangan) ? null : keterangan.Trim();
 
-    private static TransactionDto ToDto(Transaction t, Platform p) => new(
+    private static TransactionDto ToDto(Transaction t, Platform p, DailyCategory? category = null) => new(
         t.Id, t.Tanggal, t.BulanAnggaran, t.PlatformId, p.Name, p.Jenis, t.Nominal, t.Keterangan,
-        JakartaTime.ToLocal(t.CreatedAt), JakartaTime.ToLocal(t.UpdatedAt));
+        JakartaTime.ToLocal(t.CreatedAt), JakartaTime.ToLocal(t.UpdatedAt),
+        category?.Id, category?.Name, category?.Kind);
 }

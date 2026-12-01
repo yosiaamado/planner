@@ -14,7 +14,10 @@ public sealed record TransactionDto(
     long Nominal,
     string? Keterangan,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    Guid? DailyCategoryId,
+    string? DailyCategoryName,
+    DailyKind? DailyKind);
 
 public sealed record TransactionResult(TransactionDto Transaction, BillItemDto? Bill);
 

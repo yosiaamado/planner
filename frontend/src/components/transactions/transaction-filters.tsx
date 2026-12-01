@@ -3,11 +3,15 @@
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import type { Platform } from "@/lib/api/platforms";
 import type { Jenis, Month } from "@/lib/api/types";
 import { JENIS_LABEL, JENIS_ORDER } from "@/lib/api/types";
 import { formatMonth } from "@/lib/month";
+
+// Radix Select reserves "" for "no value", so the "all" choice travels as a sentinel.
+const ALL = "__semua";
 
 export type TransactionFilterValue = { bulan: Month | ""; platformId: string; jenis: Jenis | ""; q: string };
 
@@ -45,26 +49,32 @@ export function TransactionFilterBar({
         </div>
         <Field label="Bulan anggaran">
           {(p) => (
-            <Select {...p} value={value.bulan} onChange={(e) => onChange({ bulan: e.target.value })}>
-              <option value="">Semua bulan</option>
-              {months.map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
-            </Select>
+            <Select
+              {...p}
+              value={value.bulan || ALL}
+              onValueChange={(v) => onChange({ bulan: v === ALL ? "" : v })}
+              options={[{ value: ALL, label: "Semua bulan" }, ...months.map((m) => ({ value: m, label: formatMonth(m) }))]}
+            />
           )}
         </Field>
         <Field label="Platform">
           {(p) => (
-            <Select {...p} value={value.platformId} onChange={(e) => onChange({ platformId: e.target.value })}>
-              <option value="">Semua platform</option>
-              {platforms.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}{pl.isActive ? "" : " (diarsipkan)"}</option>)}
-            </Select>
+            <Select
+              {...p}
+              value={value.platformId || ALL}
+              onValueChange={(v) => onChange({ platformId: v === ALL ? "" : v })}
+              options={[{ value: ALL, label: "Semua platform" }, ...platforms.map((pl) => ({ value: pl.id, label: `${pl.name}${pl.isActive ? "" : " (diarsipkan)"}` }))]}
+            />
           )}
         </Field>
         <Field label="Jenis">
           {(p) => (
-            <Select {...p} value={value.jenis} onChange={(e) => onChange({ jenis: e.target.value as Jenis | "" })}>
-              <option value="">Semua jenis</option>
-              {JENIS_ORDER.map((j) => <option key={j} value={j}>{JENIS_LABEL[j]}</option>)}
-            </Select>
+            <Select
+              {...p}
+              value={value.jenis || ALL}
+              onValueChange={(v) => onChange({ jenis: v === ALL ? "" : (v as Jenis) })}
+              options={[{ value: ALL, label: "Semua jenis" }, ...JENIS_ORDER.map((j) => ({ value: j, label: JENIS_LABEL[j] }))]}
+            />
           )}
         </Field>
       </div>

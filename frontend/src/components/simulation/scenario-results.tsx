@@ -5,7 +5,8 @@ import { lazy, Suspense, useState } from "react";
 import { Badge, MonthStatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Field, Select } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import { Money } from "@/components/ui/money";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
@@ -187,13 +188,7 @@ export function ScenarioResults({
               <div className="w-40 shrink-0 sm:w-60">
                 <Field label="Skenario">
                   {(p) => (
-                    <Select {...p} value={index} onChange={(e) => setPicked(Number(e.target.value))}>
-                      {names.map((n, i) => (
-                        <option key={i} value={i}>
-                          {n}
-                        </option>
-                      ))}
-                    </Select>
+                    <Select {...p} value={String(index)} onValueChange={(v) => setPicked(Number(v))} options={names.map((n, i) => ({ value: String(i), label: n }))} />
                   )}
                 </Field>
               </div>

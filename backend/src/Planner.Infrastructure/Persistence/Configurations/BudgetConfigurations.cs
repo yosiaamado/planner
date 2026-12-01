@@ -19,6 +19,8 @@ internal sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserS
         builder.Property(s => s.Timezone).HasMaxLength(64).IsRequired();
         builder.Property(s => s.MataUang).HasMaxLength(8).IsRequired();
         builder.BelongsToUser();
+        builder.HasOne<Platform>().WithMany().HasForeignKey(s => s.DailyExpensePlatformId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Platform>().WithMany().HasForeignKey(s => s.DailyIncomePlatformId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -78,8 +80,10 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
         builder.HasIndex(t => new { t.UserId, t.BulanAnggaran });
         builder.HasIndex(t => new { t.UserId, t.Tanggal }).IsDescending(false, true);
         builder.HasIndex(t => t.PlatformId);
+        builder.HasIndex(t => new { t.UserId, t.DailyCategoryId, t.BulanAnggaran }).HasFilter("daily_category_id is not null");
         builder.BelongsToUser();
         builder.HasOne<Platform>().WithMany().HasForeignKey(t => t.PlatformId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DailyCategory>().WithMany().HasForeignKey(t => t.DailyCategoryId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

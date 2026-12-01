@@ -3,7 +3,9 @@ using System.Text;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using Planner.Domain.Common;
+using Planner.Domain.Entities;
 using Planner.Infrastructure.Seeding;
 using Planner.TestSupport;
 
@@ -240,6 +242,67 @@ public sealed class ExportTests : IClassFixture<ApiFixture>
         jun.GetProperty("total_cicilan").GetInt64().Should().Be(first.GetProperty("totalCicilan").GetInt64());
         jun.GetProperty("cicilan").GetProperty("Pinjol J").GetInt64().Should().Be(1_200_000);
         legacy.GetProperty("2026-09").GetProperty("cicilan").GetProperty("Pinjol C").GetInt64().Should().Be(1_500_000);
+    }
+
+    [Fact]
+    public async Task Backup_RoundTrip_DailyTablesAndEntryCategories()
+    {
+        var source = await BudgetSeedData.CreateAsync(_factory);
+        var expense = source.PlatformIds["Biaya hidup"];
+        await source.AddTransactionAsync(_factory, "Biaya hidup", new DateOnly(2026, 12, 3), new YearMonth(2026, 12), 45_000, "Makan siang");
+        await _factory.WithDbAsync(source.UserId, async db =>
+        {
+            var now = TestClock.Start;
+            var makan = new DailyCategory
+            {
+                UserId = source.UserId, Kind = DailyKind.Expense, Name = "Makan", NameNormalized = "makan", Icon = "utensils", Warna = "#F97316",
+                SortOrder = 1, CreatedAt = now, UpdatedAt = now,
+            };
+            var lama = new DailyCategory
+            {
+                UserId = source.UserId, Kind = DailyKind.Expense, Name = "Lama", NameNormalized = "lama", Icon = "coffee", Warna = "#112233",
+                SortOrder = 2, IsArchived = true, CreatedAt = now, UpdatedAt = now,
+            };
+            db.DailyCategories.AddRange(makan, lama);
+            db.DailyCategoryBudgets.Add(new DailyCategoryBudget { UserId = source.UserId, CategoryId = makan.Id, Bulan = new YearMonth(2026, 12), Nominal = 1_200_000 });
+            await db.SaveChangesAsync();
+            var tx = await db.Transactions.FirstAsync(t => t.PlatformId == expense);
+            tx.DailyCategoryId = makan.Id;
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        await _factory.SetDailyLinkAsync(source.UserId, DailyKind.Expense, expense);
+        await _factory.SetDailyLinkAsync(source.UserId, DailyKind.Income, source.PlatformIds["Pemasukan lain"]);
+        var backup = await (await source.Client.GetAsync("/api/export/backup.json")).Content.ReadAsStringAsync();
+
+        await using var fresh = new ApiFactory(await PostgresFixture.CreateDatabaseAsync());
+        fresh.Clock.Set(TestClock.Start);
+        var email = $"{Guid.NewGuid():N}@planner.test";
+        using (var scope = fresh.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<SeedImporter>()
+                .ImportAsync(SeedDocument.Parse(backup), email, ApiFactory.DefaultPassword, null, false, CancellationToken.None);
+        }
+
+        var restored = fresh.CreateClient();
+        (await restored.LoginAsync(email, ApiFactory.DefaultPassword)).EnsureSuccessStatusCode();
+        var again = await (await restored.GetAsync("/api/export/backup.json")).Content.ReadAsStringAsync();
+
+        using var first = JsonDocument.Parse(backup);
+        using var second = JsonDocument.Parse(again);
+        first.RootElement.GetProperty("daily_categories").GetArrayLength().Should().Be(2);
+        first.RootElement.GetProperty("daily_budgets").GetArrayLength().Should().Be(1);
+        foreach (var key in new[] { "daily_categories", "daily_budgets" })
+        {
+            second.RootElement.GetProperty(key).GetRawText().Should().Be(first.RootElement.GetProperty(key).GetRawText(), key);
+        }
+
+        var tx = second.RootElement.GetProperty("transactions").EnumerateArray().Single(t => t.TryGetProperty("daily_category", out _));
+        tx.GetProperty("daily_category").GetString().Should().Be("Makan");
+        tx.GetProperty("daily_kind").GetString().Should().Be("expense");
+        var settings = second.RootElement.GetProperty("settings");
+        settings.GetProperty("daily_expense_platform").GetString().Should().Be("Biaya hidup");
+        settings.GetProperty("daily_income_platform").GetString().Should().Be("Pemasukan lain");
     }
 
     [Fact]

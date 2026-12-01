@@ -43,7 +43,3 @@ export function Field({
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
   return <input ref={ref} className={cn(inputClass, className)} {...props} />;
 });
-
-export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, ...props }, ref) {
-  return <select ref={ref} className={cn(inputClass, "appearance-none bg-[length:1rem] pr-9", className)} {...props} />;
-});

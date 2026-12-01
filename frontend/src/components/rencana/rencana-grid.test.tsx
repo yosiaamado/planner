@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
+import { chooseMonth, chooseOption } from "@/test/pickers";
 import { renderWithClient } from "@/test/render";
 import { RencanaView } from "./rencana-view";
 
@@ -26,6 +27,13 @@ beforeEach(() => {
     if (request.method !== "GET") bodies[`${request.method} ${path}`] = await request.clone().json();
   });
 });
+
+// Buttons stay disabled until the grid loads, which now waits for settings first.
+async function enabledButton(name: string) {
+  const btn = await screen.findByRole("button", { name });
+  await waitFor(() => expect(btn).toBeEnabled());
+  return btn;
+}
 
 const cellButton = (name: RegExp) => screen.findByRole("button", { name });
 
@@ -71,11 +79,11 @@ describe("RencanaView", () => {
   it("fill dialog sends platformId, from, to, nominal and onlyEmpty", async () => {
     const user = userEvent.setup();
     renderWithClient(<RencanaView />);
-    await user.click(await screen.findByRole("button", { name: "Isi nilai" }));
+    await user.click(await enabledButton("Isi nilai"));
     const dialog = await screen.findByRole("dialog");
-    await user.selectOptions(within(dialog).getByLabelText("Platform"), "Paylater C");
-    await user.selectOptions(within(dialog).getByLabelText("Dari bulan"), "Feb 2027");
-    await user.selectOptions(within(dialog).getByLabelText("Sampai bulan"), "Apr 2027");
+    await chooseOption(user, within(dialog).getByLabelText("Platform"), "Paylater C");
+    await chooseMonth(user, within(dialog).getByLabelText("Dari bulan"), "2027-02");
+    await chooseMonth(user, within(dialog).getByLabelText("Sampai bulan"), "2027-04");
     await user.type(within(dialog).getByLabelText("Nominal per bulan"), "500000");
     await user.click(within(dialog).getByRole("button", { name: "Isi rencana" }));
     await waitFor(() =>
@@ -86,9 +94,9 @@ describe("RencanaView", () => {
   it("shows the locked months when fill hits PLAN_LOCKED_BY_LOAN and keeps the dialog", async () => {
     const user = userEvent.setup();
     renderWithClient(<RencanaView />);
-    await user.click(await screen.findByRole("button", { name: "Isi nilai" }));
+    await user.click(await enabledButton("Isi nilai"));
     const dialog = await screen.findByRole("dialog");
-    await user.selectOptions(within(dialog).getByLabelText("Platform"), "Pinjaman 15 jt");
+    await chooseOption(user, within(dialog).getByLabelText("Platform"), "Pinjaman 15 jt");
     await user.type(within(dialog).getByLabelText("Nominal per bulan"), "1000");
     await user.click(within(dialog).getByRole("button", { name: "Isi rencana" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/Dikunci oleh pinjaman: Januari 2027/);
@@ -98,12 +106,12 @@ describe("RencanaView", () => {
   it("copy month sends sourceMonth, targetMonth and overwrite; same month is blocked", async () => {
     const user = userEvent.setup();
     renderWithClient(<RencanaView />);
-    await user.click(await screen.findByRole("button", { name: "Salin bulan" }));
+    await user.click(await enabledButton("Salin bulan"));
     const dialog = await screen.findByRole("dialog");
-    await user.selectOptions(within(dialog).getByLabelText("Ke bulan"), "Desember 2026");
+    await chooseMonth(user, within(dialog).getByLabelText("Ke bulan"), "2026-12");
     await user.click(within(dialog).getByRole("button", { name: "Salin rencana" }));
     expect(await within(dialog).findByText("Bulan sumber dan tujuan harus berbeda.")).toBeInTheDocument();
-    await user.selectOptions(within(dialog).getByLabelText("Ke bulan"), "Februari 2027");
+    await chooseMonth(user, within(dialog).getByLabelText("Ke bulan"), "2027-02");
     await user.click(within(dialog).getByRole("button", { name: "Salin rencana" }));
     await waitFor(() => expect(bodies["POST /api/plans/copy-month"]).toEqual({ sourceMonth: "2026-12", targetMonth: "2027-02", overwrite: false }));
   });
@@ -111,7 +119,7 @@ describe("RencanaView", () => {
   it("isi gaji default fills only empty months for the pemasukan platform", async () => {
     const user = userEvent.setup();
     renderWithClient(<RencanaView />);
-    await user.click(await screen.findByRole("button", { name: "Isi gaji default" }));
+    await user.click(await enabledButton("Isi gaji default"));
     await waitFor(() =>
       expect(bodies["POST /api/plans/fill"]).toEqual({ platformId: "p-gaji", from: "2026-12", to: "2027-11", nominal: 9000000, onlyEmpty: true }),
     );
@@ -143,6 +151,6 @@ describe("RencanaView", () => {
     const user = userEvent.setup();
     renderWithClient(<RencanaView />);
     await user.click(await screen.findByRole("button", { name: "Geser ke bulan berikutnya" }));
-    expect(replace).toHaveBeenCalledWith("/rencana?from=2027-06", { scroll: false });
+    expect(replace).toHaveBeenCalledWith("/rencana?from=2027-06&to=2028-05", { scroll: false });
   });
 });

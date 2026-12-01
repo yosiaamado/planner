@@ -4,7 +4,8 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { ApiError, describeError } from "@/lib/api/errors";
 import { useDeletePlatform, useSavePlatform, type Platform } from "@/lib/api/platforms";
@@ -125,13 +126,7 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
 
       <Field label="Jenis" error={errors.jenis}>
         {(p) => (
-          <Select {...p} value={jenis} onChange={(e) => setJenis(e.target.value as Jenis)}>
-            {JENIS_ORDER.map((j) => (
-              <option key={j} value={j}>
-                {JENIS_LABEL[j]}
-              </option>
-            ))}
-          </Select>
+          <Select {...p} value={jenis} onValueChange={(v) => setJenis(v as Jenis)} options={JENIS_ORDER.map((j) => ({ value: j, label: JENIS_LABEL[j] }))} />
         )}
       </Field>
 

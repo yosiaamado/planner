@@ -330,4 +330,23 @@ public sealed class PlanTests : IClassFixture<ApiFixture>
     {
         await (await _factory.CreateClient().GetAsync("/api/plans/grid")).AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
     }
+
+    [Fact]
+    public async Task Grid_DailyLinkMarker_PersistedOnly()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        static string?[] Markers(JsonElement grid) => grid.GetProperty("groups").EnumerateArray()
+            .SelectMany(g => g.GetProperty("platforms").EnumerateArray())
+            .Where(p => p.GetProperty("name").GetString() is "Biaya hidup" or "Pemasukan lain" or "Kos")
+            .OrderBy(p => p.GetProperty("name").GetString(), StringComparer.Ordinal)
+            .Select(p => p.GetProperty("dailyLink").GetString()).ToArray();
+
+        await _factory.SetLinksAsync(seed.UserId, null, null);
+        var before = await (await seed.Client.GetAsync("/api/plans/grid?from=2026-12&to=2027-01")).ReadJsonAsync();
+        await _factory.SetLinksAsync(seed.UserId, seed.PlatformIds["Biaya hidup"], seed.PlatformIds["Pemasukan lain"]);
+        var after = await (await seed.Client.GetAsync("/api/plans/grid?from=2026-12&to=2027-01")).ReadJsonAsync();
+
+        Markers(before).Should().Equal(null, null, null);
+        Markers(after).Should().Equal("expense", null, "income");
+    }
 }

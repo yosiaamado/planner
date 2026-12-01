@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { chooseDate, chooseOption } from "@/test/pickers";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,11 +44,11 @@ async function openForm(onSaved = vi.fn()) {
 describe("TransactionFormSheet", () => {
   it("pre-fills bulan anggaran with Januari 2027 for Gaji on 28 Des", async () => {
     const { platform, user } = await openForm();
-    await user.selectOptions(platform, "Gaji");
-    fireEvent.change(screen.getByLabelText("Tanggal"), { target: { value: "2026-12-28" } });
-    expect(screen.getByLabelText("Bulan anggaran")).toHaveDisplayValue("Januari 2027");
-    fireEvent.change(screen.getByLabelText("Tanggal"), { target: { value: "2026-12-24" } });
-    expect(screen.getByLabelText("Bulan anggaran")).toHaveDisplayValue("Desember 2026");
+    await chooseOption(user, platform, "Gaji");
+    await chooseDate(user, screen.getByLabelText("Tanggal"), "2026-12-28");
+    expect(screen.getByLabelText("Bulan anggaran")).toHaveTextContent("Januari 2027");
+    await chooseDate(user, screen.getByLabelText("Tanggal"), "2026-12-24");
+    expect(screen.getByLabelText("Bulan anggaran")).toHaveTextContent("Desember 2026");
   });
 
   it("names the platform and month when the bill becomes lunas", async () => {
@@ -63,7 +64,7 @@ describe("TransactionFormSheet", () => {
       ),
     );
     const { platform, user, onSaved } = await openForm();
-    await user.selectOptions(platform, "Paylater A");
+    await chooseOption(user, platform, "Paylater A");
     await user.type(screen.getByLabelText("Nominal"), "1000");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -72,7 +73,7 @@ describe("TransactionFormSheet", () => {
 
   it("blocks nominal 0 and sends no request", async () => {
     const { platform, user } = await openForm();
-    await user.selectOptions(platform, "Paylater A");
+    await chooseOption(user, platform, "Paylater A");
     await user.type(screen.getByLabelText("Nominal"), "0");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
     expect(await screen.findByText("Nominal harus lebih dari 0.")).toBeInTheDocument();
@@ -82,8 +83,8 @@ describe("TransactionFormSheet", () => {
 
   it("submits a body that matches the contract and reports back", async () => {
     const { platform, user, onSaved } = await openForm();
-    await user.selectOptions(platform, "Gaji");
-    fireEvent.change(screen.getByLabelText("Tanggal"), { target: { value: "2026-12-28" } });
+    await chooseOption(user, platform, "Gaji");
+    await chooseDate(user, screen.getByLabelText("Tanggal"), "2026-12-28");
     await user.type(screen.getByLabelText("Nominal"), "9000000");
     expect(screen.getByLabelText("Nominal")).toHaveValue("9.000.000");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
@@ -101,7 +102,7 @@ describe("TransactionFormSheet", () => {
       ),
     );
     const { platform, user } = await openForm();
-    await user.selectOptions(platform, "Paylater A");
+    await chooseOption(user, platform, "Paylater A");
     await user.type(screen.getByLabelText("Nominal"), "5");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
     expect(await screen.findByText("Nominal harus lebih dari 0.")).toBeInTheDocument();
@@ -110,7 +111,7 @@ describe("TransactionFormSheet", () => {
 
   it("offline: shows an error, sends no request", async () => {
     const { platform, user } = await openForm();
-    await user.selectOptions(platform, "Paylater A");
+    await chooseOption(user, platform, "Paylater A");
     await user.type(screen.getByLabelText("Nominal"), "1000");
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     await user.click(screen.getByRole("button", { name: "Simpan" }));

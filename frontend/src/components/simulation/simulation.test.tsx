@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScenarioInput, ScenarioResult } from "@/lib/api/simulation";
 import { resetSimulationMock } from "@/mocks/handlers/simulation";
 import { server } from "@/mocks/server";
+import { chooseOption } from "@/test/pickers";
 import { renderWithClient } from "@/test/render";
 import { SimulationView } from "./simulation-view";
 
@@ -39,7 +40,7 @@ function setup() {
 }
 
 async function fillScale(user: ReturnType<typeof userEvent.setup>, pokok?: string) {
-  await user.selectOptions(screen.getByLabelText("Pinjaman baru"), "skala");
+  await chooseOption(user, screen.getByLabelText("Pinjaman baru"), "Skala dari penawaran acuan");
   await user.type(screen.getByLabelText("Pokok acuan"), "16000000");
   await user.type(screen.getByLabelText("Cair acuan"), "15000000");
   await user.type(screen.getByLabelText("Cicilan acuan"), "1500000");
@@ -126,7 +127,7 @@ describe("SimulationView", () => {
       }),
     );
     const { user } = setup();
-    await user.selectOptions(screen.getByLabelText("Pinjaman baru"), "institusi");
+    await chooseOption(user, screen.getByLabelText("Pinjaman baru"), "Pinjaman institusi (isi manual)");
     await ready();
     await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Isi pokok pinjaman.");

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "@/mocks/server";
+import { chooseMonth } from "@/test/pickers";
 import { renderWithClient } from "@/test/render";
 import { SummaryView } from "./summary-view";
 
@@ -63,12 +64,11 @@ describe("SummaryView", () => {
     renderWithClient(<SummaryView />);
     await screen.findByText("Tidak ada bulan pada rentang ini");
     const sampai = screen.getByLabelText("Sampai");
-    await within(sampai).findByRole("option", { name: "Februari 2027" });
-    await user.selectOptions(sampai, "2027-06");
+    await chooseMonth(user, sampai, "2027-06");
     await waitFor(() => expect(urls.some((u) => new URL(u).searchParams.get("to") === "2027-06")).toBe(true));
 
     const before = urls.length;
-    await user.selectOptions(screen.getByLabelText("Dari"), "2027-09");
+    await chooseMonth(user, screen.getByLabelText("Dari"), "2027-09");
     expect(await screen.findByText("Bulan awal tidak boleh setelah bulan akhir.")).toBeInTheDocument();
     expect(urls.length).toBe(before);
   });

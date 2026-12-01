@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toLoan, makeStoredLoans } from "@/mocks/fixtures-loans";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
+import { chooseOption } from "@/test/pickers";
 import { renderWithClient } from "@/test/render";
 import { LoanFormSheet } from "./loan-form-sheet";
 
@@ -23,8 +24,10 @@ beforeEach(() => {
 async function open(loan?: ReturnType<typeof toLoan>) {
   const user = userEvent.setup();
   renderWithClient(<LoanFormSheet open onOpenChange={() => {}} loan={loan} />);
-  await screen.findByLabelText("Platform pencairan");
-  await waitFor(() => expect(screen.getByRole("option", { name: "THR" })).toBeInTheDocument());
+  const cair = await screen.findByLabelText("Platform pencairan");
+  await user.click(cair);
+  await screen.findByRole("option", { name: "THR" });
+  await user.keyboard("{Escape}");
   return { user, dialog: screen.getByRole("dialog") };
 }
 
@@ -34,8 +37,8 @@ async function fillPribadi(user: ReturnType<typeof userEvent.setup>, jadwal: str
   await user.type(screen.getByLabelText("Dana cair"), "3000000");
   await user.type(screen.getByLabelText("Total harus dikembalikan"), "3600000");
   await user.type(screen.getByLabelText("Nominal pembayaran 1"), jadwal);
-  await user.selectOptions(screen.getByLabelText("Platform pencairan"), "THR");
-  await user.selectOptions(screen.getByLabelText("Platform cicilan"), "Paylater A");
+  await chooseOption(user, screen.getByLabelText("Platform pencairan"), "THR");
+  await chooseOption(user, screen.getByLabelText("Platform cicilan"), "Paylater A");
 }
 
 describe("LoanFormSheet", () => {
@@ -51,7 +54,7 @@ describe("LoanFormSheet", () => {
   it("submits a pribadi loan body that matches the contract", async () => {
     const { user } = await open();
     await fillPribadi(user, "3600000");
-    await user.selectOptions(screen.getByLabelText("Status awal"), "Aktif");
+    await chooseOption(user, screen.getByLabelText("Status awal"), "Aktif");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     const body = posts[0].body as Record<string, unknown>;
@@ -67,8 +70,8 @@ describe("LoanFormSheet", () => {
     await user.type(screen.getByLabelText("Pokok pinjaman"), "1000000");
     await user.type(screen.getByLabelText("Dana cair"), "2000000");
     await user.type(screen.getByLabelText("Cicilan per bulan"), "100000");
-    await user.selectOptions(screen.getByLabelText("Platform pencairan"), "THR");
-    await user.selectOptions(screen.getByLabelText("Platform cicilan"), "Paylater A");
+    await chooseOption(user, screen.getByLabelText("Platform pencairan"), "THR");
+    await chooseOption(user, screen.getByLabelText("Platform cicilan"), "Paylater A");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
     expect(await screen.findByText("Dana cair tidak boleh lebih besar dari pokok.")).toBeInTheDocument();
     expect(posts).toHaveLength(0);
@@ -81,8 +84,8 @@ describe("LoanFormSheet", () => {
     await user.type(screen.getByLabelText("Pokok pinjaman"), "16000000");
     await user.type(screen.getByLabelText("Dana cair"), "15000000");
     await user.type(screen.getByLabelText("Cicilan per bulan"), "1500000");
-    await user.selectOptions(screen.getByLabelText("Platform pencairan"), "Cair Pinjaman 15 jt");
-    await user.selectOptions(screen.getByLabelText("Platform cicilan"), "Pinjaman 15 jt");
+    await chooseOption(user, screen.getByLabelText("Platform pencairan"), "Cair Pinjaman 15 jt");
+    await chooseOption(user, screen.getByLabelText("Platform cicilan"), "Pinjaman 15 jt");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText("Rp3.000.000")).toBeInTheDocument();
@@ -98,8 +101,8 @@ describe("LoanFormSheet", () => {
     await user.type(screen.getByLabelText("Pokok pinjaman"), "1000000");
     await user.type(screen.getByLabelText("Dana cair"), "900000");
     await user.type(screen.getByLabelText("Cicilan per bulan"), "100000");
-    await user.selectOptions(screen.getByLabelText("Platform pencairan"), "THR");
-    await user.selectOptions(screen.getByLabelText("Platform cicilan"), "Paylater A");
+    await chooseOption(user, screen.getByLabelText("Platform pencairan"), "THR");
+    await chooseOption(user, screen.getByLabelText("Platform cicilan"), "Paylater A");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
     expect(await screen.findByText(/Jenis platform tidak sesuai/)).toBeInTheDocument();
     expect(screen.getByLabelText("Nama pinjaman")).toHaveValue("Bank");

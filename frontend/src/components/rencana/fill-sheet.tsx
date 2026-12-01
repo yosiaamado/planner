@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { Field, Input } from "@/components/ui/field";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { Sheet } from "@/components/ui/sheet";
 import { describePlanError, useFillPlan } from "@/lib/api/plans";
 import type { PlanGroup } from "@/lib/api/plans";
 import { JENIS_LABEL, type Month } from "@/lib/api/types";
-import { formatMonth, formatMonthShort } from "@/lib/month";
+import { formatMonth } from "@/lib/month";
 import { maskNominal, parseNominal } from "@/lib/nominal-input";
 
 export function FillSheet({ open, onOpenChange, groups, months }: { open: boolean; onOpenChange: (o: boolean) => void; groups: PlanGroup[]; months: Month[] }) {
@@ -62,31 +64,26 @@ function FillForm({ groups, months, onDone }: { groups: PlanGroup[]; months: Mon
       ) : null}
       <Field label="Platform" error={errors.platform}>
         {(p) => (
-          <Select {...p} value={platformId} onChange={(e) => setPlatformId(e.target.value)}>
-            <option value="">Pilih platform…</option>
-            {active.map((g) => (
-              <optgroup key={g.jenis} label={JENIS_LABEL[g.jenis]}>
-                {g.platforms.map((pl) => (
-                  <option key={pl.platformId} value={pl.platformId}>{pl.name}</option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
+          <Combobox
+            {...p}
+            value={platformId || null}
+            onValueChange={setPlatformId}
+            placeholder="Pilih platform…"
+            title="Pilih platform"
+            options={[]}
+            groups={active.map((g) => ({ label: JENIS_LABEL[g.jenis], options: g.platforms.map((pl) => ({ value: pl.platformId, label: pl.name })) }))}
+          />
         )}
       </Field>
       <div className="grid grid-cols-2 gap-4">
         <Field label="Dari bulan" error={errors.range}>
           {(p) => (
-            <Select {...p} value={from} onChange={(e) => setFrom(e.target.value)}>
-              {months.map((m) => <option key={m} value={m}>{formatMonthShort(m)}</option>)}
-            </Select>
+            <MonthPicker {...p} value={from} onValueChange={setFrom} min={months[0]} max={months[months.length - 1]} />
           )}
         </Field>
         <Field label="Sampai bulan">
           {(p) => (
-            <Select {...p} value={to} onChange={(e) => setTo(e.target.value)}>
-              {months.map((m) => <option key={m} value={m}>{formatMonthShort(m)}</option>)}
-            </Select>
+            <MonthPicker {...p} value={to} onValueChange={setTo} min={months[0]} max={months[months.length - 1]} />
           )}
         </Field>
       </div>

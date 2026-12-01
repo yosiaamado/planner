@@ -4,12 +4,14 @@ import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, RefreshCw, Trash2 } from "lu
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { EntrySheet } from "@/components/daily/entry-sheet";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { DailyEntry } from "@/lib/api/daily";
 import { describeError } from "@/lib/api/errors";
 import { usePlatforms } from "@/lib/api/platforms";
 import { useDeleteTransaction, useTransactions, type Transaction } from "@/lib/api/transactions";
@@ -203,7 +205,11 @@ export function TransactionList() {
       ) : null}
 
       <TransactionFormSheet open={creating} onOpenChange={setCreating} />
-      {editing ? <TransactionFormSheet key={editing.id} open onOpenChange={(o) => !o && setEditing(null)} transaction={editing} /> : null}
+      {editing && editing.dailyCategoryId ? (
+        <EntrySheet key={editing.id} open onOpenChange={(o) => !o && setEditing(null)} entry={toDailyEntry(editing)} />
+      ) : editing ? (
+        <TransactionFormSheet key={editing.id} open onOpenChange={(o) => !o && setEditing(null)} transaction={editing} />
+      ) : null}
       <DeleteSheet
         transaction={deleting}
         onClose={() => setDeleting(null)}
@@ -213,6 +219,15 @@ export function TransactionList() {
       />
     </div>
   );
+}
+
+// Daily rows are edited through the daily API; icon and colour are not needed by the edit sheet.
+function toDailyEntry(t: Transaction): DailyEntry {
+  return {
+    id: t.id, kind: t.dailyKind ?? "expense", tanggal: t.tanggal, bulan: t.bulanAnggaran, nominal: t.nominal, catatan: t.keterangan,
+    categoryId: t.dailyCategoryId ?? "", categoryName: t.dailyCategoryName ?? "", categoryIcon: "circle-ellipsis", categoryWarna: "#94A3B8",
+    platformId: t.platformId, createdAt: t.createdAt, updatedAt: t.updatedAt,
+  };
 }
 
 function TransactionRow({ t, onEdit, onDelete }: { t: Transaction; onEdit: () => void; onDelete: () => void }) {
@@ -230,6 +245,7 @@ function TransactionRow({ t, onEdit, onDelete }: { t: Transaction; onEdit: () =>
         <p className="truncate font-medium">{t.platformName}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
           <span>{JENIS_LABEL[t.jenis]}</span>
+          {t.dailyCategoryId ? <Badge tone="accent" className="whitespace-nowrap">Daily · {t.dailyCategoryName}</Badge> : null}
           {shiftedMonth ? <Badge className="whitespace-nowrap">Anggaran {formatMonth(t.bulanAnggaran)}</Badge> : null}
         </p>
         {t.keterangan ? <p className="truncate text-sm text-muted">{t.keterangan}</p> : null}

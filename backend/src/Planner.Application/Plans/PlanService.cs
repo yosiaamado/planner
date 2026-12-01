@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Calculation;
 using Planner.Application.Common;
+using Planner.Application.Daily;
+using Planner.Application.DailyReports;
 using Planner.Application.Platforms;
 using Planner.Application.Summary;
 using Planner.Domain.Calculation;
@@ -11,7 +13,7 @@ using Planner.Domain.Entities;
 namespace Planner.Application.Plans;
 
 public sealed class PlanService(
-    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, CashflowInputLoader loader, MonthBoundsGuard bounds)
+    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, CashflowInputLoader loader, MonthBoundsGuard bounds, DailyLinkResolver dailyLinks)
     : IApplicationService
 {
     public async Task<PlanGridResponse> GridAsync(YearMonth? from, YearMonth? to, CancellationToken ct)
@@ -33,6 +35,7 @@ public sealed class PlanService(
         var months = Enumerable.Range(0, start.MonthsUntil(end) + 1).Select(start.AddMonths).ToList();
         var items = await db.PlanItems.AsNoTracking().Where(i => i.Bulan >= start && i.Bulan <= end).ToListAsync(ct);
         var platforms = await db.Platforms.AsNoTracking().ToListAsync(ct);
+        var links = await dailyLinks.GetPersistedAsync(ct);
 
         var cellsByPlatform = items.GroupBy(i => i.PlatformId).ToDictionary(
             g => g.Key,
@@ -47,7 +50,7 @@ public sealed class PlanService(
                 .Select(p =>
                 {
                     var cells = cellsByPlatform.GetValueOrDefault(p.Id) ?? [];
-                    return new PlanGridPlatformDto(p.Id, p.Name, p.IsActive, cells.Values.Sum(c => c.Nominal), cells);
+                    return new PlanGridPlatformDto(p.Id, p.Name, p.IsActive, cells.Values.Sum(c => c.Nominal), cells, DailyLinkMarker.For(p.Id, links));
                 })
                 .ToList();
             groups.Add(new PlanGridGroupDto(jenis, rows));

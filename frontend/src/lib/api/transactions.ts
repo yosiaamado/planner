@@ -15,6 +15,9 @@ export type Transaction = {
   keterangan: string | null;
   createdAt: string;
   updatedAt: string;
+  dailyCategoryId?: string | null;
+  dailyCategoryName?: string | null;
+  dailyKind?: "expense" | "income" | null;
 };
 
 export type TransactionInput = {

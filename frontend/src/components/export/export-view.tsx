@@ -12,7 +12,9 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+import { MonthPicker } from "@/components/ui/month-picker";
+import { Select } from "@/components/ui/select";
 import { BACKUP_URL, csvUrl, workbookUrl } from "@/lib/api/export";
 import { MODE_LABEL } from "@/lib/api/summary";
 import type { Mode } from "@/lib/api/types";
@@ -146,24 +148,12 @@ export function ExportView() {
           <div className="grid grid-cols-2 gap-3">
             <Field label="Dari bulan anggaran" error={rangeError}>
               {(p) => (
-                <Input
-                  {...p}
-                  type="month"
-                  value={from}
-                  placeholder="YYYY-MM"
-                  onChange={(e) => setFrom(e.target.value)}
-                />
+                <MonthPicker {...p} value={from || null} onValueChange={setFrom} clearable onClear={() => setFrom("")} placeholder="Semua" />
               )}
             </Field>
             <Field label="Sampai bulan anggaran">
               {(p) => (
-                <Input
-                  {...p}
-                  type="month"
-                  value={to}
-                  placeholder="YYYY-MM"
-                  onChange={(e) => setTo(e.target.value)}
-                />
+                <MonthPicker {...p} value={to || null} onValueChange={setTo} clearable onClear={() => setTo("")} placeholder="Semua" />
               )}
             </Field>
           </div>
@@ -183,17 +173,7 @@ export function ExportView() {
         >
           <Field label="Mode perhitungan">
             {(p) => (
-              <Select
-                {...p}
-                value={mode}
-                onChange={(e) => setMode(e.target.value as Mode)}
-              >
-                {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
-                  <option key={m} value={m}>
-                    {MODE_LABEL[m]}
-                  </option>
-                ))}
-              </Select>
+              <Select {...p} value={mode} onValueChange={(v) => setMode(v as Mode)} options={(Object.keys(MODE_LABEL) as Mode[]).map((m) => ({ value: m, label: MODE_LABEL[m] }))} />
             )}
           </Field>
           <DownloadLink href={workbookUrl(mode)} online={online}>

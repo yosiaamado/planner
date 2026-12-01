@@ -74,6 +74,119 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Planner.Domain.Entities.DailyCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("icon");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameNormalized")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name_normalized");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Warna")
+                        .IsRequired()
+                        .HasColumnType("char(7)")
+                        .HasColumnName("warna");
+
+                    b.HasKey("Id")
+                        .HasName("pk_daily_categories");
+
+                    b.HasIndex("UserId", "Kind", "NameNormalized")
+                        .IsUnique()
+                        .HasDatabaseName("ix_daily_categories_user_id_kind_name_normalized");
+
+                    b.HasIndex("UserId", "Kind", "SortOrder")
+                        .HasDatabaseName("ix_daily_categories_user_id_kind_sort_order");
+
+                    b.ToTable("daily_categories", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_daily_categories_kind", "kind in ('expense','income')");
+                        });
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.DailyCategoryBudget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Bulan")
+                        .HasColumnType("date")
+                        .HasColumnName("bulan");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<long>("Nominal")
+                        .HasColumnType("bigint")
+                        .HasColumnName("nominal");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_daily_category_budgets");
+
+                    b.HasIndex("CategoryId", "Bulan")
+                        .IsUnique()
+                        .HasDatabaseName("ix_daily_category_budgets_category_id_bulan");
+
+                    b.HasIndex("UserId", "Bulan")
+                        .HasDatabaseName("ix_daily_category_budgets_user_id_bulan");
+
+                    b.ToTable("daily_category_budgets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_daily_category_budgets_bulan_first_day", "extract(day from bulan) = 1");
+
+                            t.HasCheckConstraint("ck_daily_category_budgets_nominal_positive", "nominal > 0");
+                        });
+                });
+
             modelBuilder.Entity("Planner.Domain.Entities.LegacyItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -561,6 +674,10 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("DailyCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("daily_category_id");
+
                     b.Property<string>("Keterangan")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -589,6 +706,9 @@ namespace Planner.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_transactions");
 
+                    b.HasIndex("DailyCategoryId")
+                        .HasDatabaseName("ix_transactions_daily_category_id");
+
                     b.HasIndex("PlatformId")
                         .HasDatabaseName("ix_transactions_platform_id");
 
@@ -598,6 +718,10 @@ namespace Planner.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "Tanggal")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_transactions_user_id_tanggal");
+
+                    b.HasIndex("UserId", "DailyCategoryId", "BulanAnggaran")
+                        .HasDatabaseName("ix_transactions_user_id_daily_category_id_bulan_anggaran")
+                        .HasFilter("daily_category_id is not null");
 
                     b.ToTable("transactions", null, t =>
                         {
@@ -669,6 +793,14 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("bulan_mulai_rencana");
 
+                    b.Property<Guid?>("DailyExpensePlatformId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("daily_expense_platform_id");
+
+                    b.Property<Guid?>("DailyIncomePlatformId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("daily_income_platform_id");
+
                     b.Property<long>("GajiDefault")
                         .HasColumnType("bigint")
                         .HasColumnName("gaji_default");
@@ -704,6 +836,12 @@ namespace Planner.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId")
                         .HasName("pk_settings");
 
+                    b.HasIndex("DailyExpensePlatformId")
+                        .HasDatabaseName("ix_settings_daily_expense_platform_id");
+
+                    b.HasIndex("DailyIncomePlatformId")
+                        .HasDatabaseName("ix_settings_daily_income_platform_id");
+
                     b.ToTable("settings", null, t =>
                         {
                             t.HasCheckConstraint("ck_settings_bulan_mulai_first_day", "extract(day from bulan_mulai_rencana) = 1");
@@ -727,6 +865,33 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bill_adjustments_users_user_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.DailyCategory", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_daily_categories_users_user_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.DailyCategoryBudget", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.DailyCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_daily_category_budgets_daily_categories_category_id");
+
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_daily_category_budgets_users_user_id");
                 });
 
             modelBuilder.Entity("Planner.Domain.Entities.LegacyItem", b =>
@@ -842,6 +1007,12 @@ namespace Planner.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Planner.Domain.Entities.Transaction", b =>
                 {
+                    b.HasOne("Planner.Domain.Entities.DailyCategory", null)
+                        .WithMany()
+                        .HasForeignKey("DailyCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transactions_daily_categories_daily_category_id");
+
                     b.HasOne("Planner.Domain.Entities.Platform", null)
                         .WithMany()
                         .HasForeignKey("PlatformId")
@@ -859,6 +1030,18 @@ namespace Planner.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Planner.Domain.Entities.UserSettings", b =>
                 {
+                    b.HasOne("Planner.Domain.Entities.Platform", null)
+                        .WithMany()
+                        .HasForeignKey("DailyExpensePlatformId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_settings_platforms_daily_expense_platform_id");
+
+                    b.HasOne("Planner.Domain.Entities.Platform", null)
+                        .WithMany()
+                        .HasForeignKey("DailyIncomePlatformId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_settings_platforms_daily_income_platform_id");
+
                     b.HasOne("Planner.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

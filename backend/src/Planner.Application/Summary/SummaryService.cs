@@ -1,11 +1,13 @@
 using Planner.Application.Abstractions;
 using Planner.Application.Calculation;
+using Planner.Application.Daily;
+using Planner.Application.DailyReports;
 using Planner.Domain.Calculation;
 using Planner.Domain.Common;
 
 namespace Planner.Application.Summary;
 
-public sealed class SummaryService(CashflowInputLoader loader) : IApplicationService
+public sealed class SummaryService(CashflowInputLoader loader, DailyLinkResolver dailyLinks) : IApplicationService
 {
     public async Task<SummaryResponse> GetAsync(string? mode, string? from, string? to, CancellationToken ct)
     {
@@ -41,6 +43,7 @@ public sealed class SummaryService(CashflowInputLoader loader) : IApplicationSer
         var rangeEnd = query.To ?? rencana.EndMonth;
         var months = rencana.Months.Where(m => m.Month >= rangeStart && m.Month <= rangeEnd).ToList();
 
+        var links = await dailyLinks.GetPersistedAsync(ct);
         var result = new List<SummaryPlatformDto>();
         foreach (var platform in platforms.OrderBy(p => (int)p.Jenis))
         {
@@ -54,7 +57,7 @@ public sealed class SummaryService(CashflowInputLoader loader) : IApplicationSer
 
             if (platform.IsActive || cells.Values.Any(c => c.Rencana != 0 || c.Realisasi != 0))
             {
-                result.Add(new SummaryPlatformDto(platform.Id, platform.Name, platform.Jenis, platform.IsActive, cells));
+                result.Add(new SummaryPlatformDto(platform.Id, platform.Name, platform.Jenis, platform.IsActive, cells, DailyLinkMarker.For(platform.Id, links)));
             }
         }
 

@@ -19,4 +19,21 @@ public static class PlatformGuards
             throw new DomainException(ErrorCodes.PlatformArchived, $"Platform {platform.Name} sudah diarsipkan.");
         }
     }
+
+    public static async Task EnsureNotDailyLinkedAsync(this IAppDbContext db, Guid platformId, string action, CancellationToken ct)
+    {
+        var links = await db.Settings.AsNoTracking()
+            .Select(s => new { s.DailyExpensePlatformId, s.DailyIncomePlatformId })
+            .FirstOrDefaultAsync(ct);
+        var kind = links?.DailyExpensePlatformId == platformId ? "expense"
+            : links?.DailyIncomePlatformId == platformId ? "income"
+            : null;
+        if (kind is not null)
+        {
+            throw new DomainException(
+                ErrorCodes.PlatformDailyLinked,
+                $"Platform ini tertaut ke Daily Budget dan tidak bisa {action}.",
+                new Dictionary<string, object?> { ["kind"] = kind });
+        }
+    }
 }

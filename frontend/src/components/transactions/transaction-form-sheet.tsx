@@ -4,7 +4,10 @@ import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Field, Input } from "@/components/ui/field";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, describeError } from "@/lib/api/errors";
@@ -199,19 +202,15 @@ function FormBody({
 
       <Field id={FIELD_IDS.platformId} label="Platform" error={errors.platformId}>
         {(p) => (
-          <Select {...p} value={platformId} onChange={(e) => setPlatformId(e.target.value)}>
-            <option value="">Pilih platform…</option>
-            {missingPlatform ? <option value={missingPlatform.platformId}>{missingPlatform.platformName} (diarsipkan)</option> : null}
-            {groups.map((g) => (
-              <optgroup key={g.jenis} label={JENIS_LABEL[g.jenis]}>
-                {g.items.map((pl) => (
-                  <option key={pl.id} value={pl.id}>
-                    {pl.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
+          <Combobox
+            {...p}
+            value={platformId || null}
+            onValueChange={setPlatformId}
+            placeholder="Pilih platform…"
+            title="Pilih platform"
+            options={missingPlatform ? [{ value: missingPlatform.platformId, label: `${missingPlatform.platformName} (diarsipkan)` }] : []}
+            groups={groups.map((g) => ({ label: JENIS_LABEL[g.jenis], options: g.items.map((pl) => ({ value: pl.id, label: pl.name })) }))}
+          />
         )}
       </Field>
 
@@ -237,7 +236,7 @@ function FormBody({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field id={FIELD_IDS.tanggal} label="Tanggal" error={errors.tanggal}>
-          {(p) => <Input {...p} type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />}
+          {(p) => <DatePicker {...p} value={tanggal} onValueChange={setTanggal} />}
         </Field>
         <Field
           id={FIELD_IDS.bulanAnggaran}
@@ -246,13 +245,7 @@ function FormBody({
           hint={autoBulan && bulanOverride === null && autoBulan !== monthOf(tanggal) ? "Otomatis: gaji setelah batas tanggal masuk bulan berikutnya." : undefined}
         >
           {(p) => (
-            <Select {...p} value={bulan} onChange={(e) => setBulanOverride(e.target.value)}>
-              {monthOptions.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonth(m)}
-                </option>
-              ))}
-            </Select>
+            <MonthPicker {...p} value={bulan} onValueChange={setBulanOverride} min={monthOptions[0]} max={monthOptions[monthOptions.length - 1]} />
           )}
         </Field>
       </div>

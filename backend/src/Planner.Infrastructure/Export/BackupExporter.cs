@@ -31,6 +31,10 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         var transactions = await db.Transactions.AsNoTracking().OrderBy(t => t.Tanggal).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id).ToListAsync(ct);
         var adjustments = await db.BillAdjustments.AsNoTracking().OrderBy(a => a.Bulan).ThenBy(a => a.CreatedAt).ToListAsync(ct);
         var scenarios = await db.Scenarios.AsNoTracking().OrderBy(s => s.CreatedAt).ThenBy(s => s.Id).ToListAsync(ct);
+        var dailyCategories = await db.DailyCategories.AsNoTracking()
+            .OrderBy(c => c.Kind).ThenBy(c => c.SortOrder).ThenBy(c => c.NameNormalized).ToListAsync(ct);
+        var categoryById = dailyCategories.ToDictionary(c => c.Id);
+        var dailyBudgets = await db.DailyCategoryBudgets.AsNoTracking().ToListAsync(ct);
         var legacy = await db.LegacyMonths.AsNoTracking().Include(m => m.Items).OrderBy(m => m.Bulan).ToListAsync(ct);
 
         var plans = new Dictionary<string, Dictionary<string, long>>();
@@ -55,7 +59,9 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
                 settings.GajiDefault,
                 settings.TanggalBatasGaji,
                 settings.MataUang,
-                settings.Timezone),
+                settings.Timezone,
+                settings.DailyExpensePlatformId is { } expenseId ? nameById[expenseId] : null,
+                settings.DailyIncomePlatformId is { } incomeId ? nameById[incomeId] : null),
             platforms.Select(p => new BackupPlatform(
                 p.Name, SnakeCase.From(p.Jenis.ToString()), p.Aliases, p.IsActive, p.SortOrder, p.Warna, p.Catatan)).ToList(),
             loans.Select(l => ToBackup(l, nameById)).ToList(),
@@ -66,7 +72,9 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
                 t.BulanAnggaran.ToString(),
                 nameById[t.PlatformId],
                 t.Nominal,
-                t.Keterangan)).ToList(),
+                t.Keterangan,
+                t.DailyCategoryId is { } cid ? categoryById[cid].Name : null,
+                t.DailyCategoryId is { } kid ? SnakeCase.From(categoryById[kid].Kind.ToString()) : null)).ToList(),
             adjustments.Select(a => new BackupAdjustment(nameById[a.PlatformId], a.Bulan.ToString(), a.Catatan)).ToList(),
             scenarios.Select(s => new BackupScenario(s.Id.ToString(), s.Nama, JsonDocument.Parse(s.Input).RootElement.Clone())).ToList(),
             legacy.ToDictionary(
@@ -77,7 +85,14 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
                     m.PendapatanRumus,
                     m.Needs,
                     m.Items.OrderBy(i => nameById[i.PlatformId], StringComparer.Ordinal).ToDictionary(i => nameById[i.PlatformId], i => i.Nominal),
-                    m.TotalCicilan)));
+                    m.TotalCicilan)),
+            dailyCategories.Select(c => new BackupDailyCategory(
+                SnakeCase.From(c.Kind.ToString()), c.Name, c.Icon, c.Warna, c.SortOrder, c.IsArchived)).ToList(),
+            dailyBudgets
+                .Select(b => (Budget: b, Category: categoryById[b.CategoryId]))
+                .OrderBy(x => x.Category.Kind).ThenBy(x => x.Category.SortOrder).ThenBy(x => x.Category.NameNormalized).ThenBy(x => x.Budget.Bulan)
+                .Select(x => new BackupDailyBudget(x.Category.Name, SnakeCase.From(x.Category.Kind.ToString()), x.Budget.Bulan.ToString(), x.Budget.Nominal))
+                .ToList());
 
         var content = JsonSerializer.SerializeToUtf8Bytes(document, Options);
         return new ExportFile(content, "application/json", $"backup-planner-{ExportText.DateStamp(clock.Today)}.json");
@@ -110,7 +125,9 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         List<BackupTransaction> Transactions,
         List<BackupAdjustment> BillAdjustments,
         List<BackupScenario> Scenarios,
-        Dictionary<string, BackupLegacyMonth> Legacy);
+        Dictionary<string, BackupLegacyMonth> Legacy,
+        List<BackupDailyCategory> DailyCategories,
+        List<BackupDailyBudget> DailyBudgets);
 
     private sealed record BackupUser(string Email, string Name);
 
@@ -123,7 +140,9 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         long GajiDefault,
         int TanggalBatasGaji,
         string MataUang,
-        string Timezone);
+        string Timezone,
+        string? DailyExpensePlatform,
+        string? DailyIncomePlatform);
 
     private sealed record BackupPlatform(string Name, string Jenis, List<string> Aliases, bool IsActive, int SortOrder, string? Warna, string? Catatan);
 
@@ -146,7 +165,19 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         string Status,
         string? Catatan);
 
-    private sealed record BackupTransaction(string Id, string Tanggal, string BulanAnggaran, string Platform, long Nominal, string? Keterangan);
+    private sealed record BackupTransaction(
+        string Id,
+        string Tanggal,
+        string BulanAnggaran,
+        string Platform,
+        long Nominal,
+        string? Keterangan,
+        string? DailyCategory,
+        string? DailyKind);
+
+    private sealed record BackupDailyCategory(string Kind, string Name, string Icon, string Warna, int SortOrder, bool IsArchived);
+
+    private sealed record BackupDailyBudget(string Category, string Kind, string Bulan, long Nominal);
 
     private sealed record BackupAdjustment(string Platform, string Bulan, string? Catatan);
 

@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 import type { PlanCell, PlanGrid, PlanSummaryRow } from "@/lib/api/plans";
 import { JENIS_ORDER, type Jenis } from "@/lib/api/types";
 import { addMonths, todayJakarta } from "@/lib/month";
+import { dailyLinkOf } from "./daily-reports";
 import { problem } from "./problem";
 import { state } from "./state";
 import type { MockCell } from "../fixtures-plans";
@@ -39,7 +40,7 @@ function buildGrid(from: string, to: string): PlanGrid {
             total += cell.nominal;
           }
         }
-        return { platformId: p.id, name: p.name, isActive: p.isActive, total, cells };
+        return { platformId: p.id, name: p.name, isActive: p.isActive, total, dailyLink: dailyLinkOf(p.id), cells };
       })
       .filter((r) => r.isActive || r.total > 0),
   })).filter((g) => g.platforms.length > 0);

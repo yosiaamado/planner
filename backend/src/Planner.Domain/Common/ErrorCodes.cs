@@ -20,6 +20,14 @@ public static class ErrorCodes
     public const string NoBill = "NO_BILL";
     public const string AdjustmentFutureMonth = "ADJUSTMENT_FUTURE_MONTH";
     public const string ApplyPlatformRequired = "APPLY_PLATFORM_REQUIRED";
+    public const string DailyPlatformNotSet = "DAILY_PLATFORM_NOT_SET";
+    public const string DailyCategoryNameTaken = "DAILY_CATEGORY_NAME_TAKEN";
+    public const string DailyCategoryArchived = "DAILY_CATEGORY_ARCHIVED";
+    public const string DailyCategoryLimit = "DAILY_CATEGORY_LIMIT";
+    public const string DailyEntryManaged = "DAILY_ENTRY_MANAGED";
+    public const string DailyPlatformNotBill = "DAILY_PLATFORM_NOT_BILL";
+    public const string PlatformDailyLinked = "PLATFORM_DAILY_LINKED";
+    public const string PlatformNotDailyLinked = "PLATFORM_NOT_DAILY_LINKED";
     public const string LoginLocked = "LOGIN_LOCKED";
     public const string InternalError = "INTERNAL_ERROR";
 }
@@ -41,6 +49,14 @@ public static class ErrorCatalog
         [ErrorCodes.PlanLockedByLoan] = (409, "Rencana dikelola pinjaman"),
         [ErrorCodes.AdjustmentExists] = (409, "Tagihan sudah ditandai lunas"),
         [ErrorCodes.LoanStatusTransition] = (409, "Perubahan status pinjaman tidak diizinkan"),
+        [ErrorCodes.DailyCategoryNameTaken] = (409, "Nama kategori sudah dipakai"),
+        [ErrorCodes.DailyEntryManaged] = (409, "Catatan harian dikelola di Daily Budget"),
+        [ErrorCodes.PlatformDailyLinked] = (409, "Platform tertaut ke Daily Budget"),
+        [ErrorCodes.DailyPlatformNotSet] = (422, "Platform Daily Budget belum diatur"),
+        [ErrorCodes.DailyCategoryArchived] = (422, "Kategori diarsipkan"),
+        [ErrorCodes.DailyCategoryLimit] = (422, "Jumlah kategori melebihi batas"),
+        [ErrorCodes.DailyPlatformNotBill] = (422, "Platform Daily Budget bukan tagihan"),
+        [ErrorCodes.PlatformNotDailyLinked] = (422, "Platform tidak tertaut ke Daily Budget"),
         [ErrorCodes.PlatformArchived] = (422, "Platform diarsipkan"),
         [ErrorCodes.PlatformJenisMismatch] = (422, "Jenis platform tidak sesuai"),
         [ErrorCodes.NoBill] = (422, "Tidak ada tagihan"),

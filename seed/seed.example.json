@@ -13,7 +13,9 @@
     "gaji_default": 9100000,
     "mata_uang": "IDR",
     "timezone": "Asia/Jakarta",
-    "konvensi_gaji": "Gaji yang diterima akhir bulan M-1 dicatat sebagai pemasukan bulan M"
+    "konvensi_gaji": "Gaji yang diterima akhir bulan M-1 dicatat sebagai pemasukan bulan M",
+    "daily_expense_platform": "Biaya hidup",
+    "daily_income_platform": "Pemasukan lain"
   },
   "platforms": [
     {
@@ -429,5 +431,19 @@
       },
       "total_cicilan": 5900000
     }
-  }
+  },
+  "daily_categories": [
+    { "kind": "expense", "name": "Makan", "icon": "utensils", "warna": "#F97316", "sort_order": 1, "is_archived": false },
+    { "kind": "expense", "name": "Transport", "icon": "bus", "warna": "#0EA5E9", "sort_order": 2, "is_archived": false },
+    { "kind": "expense", "name": "Belanja", "icon": "shopping-bag", "warna": "#A855F7", "sort_order": 3, "is_archived": false },
+    { "kind": "expense", "name": "Hiburan", "icon": "gamepad-2", "warna": "#EC4899", "sort_order": 4, "is_archived": false },
+    { "kind": "expense", "name": "Kesehatan", "icon": "heart-pulse", "warna": "#22C55E", "sort_order": 5, "is_archived": false },
+    { "kind": "expense", "name": "Lainnya", "icon": "circle-ellipsis", "warna": "#94A3B8", "sort_order": 6, "is_archived": false },
+    { "kind": "income", "name": "Pemasukan", "icon": "wallet", "warna": "#22C55E", "sort_order": 1, "is_archived": false },
+    { "kind": "income", "name": "Lainnya", "icon": "circle-ellipsis", "warna": "#94A3B8", "sort_order": 2, "is_archived": false }
+  ],
+  "daily_budgets": [
+    { "category": "Makan", "kind": "expense", "bulan": "2026-12", "nominal": 1200000 },
+    { "category": "Transport", "kind": "expense", "bulan": "2026-12", "nominal": 300000 }
+  ]
 }

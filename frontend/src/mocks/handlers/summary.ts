@@ -3,6 +3,7 @@ import type { MonthRow, PlatformSummary, SummaryResponse } from "@/lib/api/summa
 import type { Mode, Month, MonthStatus } from "@/lib/api/types";
 import { addMonths } from "@/lib/month";
 import { platforms, settings } from "../fixtures";
+import { dailyLinkOf } from "./daily-reports";
 
 export const CURRENT_MONTH: Month = "2026-12";
 const START: Month = "2026-12";
@@ -81,6 +82,7 @@ function buildPlatforms(): PlatformSummary[] {
     name: p.name,
     jenis: p.jenis,
     isActive: p.isActive,
+    dailyLink: dailyLinkOf(p.id),
     months: Object.fromEntries(
       Object.entries(PLATFORM_PLAN[p.id] ?? {}).map(([bulan, rencana]) => [bulan, { rencana, realisasi: 0, selisih: -rencana }]),
     ),

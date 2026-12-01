@@ -49,4 +49,5 @@ public sealed record SummaryPlatformDto(
     string Name,
     Jenis Jenis,
     bool IsActive,
-    IReadOnlyDictionary<YearMonth, PlatformMonthCell> Months);
+    IReadOnlyDictionary<YearMonth, PlatformMonthCell> Months,
+    DailyKind? DailyLink);

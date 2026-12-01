@@ -3,39 +3,70 @@
 import { CalendarPlus, ChevronLeft, ChevronRight, Copy, RefreshCw, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { MonthRangePicker, type MonthRange } from "@/components/ui/month-range-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeError } from "@/lib/api/errors";
 import { describePlanError, useFillPlan, usePlanGrid } from "@/lib/api/plans";
 import { useSettings } from "@/lib/api/settings";
-import { addMonths, formatMonthShort, todayJakarta } from "@/lib/month";
+import { addMonths, clampMonth, monthBounds, monthOf, monthsBetween, todayJakarta } from "@/lib/month";
 import { CellEditorSheet, type CellTarget } from "./cell-editor-sheet";
 import { CopyMonthSheet } from "./copy-month-sheet";
+import { DailyMonthModal } from "./daily-month-modal";
 import { FillSheet } from "./fill-sheet";
 import { PlanGrid } from "./plan-grid";
 
-const SPAN = 12;
-const SHIFT = 6;
+const DEFAULT_SPAN = 12;
+const MAX_SPAN = 36;
+const MAX_SHIFT = 6;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const PRESETS = [6, 12, 24, 36].map((months) => ({ label: `${months} bulan`, months }));
+
+type Bounds = { min: string; max: string };
+
+function parseRange(rawFrom: string | null, rawTo: string | null, current: string, bounds?: Bounds): MonthRange {
+  const start = bounds ? clampMonth(current, bounds.min, bounds.max) : current;
+  const fallback = { from: start, to: bounds ? clampMonth(addMonths(start, DEFAULT_SPAN - 1), bounds.min, bounds.max) : addMonths(start, DEFAULT_SPAN - 1) };
+  if (!rawFrom || !MONTH_RE.test(rawFrom)) return fallback;
+  let range: MonthRange;
+  // Links from before the range picker only carry `from`.
+  if (rawTo === null) range = { from: rawFrom, to: addMonths(rawFrom, DEFAULT_SPAN - 1) };
+  else if (!MONTH_RE.test(rawTo) || rawTo < rawFrom || monthsBetween(rawFrom, rawTo) > MAX_SPAN) return fallback;
+  else range = { from: rawFrom, to: rawTo };
+  if (bounds && (range.from < bounds.min || range.to > bounds.max)) return fallback;
+  return range;
+}
 
 export function RencanaView() {
   const router = useRouter();
   const params = useSearchParams();
-  const raw = params.get("from");
-  const from = raw && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : todayJakarta().slice(0, 7);
-  const to = addMonths(from, SPAN - 1);
-  const q = usePlanGrid(from, to);
   const settings = useSettings();
+  const bounds = settings.data ? monthBounds(settings.data.bulanMulaiRencana) : undefined;
+  const rawFrom = params.get("from");
+  const rawTo = params.get("to");
+  const { from, to } = parseRange(rawFrom, rawTo, monthOf(todayJakarta()), bounds);
+  const span = monthsBetween(from, to);
+  const step = Math.min(MAX_SHIFT, Math.ceil(span / 2));
+  // Wait for the bounds so an out-of-range URL never reaches the API.
+  const q = usePlanGrid(from, to, !settings.isPending);
   const fillGaji = useFillPlan();
   const [cell, setCell] = useState<CellTarget | null>(null);
+  const [daily, setDaily] = useState<CellTarget | null>(null);
   const [fillOpen, setFillOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
 
-  const go = (m: string) => router.replace(`/rencana?from=${m}`, { scroll: false });
+  useEffect(() => {
+    if (!bounds || rawFrom === null) return;
+    if (rawFrom !== from || rawTo !== to) router.replace(`/rencana?from=${from}&to=${to}`, { scroll: false });
+  }, [bounds, rawFrom, rawTo, from, to, router]);
+
+  const go = (r: MonthRange) => router.replace(`/rencana?from=${r.from}&to=${r.to}`, { scroll: false });
+  const shift = (n: number) => go({ from: addMonths(from, n), to: addMonths(to, n) });
 
   function onFillGaji() {
     const gaji = q.data?.groups.find((g) => g.jenis === "pemasukan")?.platforms.find((p) => p.isActive);
@@ -55,17 +86,24 @@ export function RencanaView() {
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
         title="Rencana"
-        eyebrow="12 bulan ke depan"
+        eyebrow={`${span} bulan`}
         description="Pemasukan dan pengeluaran per bulan. Ketuk sel untuk mengubah."
         actions={
-          <div className="flex items-center gap-1" role="group" aria-label="Rentang bulan">
-            <IconButton variant="outline" label="Geser ke bulan sebelumnya" onClick={() => go(addMonths(from, -SHIFT))}>
+          <div className="flex w-full items-center gap-1 sm:w-auto" role="group" aria-label="Rentang bulan">
+            <IconButton variant="outline" label="Geser ke bulan sebelumnya" disabled={!!bounds && addMonths(from, -step) < bounds.min} onClick={() => shift(-step)}>
               <ChevronLeft className="size-4" aria-hidden />
             </IconButton>
-            <span className="min-w-36 text-center text-sm font-medium tabular-nums">
-              {formatMonthShort(from)} – {formatMonthShort(to)}
-            </span>
-            <IconButton variant="outline" label="Geser ke bulan berikutnya" onClick={() => go(addMonths(from, SHIFT))}>
+            <MonthRangePicker
+              aria-label="Pilih rentang bulan"
+              className="min-w-0 flex-1 tabular-nums sm:w-64 sm:flex-none"
+              value={{ from, to }}
+              onValueChange={go}
+              min={bounds?.min}
+              max={bounds?.max}
+              maxSpan={MAX_SPAN}
+              presets={PRESETS}
+            />
+            <IconButton variant="outline" label="Geser ke bulan berikutnya" disabled={!!bounds && addMonths(to, step) > bounds.max} onClick={() => shift(step)}>
               <ChevronRight className="size-4" aria-hidden />
             </IconButton>
           </div>
@@ -106,10 +144,18 @@ export function RencanaView() {
           </Link>
         </StatePanel>
       ) : (
-        <PlanGrid data={q.data} onEdit={setCell} />
+        <PlanGrid data={q.data} onEdit={setCell} onOpenDaily={setDaily} />
       )}
 
       <CellEditorSheet target={cell} onClose={() => setCell(null)} />
+      <DailyMonthModal
+        target={daily}
+        onClose={() => setDaily(null)}
+        onEditPlan={(t) => {
+          setDaily(null);
+          setCell(t);
+        }}
+      />
       {q.data ? <FillSheet key={String(fillOpen)} open={fillOpen} onOpenChange={setFillOpen} groups={q.data.groups} months={q.data.months} /> : null}
       {q.data ? <CopyMonthSheet key={`c${copyOpen}`} open={copyOpen} onOpenChange={setCopyOpen} months={q.data.months} /> : null}
     </div>

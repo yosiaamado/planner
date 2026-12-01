@@ -5,14 +5,15 @@ import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { Field, Select } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeError } from "@/lib/api/errors";
 import { useSettings } from "@/lib/api/settings";
 import { MODE_HINT, MODE_LABEL, useSummary } from "@/lib/api/summary";
 import type { Mode, Month } from "@/lib/api/types";
-import { addMonths, formatMonth } from "@/lib/month";
+import { addMonths } from "@/lib/month";
 import { cn } from "@/lib/utils";
 import { PlatformBreakdown } from "./platform-breakdown";
 import { SummaryStats } from "./summary-stats";
@@ -28,14 +29,7 @@ function RangeSelect({ label, value, onChange, auto, options }: { label: string;
   return (
     <Field label={label}>
       {(p) => (
-        <Select {...p} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">{auto}</option>
-          {options.map((m) => (
-            <option key={m} value={m}>
-              {formatMonth(m)}
-            </option>
-          ))}
-        </Select>
+        <MonthPicker {...p} value={value || null} onValueChange={onChange} clearable onClear={() => onChange("")} placeholder={auto} min={options[0]} max={options[options.length - 1]} />
       )}
     </Field>
   );

@@ -1,4 +1,5 @@
-import { CalendarDays, ChartColumn, Ellipsis, FlaskConical, History, Landmark, LayoutDashboard, Settings, SquarePen, Building2, type LucideIcon } from "lucide-react";
+import { Building2, CalendarCheck, CalendarDays, ChartColumn, ChartPie, Ellipsis, FlaskConical, History, Landmark, LayoutDashboard, Settings, SquarePen, Tags, type LucideIcon } from "lucide-react";
+import type { AppMode } from "@/lib/app-mode";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; description?: string };
 
@@ -18,8 +19,19 @@ export const MORE_NAV: NavItem[] = [
   { href: "/pengaturan", label: "Pengaturan", icon: Settings, description: "Saldo awal, gaji, perangkat, password" },
 ];
 
+export const DAILY_NAV: NavItem[] = [
+  { href: "/daily", label: "Hari ini", icon: CalendarCheck },
+  { href: "/daily/ringkasan", label: "Ringkasan", icon: ChartPie },
+  { href: "/daily/kategori", label: "Kategori", icon: Tags },
+  { href: "/pengaturan", label: "Pengaturan", icon: Settings },
+];
+
+export function navFor(mode: AppMode): NavItem[] {
+  return mode === "daily" ? DAILY_NAV : MAIN_NAV;
+}
+
 export function isActive(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
+  if (href === "/" || href === "/daily") return pathname === href;
   if (href === "/lainnya") return pathname === "/lainnya" || MORE_NAV.some((i) => pathname.startsWith(i.href));
   return pathname === href || pathname.startsWith(href + "/");
 }

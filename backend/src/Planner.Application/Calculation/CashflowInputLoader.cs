@@ -8,7 +8,7 @@ namespace Planner.Application.Calculation;
 
 public sealed record PlatformInfo(Guid Id, string Name, Jenis Jenis, bool IsActive, int SortOrder);
 
-public sealed class CashflowInputLoader(IAppDbContext db, IAppClock clock) : IApplicationService
+public sealed class CashflowInputLoader(IAppDbContext db, IAppClock clock, Planner.Application.Daily.DailyLinkResolver dailyLinks) : IApplicationService
 {
     public async Task<(CashflowInput Input, IReadOnlyList<PlatformInfo> Platforms)> LoadAsync(
         CashflowMode mode,
@@ -39,8 +39,9 @@ public sealed class CashflowInputLoader(IAppDbContext db, IAppClock clock) : IAp
             .Select(g => new MonthAmount(g.Key.PlatformId, g.Key.BulanAnggaran, g.Sum(t => t.Nominal)))
             .ToListAsync(ct);
 
+        var dailyExpense = (await dailyLinks.GetPersistedAsync(ct)).Expense;
         var paid = (await db.BillAdjustments.AsNoTracking()
-                .Where(a => a.Tipe == BillAdjustment.TandaiLunas)
+                .Where(a => a.Tipe == BillAdjustment.TandaiLunas && a.PlatformId != dailyExpense)
                 .Select(a => new { a.PlatformId, a.Bulan })
                 .ToListAsync(ct))
             .Select(a => (a.PlatformId, a.Bulan))

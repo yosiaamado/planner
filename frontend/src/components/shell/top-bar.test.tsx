@@ -8,7 +8,7 @@ import { TopBar } from "./top-bar";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ replace, push: vi.fn() }),
   usePathname: () => "/summary",
 }));
 
@@ -35,5 +35,13 @@ describe("TopBar", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Keluar dari perangkat ini" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
     expect(called).toBe(true);
+  });
+
+  it("keeps theme and logout out of the phone-width bar so it cannot overflow sideways", () => {
+    renderWithClient(<TopBar />);
+    const hidden = screen.getAllByTestId("topbar-secondary");
+    expect(hidden).toHaveLength(2);
+    for (const el of hidden) expect(el).toHaveClass("hidden");
+    expect(hidden[1]).toContainElement(screen.getByRole("button", { name: "Keluar dari perangkat ini" }));
   });
 });

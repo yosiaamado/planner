@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, Select } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { Sheet } from "@/components/ui/sheet";
 import { describePlanError, useCopyMonth } from "@/lib/api/plans";
 import type { Month } from "@/lib/api/types";
-import { formatMonth } from "@/lib/month";
 
 export function CopyMonthSheet({ open, onOpenChange, months }: { open: boolean; onOpenChange: (o: boolean) => void; months: Month[] }) {
   return (
@@ -52,16 +52,12 @@ function CopyForm({ months, onDone }: { months: Month[]; onDone: () => void }) {
       ) : null}
       <Field label="Salin dari" >
         {(p) => (
-          <Select {...p} value={source} onChange={(e) => setSource(e.target.value)}>
-            {months.map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
-          </Select>
+          <MonthPicker {...p} value={source} onValueChange={setSource} min={months[0]} max={months[months.length - 1]} />
         )}
       </Field>
       <Field label="Ke bulan" error={error ?? undefined}>
         {(p) => (
-          <Select {...p} value={target} onChange={(e) => setTarget(e.target.value)}>
-            {months.map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
-          </Select>
+          <MonthPicker {...p} value={target} onValueChange={setTarget} min={months[0]} max={months[months.length - 1]} />
         )}
       </Field>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">

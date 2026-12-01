@@ -2,6 +2,9 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MONTH_NAMES_ID } from "@/lib/month";
+import { chooseOption } from "@/test/pickers";
+import { dailyMock, resetDailyMock } from "@/mocks/handlers/daily";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
 import { renderWithClient } from "@/test/render";
@@ -17,6 +20,8 @@ vi.mock("next/navigation", () => ({
 let urls: string[] = [];
 beforeEach(() => {
   resetMockState();
+  resetDailyMock();
+  dailyMock.entries = [];
   replace.mockClear();
   search = "";
   urls = [];
@@ -39,8 +44,8 @@ describe("TransactionList", () => {
     const user = userEvent.setup();
     renderWithClient(<TransactionList />);
     await screen.findByText("+Rp9.000.000");
-    await user.selectOptions(screen.getByLabelText("Platform"), "Gaji");
-    await user.selectOptions(screen.getByLabelText("Jenis"), "Cicilan utang");
+    await chooseOption(user, screen.getByLabelText("Platform"), "Gaji");
+    await chooseOption(user, screen.getByLabelText("Jenis"), "Cicilan utang");
     expect(await screen.findByText("Tidak ada transaksi yang cocok")).toBeInTheDocument();
     expect(urls.some((u) => u.includes("platformId=p-gaji") && u.includes("jenis=cicilan_utang"))).toBe(true);
     expect(replace).toHaveBeenLastCalledWith("/catat?platformId=p-gaji&jenis=cicilan_utang", { scroll: false });
@@ -63,11 +68,15 @@ describe("TransactionList", () => {
     renderWithClient(<TransactionList />);
     await screen.findByText("+Rp9.000.000");
     await user.type(screen.getByLabelText("Cari keterangan"), "makan");
-    const monthSelect = screen.getByLabelText("Bulan anggaran") as HTMLSelectElement;
-    const month = monthSelect.options[1].value;
-    await user.selectOptions(monthSelect, month);
+    const monthSelect = screen.getByLabelText("Bulan anggaran");
+    await user.click(monthSelect);
+    const option = (await screen.findAllByRole("option"))[1];
+    const label = option.textContent!;
+    const [name, year] = label.split(" ");
+    const month = `${year}-${String(MONTH_NAMES_ID.indexOf(name as (typeof MONTH_NAMES_ID)[number]) + 1).padStart(2, "0")}`;
+    await user.click(option);
     await waitFor(() => expect(replace).toHaveBeenLastCalledWith(`/catat?bulan=${month}&q=makan`, { scroll: false }));
-    expect(monthSelect.value).toBe(month);
+    expect(monthSelect).toHaveTextContent(label);
     await waitFor(() => expect(urls.at(-1)).toMatch(new RegExp(`bulan=${month}.*q=makan|q=makan.*bulan=${month}`)));
   });
 
@@ -84,7 +93,7 @@ describe("TransactionList", () => {
     await user.click(await screen.findByRole("button", { name: /Ubah transaksi Paylater A/ }));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(within(dialog).getByLabelText("Nominal")).toHaveValue("2.000.000"));
-    expect(within(dialog).getByLabelText("Platform")).toHaveDisplayValue("Paylater A");
+    expect(within(dialog).getByLabelText("Platform")).toHaveTextContent("Paylater A");
     await user.clear(within(dialog).getByLabelText("Nominal"));
     await user.type(within(dialog).getByLabelText("Nominal"), "1500000");
     await user.click(within(dialog).getByRole("button", { name: "Simpan" }));
@@ -132,5 +141,16 @@ describe("TransactionList", () => {
     server.use(http.get("*/api/transactions", () => new HttpResponse(null, { status: 500 })));
     renderWithClient(<TransactionList />);
     expect(await screen.findByText("Transaksi belum bisa dimuat")).toBeInTheDocument();
+  });
+  it("marks daily rows and edits them through the daily sheet", async () => {
+    const user = userEvent.setup();
+    dailyMock.entries = [
+      { id: "d-9", kind: "expense", tanggal: "2026-12-01", bulan: "2026-12", nominal: 45000, catatan: "Makan siang", categoryId: "c-makan", categoryName: "Makan", categoryIcon: "utensils", categoryWarna: "#F97316", platformId: "p-hidup", createdAt: "2026-12-01T12:00:00+07:00", updatedAt: "2026-12-01T12:00:00+07:00" },
+    ];
+    renderWithClient(<TransactionList />);
+    expect(await screen.findByText("Daily · Makan")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ubah transaksi Biaya hidup 1 Des 2026" }));
+    expect(await screen.findByRole("heading", { name: "Ubah catatan" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Catatan")).toHaveValue("Makan siang");
   });
 });

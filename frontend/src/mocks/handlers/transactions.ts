@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import type { Transaction, TransactionInput } from "@/lib/api/transactions";
 import { platforms } from "../fixtures";
+import { dailyMock } from "./daily";
 import { problem } from "./problem";
 import { state } from "./state";
 
@@ -45,13 +46,23 @@ function applyToDashboard(tx: Transaction) {
   return bill;
 }
 
+function dailyAsTransactions(): Transaction[] {
+  return dailyMock.entries.map((e) => ({
+    id: e.id, tanggal: e.tanggal, bulanAnggaran: e.bulan, platformId: e.platformId,
+    platformName: e.kind === "expense" ? "Biaya hidup" : "Pemasukan lain",
+    jenis: e.kind === "expense" ? "pengeluaran_rutin" : "pemasukan_tambahan",
+    nominal: e.nominal, keterangan: e.catatan, createdAt: e.createdAt, updatedAt: e.updatedAt,
+    dailyCategoryId: e.categoryId, dailyCategoryName: e.categoryName, dailyKind: e.kind,
+  }));
+}
+
 export const transactionsHandlers = [
   http.get("*/api/transactions", ({ request }) => {
     const q = new URL(request.url).searchParams;
     const page = Number(q.get("page") ?? 1);
     const pageSize = Number(q.get("pageSize") ?? 50);
     const text = q.get("q")?.toLowerCase();
-    const items = state.transactions
+    const items = [...state.transactions, ...dailyAsTransactions()]
       .filter((t) => (!q.get("bulan") || t.bulanAnggaran === q.get("bulan")) && (!q.get("platformId") || t.platformId === q.get("platformId")) && (!q.get("jenis") || t.jenis === q.get("jenis")) && (!text || (t.keterangan ?? "").toLowerCase().includes(text)))
       .sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.createdAt.localeCompare(a.createdAt));
     return HttpResponse.json({ items: items.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: items.length });
@@ -63,6 +74,9 @@ export const transactionsHandlers = [
     return HttpResponse.json({ transaction: tx, bill: applyToDashboard(tx) }, { status: 201 });
   }),
   http.put("*/api/transactions/:id", async ({ request, params }) => {
+    if (dailyMock.entries.some((e) => e.id === params.id)) {
+      return problem(409, "DAILY_ENTRY_MANAGED", "Catatan harian diubah lewat Daily Budget.");
+    }
     const index = state.transactions.findIndex((t) => t.id === params.id);
     if (index < 0) return problem(404, "NOT_FOUND", "Transaksi tidak ditemukan.");
     const tx = build((await request.json()) as TransactionInput, String(params.id));
@@ -71,6 +85,11 @@ export const transactionsHandlers = [
     return HttpResponse.json({ transaction: tx, bill: null });
   }),
   http.delete("*/api/transactions/:id", ({ params }) => {
+    const daily = dailyMock.entries.findIndex((e) => e.id === params.id);
+    if (daily >= 0) {
+      dailyMock.entries.splice(daily, 1);
+      return new HttpResponse(null, { status: 204 });
+    }
     const before = state.transactions.length;
     state.transactions = state.transactions.filter((t) => t.id !== params.id);
     if (state.transactions.length === before) return problem(404, "NOT_FOUND", "Transaksi tidak ditemukan.");

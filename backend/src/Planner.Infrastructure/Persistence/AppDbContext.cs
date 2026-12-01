@@ -35,6 +35,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<LegacyItem> LegacyItems => Set<LegacyItem>();
 
+    public DbSet<DailyCategory> DailyCategories => Set<DailyCategory>();
+
+    public DbSet<DailyCategoryBudget> DailyCategoryBudgets => Set<DailyCategoryBudget>();
+
     // Guid.Empty matches no row, so a context without a user fails closed instead of returning everything.
     private Guid CurrentUserId =>
         _overrideUserId ?? (currentUser is { IsAuthenticated: true } ? currentUser.UserId : Guid.Empty);
@@ -52,6 +56,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         configurationBuilder.Properties<Jenis>().HaveConversion<EnumSnakeCaseConverter<Jenis>>().HaveMaxLength(32);
         configurationBuilder.Properties<LoanTipe>().HaveConversion<EnumSnakeCaseConverter<LoanTipe>>().HaveMaxLength(32);
         configurationBuilder.Properties<LoanStatus>().HaveConversion<EnumSnakeCaseConverter<LoanStatus>>().HaveMaxLength(32);
+        configurationBuilder.Properties<DailyKind>().HaveConversion<EnumSnakeCaseConverter<DailyKind>>().HaveMaxLength(16);
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
     }
 
@@ -69,6 +74,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         modelBuilder.Entity<Scenario>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<LegacyMonth>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<LegacyItem>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<DailyCategory>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<DailyCategoryBudget>().HasQueryFilter(e => e.UserId == CurrentUserId);
     }
 
     DatabaseFacade IAppDbContext.Database => Database;

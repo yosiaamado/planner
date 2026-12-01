@@ -1,8 +1,8 @@
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/field";
+import { Input } from "@/components/ui/field";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { formatRupiah } from "@/lib/format";
-import { formatMonth } from "@/lib/month";
 import { maskNominal, parseNominal } from "@/lib/nominal-input";
 
 export type JadwalRow = { key: string; bulan: string; nominal: string };
@@ -38,13 +38,7 @@ export function JadwalEditor({
       <ul className="space-y-2">
         {rows.map((r, i) => (
           <li key={r.key} className="flex items-center gap-2">
-            <Select aria-label={`Bulan pembayaran ${i + 1}`} className="flex-1" value={r.bulan} onChange={(e) => patch(r.key, { bulan: e.target.value })}>
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonth(m)}
-                </option>
-              ))}
-            </Select>
+            <MonthPicker aria-label={`Bulan pembayaran ${i + 1}`} className="flex-1" value={r.bulan} onValueChange={(m) => patch(r.key, { bulan: m })} min={months[0]} max={months[months.length - 1]} />
             <Input aria-label={`Nominal pembayaran ${i + 1}`} inputMode="numeric" autoComplete="off" placeholder="Rp0" className="flex-1 tabular-nums" value={r.nominal} onChange={(e) => patch(r.key, { nominal: maskNominal(e.target.value) })} />
             <Button variant="ghost" className="px-3" aria-label={`Hapus pembayaran ${i + 1}`} disabled={rows.length === 1} onClick={() => onChange(rows.filter((x) => x.key !== r.key))}>
               <Trash2 className="size-4" aria-hidden />

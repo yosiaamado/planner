@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Common;
+using Planner.Application.Daily;
 using Planner.Application.Loans;
 using Planner.Application.Platforms;
 using Planner.Domain.Bills;
@@ -9,7 +10,7 @@ using Planner.Domain.Entities;
 
 namespace Planner.Application.Bills;
 
-public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser currentUser, ILoanAutoStatus autoStatus)
+public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser currentUser, ILoanAutoStatus autoStatus, DailyLinkResolver dailyLinks)
     : IApplicationService
 {
     public async Task<BillsResponse> GetMonthAsync(YearMonth? bulan, CancellationToken ct)
@@ -29,6 +30,11 @@ public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser 
     {
         var platform = await db.RequireAsync(request.PlatformId!.Value, ct);
         var bulan = request.Bulan!.Value;
+        if ((await dailyLinks.GetPersistedAsync(ct)).Expense == platform.Id)
+        {
+            throw new DomainException(ErrorCodes.DailyPlatformNotBill, "Platform Daily Budget bukan tagihan.");
+        }
+
         if (!platform.Jenis.IsBill())
         {
             throw new DomainException(ErrorCodes.PlatformJenisMismatch, "Hanya platform tagihan yang bisa ditandai lunas.");
@@ -85,8 +91,10 @@ public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser 
 
     private async Task<List<BillItemDto>> LoadItemsAsync(YearMonth month, Guid? onlyPlatform, CancellationToken ct)
     {
+        var dailyExpense = (await dailyLinks.GetPersistedAsync(ct)).Expense;
         var platforms = await db.Platforms.AsNoTracking()
             .Where(p => (onlyPlatform == null || p.Id == onlyPlatform)
+                        && p.Id != dailyExpense
                         && (p.Jenis == Jenis.PengeluaranRutin || p.Jenis == Jenis.CicilanUtang))
             .ToListAsync(ct);
         var plans = await db.PlanItems.AsNoTracking().Where(i => i.Bulan == month)

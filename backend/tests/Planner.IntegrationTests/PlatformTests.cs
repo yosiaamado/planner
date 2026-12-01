@@ -1,4 +1,5 @@
 using System.Net;
+using Planner.Domain.Common;
 
 namespace Planner.IntegrationTests;
 
@@ -132,6 +133,34 @@ public sealed class PlatformTests : IClassFixture<ApiFixture>
 
         await client.PostAsync($"/api/platforms/{id}/unarchive");
         (await client.PostTransactionAsync(id, "2026-12-01", 1000)).StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Theory]
+    [InlineData(DailyKind.Expense, "expense", "pengeluaran_rutin")]
+    [InlineData(DailyKind.Income, "income", "pemasukan_tambahan")]
+    public async Task ArchiveDeleteOrChangeJenis_OfLinkedPlatform_409_RenameOk(DailyKind kind, string kindName, string jenis)
+    {
+        var client = await _factory.LoggedInClientAsync();
+        var platform = await client.CreatePlatformAsync("Dompet harian", jenis);
+        var other = await client.CreatePlatformAsync("Lain", jenis);
+        await _factory.SetDailyLinkAsync(await client.UserIdAsync(), kind, platform);
+        var newJenis = jenis == "pengeluaran_rutin" ? "cicilan_utang" : "pemasukan";
+
+        var archive = await client.PostAsync($"/api/platforms/{platform}/archive");
+        var delete = await client.DeleteAsync($"/api/platforms/{platform}");
+        var changeJenis = await client.PutAsync($"/api/platforms/{platform}", new { name = "Dompet harian", jenis = newJenis });
+        var rename = await client.PutAsync($"/api/platforms/{platform}", new { name = "Dompet baru", jenis });
+        var archiveOther = await client.PostAsync($"/api/platforms/{other}/archive");
+
+        foreach (var response in new[] { archive, delete, changeJenis })
+        {
+            await response.AssertProblemAsync(HttpStatusCode.Conflict, "PLATFORM_DAILY_LINKED");
+            (await response.ReadJsonAsync()).GetProperty("kind").GetString().Should().Be(kindName);
+        }
+
+        rename.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await rename.ReadJsonAsync()).GetProperty("name").GetString().Should().Be("Dompet baru");
+        archiveOther.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

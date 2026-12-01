@@ -4,6 +4,7 @@ import { describeError, ApiError } from "./errors";
 import { invalidateMoney, queryKeys } from "./query-keys";
 import type { ByJenis, Jenis, Month, MonthStatus } from "./types";
 import { formatMonth } from "../month";
+import type { DailyKind } from "./daily-reports";
 
 export type PlanCell = {
   nominal: number;
@@ -13,7 +14,14 @@ export type PlanCell = {
   locked: boolean;
 };
 
-export type PlanPlatformRow = { platformId: string; name: string; isActive: boolean; total: number; cells: Record<Month, PlanCell> };
+export type PlanPlatformRow = {
+  platformId: string;
+  name: string;
+  isActive: boolean;
+  total: number;
+  dailyLink?: DailyKind | null;
+  cells: Record<Month, PlanCell>;
+};
 export type PlanGroup = { jenis: Jenis; platforms: PlanPlatformRow[] };
 
 export type PlanMonthRow = {
@@ -36,8 +44,9 @@ export type PlanSummaryRow = PlanMonthRow | ({ bulan: Month } & NullSummary);
 
 export type PlanGrid = { months: Month[]; groups: PlanGroup[]; summary: PlanSummaryRow[] };
 
-export function usePlanGrid(from: Month, to: Month) {
+export function usePlanGrid(from: Month, to: Month, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.plans(from, to),
     queryFn: () => apiFetch<PlanGrid>(`/api/plans/grid?from=${from}&to=${to}`),
   });

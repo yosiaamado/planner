@@ -18,6 +18,11 @@ public sealed class ExportEndpoints : IEndpointModule
             });
 
         group.MapGet(
+            "/ai-context.md",
+            async (string? from, string? to, string? txFrom, string? txTo, AiMarkdownExporter exporter, CancellationToken ct) =>
+                ToResult(await exporter.ExportAsync(from, to, txFrom, txTo, ct)));
+
+        group.MapGet(
             "/workbook.xlsx",
             async (string? mode, WorkbookExporter exporter, CancellationToken ct) => ToResult(await exporter.ExportAsync(mode, ct)));
 

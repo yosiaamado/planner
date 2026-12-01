@@ -3,7 +3,8 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import { describeError } from "@/lib/api/errors";
 import type { Platform } from "@/lib/api/platforms";
 import { useMinimalPrincipal, type LoanOption } from "@/lib/api/simulation";
@@ -124,13 +125,7 @@ export function ScenarioForm({ draft, onChange, loans, platforms, months, curren
       <section className="space-y-4" aria-label="Data pinjaman baru">
         <Field label="Pinjaman baru">
           {(p) => (
-            <Select {...p} value={draft.kind} onChange={(e) => onChange({ kind: e.target.value as LoanKind })}>
-              {(Object.keys(KIND_LABEL) as LoanKind[]).map((k) => (
-                <option key={k} value={k}>
-                  {KIND_LABEL[k]}
-                </option>
-              ))}
-            </Select>
+            <Select {...p} value={draft.kind} onValueChange={(v) => onChange({ kind: v as LoanKind })} options={(Object.keys(KIND_LABEL) as LoanKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
           )}
         </Field>
 

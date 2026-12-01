@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
+import { chooseDate, chooseMonth } from "@/test/pickers";
 import { renderWithClient } from "@/test/render";
 import { SettingsForm } from "./settings-form";
 
@@ -53,14 +54,17 @@ describe("SettingsForm", () => {
     expect(puts).toHaveLength(0);
   });
 
-  it("blocks an invalid bulan mulai rencana", async () => {
+  it("sends the dates picked in the month and date pickers", async () => {
     const user = userEvent.setup();
     renderWithClient(<SettingsForm />);
     const bulan = await screen.findByLabelText("Bulan mulai rencana");
-    fireEvent.change(bulan, { target: { value: "" } });
+    expect(bulan).toHaveTextContent("Desember 2026");
+    await chooseMonth(user, bulan, "2027-02");
+    expect(bulan).toHaveTextContent("Februari 2027");
+    await chooseDate(user, screen.getByLabelText("Tanggal saldo awal"), "2026-11-15");
     await user.click(screen.getByRole("button", { name: "Simpan pengaturan" }));
-    expect(await screen.findByText("Pilih bulan mulai rencana.")).toBeInTheDocument();
-    expect(puts).toHaveLength(0);
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ bulanMulaiRencana: "2027-02", tanggalSaldoAwal: "2026-11-15" });
   });
 
   it("keeps typed values and shows the server field error", async () => {

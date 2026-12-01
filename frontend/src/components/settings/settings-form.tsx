@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { Field, Input } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, describeError } from "@/lib/api/errors";
@@ -131,10 +133,10 @@ function Form({ settings }: { settings: Settings }) {
           {(p) => <Input {...p} {...money(saldoAwal, setSaldoAwal, true)} className="tabular-nums" />}
         </Field>
         <Field label="Tanggal saldo awal" error={errors.tanggalSaldoAwal}>
-          {(p) => <Input {...p} type="date" value={tanggalSaldoAwal} onChange={(e) => setTanggalSaldoAwal(e.target.value)} />}
+          {(p) => <DatePicker {...p} value={tanggalSaldoAwal || null} onValueChange={setTanggalSaldoAwal} />}
         </Field>
         <Field label="Bulan mulai rencana" error={errors.bulanMulaiRencana}>
-          {(p) => <Input {...p} type="month" placeholder="YYYY-MM" value={bulanMulai} onChange={(e) => setBulanMulai(e.target.value)} />}
+          {(p) => <MonthPicker {...p} value={bulanMulai || null} onValueChange={setBulanMulai} />}
         </Field>
         <Field label="Tanggal batas gaji" error={errors.tanggalBatasGaji} hint="Gaji pada atau setelah tanggal ini masuk anggaran bulan berikutnya.">
           {(p) => <Input {...p} inputMode="numeric" autoComplete="off" value={batas} onChange={(e) => setBatas(e.target.value.replace(/\D/g, "").slice(0, 2))} />}

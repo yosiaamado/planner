@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Auth;
 using Planner.Application.Common;
+using Planner.Application.Daily;
 using Planner.Application.Loans;
 using Planner.Application.Scenarios;
 using Planner.Application.Simulation;
@@ -23,10 +24,13 @@ public sealed class SeedImporter(
     LoanAutoStatus autoStatus,
     ScenarioRunner scenarioRunner)
 {
+    private static readonly System.Text.RegularExpressions.Regex HexColor = new("^#[0-9A-Fa-f]{6}$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
     private readonly Dictionary<string, Platform> _platforms = [];
     private Guid _userId;
     private YearMonth? _planStart;
     private readonly Dictionary<Guid, Guid> _loanIds = [];
+    private readonly Dictionary<(DailyKind, string), DailyCategory> _dailyCategories = [];
 
     // Idempotent: every entity is upserted by its natural key, so running the same document twice changes nothing.
     // Also restores a backup.json export. The whole import is one DB transaction.
@@ -47,14 +51,17 @@ public sealed class SeedImporter(
             using var scope = userContext.RunAs(user.Id);
             _platforms.Clear();
             _loanIds.Clear();
+            _dailyCategories.Clear();
 
             await UpsertSettingsAsync(doc.Settings, ct);
             _planStart = (await db.Settings.FirstOrDefaultAsync(ct))?.BulanMulaiRencana;
             await UpsertPlatformsAsync(doc.Platforms ?? [], ct);
+            await UpsertDailyAsync(doc, ct);
             await UpsertPlansAsync(doc.Plans ?? [], ct);
             var loans = await UpsertLoansAsync(doc.Loans ?? [], ct);
             await UpsertLegacyAsync(doc.Legacy ?? [], ct);
             await UpsertTransactionsAsync(doc.Transactions ?? [], ct);
+            await UpsertDailyBudgetsAsync(doc.DailyBudgets ?? [], ct);
             await UpsertAdjustmentsAsync(doc.BillAdjustments ?? [], ct);
             foreach (var loan in loans)
             {
@@ -174,6 +181,139 @@ public sealed class SeedImporter(
         }
 
         await db.SaveChangesAsync(ct);
+    }
+
+    private async Task UpsertDailyAsync(SeedDocument doc, CancellationToken ct)
+    {
+        foreach (var existing in await db.DailyCategories.ToListAsync(ct))
+        {
+            _dailyCategories[(existing.Kind, existing.NameNormalized)] = existing;
+        }
+
+        var now = clock.Now;
+        foreach (var seed in doc.DailyCategories ?? [])
+        {
+            var name = Require(seed.Name, "daily_categories[].name").Trim();
+            if (name.Length > 40)
+            {
+                throw new SeedException($"daily_categories[{name}]: nama maksimal 40 karakter.");
+            }
+
+            var kind = ParseEnum<DailyKind>(seed.Kind, $"daily_categories[{name}].kind");
+            var icon = Require(seed.Icon, $"daily_categories[{name}].icon");
+            if (!DailyIcons.All.Contains(icon))
+            {
+                throw new SeedException($"daily_categories[{name}].icon: '{icon}' tidak dikenal.");
+            }
+
+            var warna = Require(seed.Warna, $"daily_categories[{name}].warna");
+            if (!HexColor.IsMatch(warna))
+            {
+                throw new SeedException($"daily_categories[{name}].warna: '{warna}' harus berformat #RRGGBB.");
+            }
+
+            if (TextSafety.ContainsHidden(name))
+            {
+                throw new SeedException($"daily_categories[{name}]: nama berisi karakter tak terlihat.");
+            }
+
+            var normalized = QueryParsing.NormalizeName(name);
+            var isNew = !_dailyCategories.TryGetValue((kind, normalized), out var category);
+            if (isNew)
+            {
+                var ofKind = _dailyCategories.Where(c => c.Key.Item1 == kind).Select(c => c.Value.SortOrder).ToList();
+                if (ofKind.Count >= DailyRules.MaxCategoriesPerKind)
+                {
+                    throw new SeedException($"daily_categories: maksimal {DailyRules.MaxCategoriesPerKind} kategori per jenis ({kind}).");
+                }
+
+                category = new DailyCategory
+                {
+                    UserId = _userId, Kind = kind, Name = name, NameNormalized = normalized, CreatedAt = now,
+                    SortOrder = ofKind.Count == 0 ? 1 : ofKind.Max() + 1,
+                };
+                db.DailyCategories.Add(category);
+                _dailyCategories[(kind, normalized)] = category;
+            }
+
+            category!.Name = name;
+            category.Icon = icon;
+            category.Warna = warna;
+            category.SortOrder = seed.SortOrder ?? category.SortOrder;
+            category.IsArchived = seed.IsArchived ?? false;
+            category.UpdatedAt = now;
+        }
+
+        var settings = doc.Settings;
+        if (settings is not null && (settings.DailyExpensePlatform is not null || settings.DailyIncomePlatform is not null))
+        {
+            var row = await db.Settings.FirstAsync(ct);
+            if (settings.DailyExpensePlatform is not null)
+            {
+                var platform = Need(settings.DailyExpensePlatform, "settings.daily_expense_platform");
+                if (platform.Jenis != Jenis.PengeluaranRutin)
+                {
+                    throw new SeedException($"settings.daily_expense_platform: '{platform.Name}' harus berjenis pengeluaran_rutin.");
+                }
+
+                row.DailyExpensePlatformId = platform.Id;
+            }
+
+            if (settings.DailyIncomePlatform is not null)
+            {
+                var platform = Need(settings.DailyIncomePlatform, "settings.daily_income_platform");
+                if (platform.Jenis is not (Jenis.Pemasukan or Jenis.PemasukanTambahan))
+                {
+                    throw new SeedException($"settings.daily_income_platform: '{platform.Name}' harus berjenis pemasukan.");
+                }
+
+                row.DailyIncomePlatformId = platform.Id;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task UpsertDailyBudgetsAsync(List<SeedDailyBudget> seeds, CancellationToken ct)
+    {
+        var existing = (await db.DailyCategoryBudgets.ToListAsync(ct)).ToDictionary(b => (b.CategoryId, b.Bulan));
+        foreach (var seed in seeds)
+        {
+            var category = FindCategory(seed.Category, seed.Kind, "daily_budgets[]");
+            var bulan = ParseBoundedMonth(seed.Bulan, "daily_budgets[].bulan");
+            if (seed.Nominal <= 0 || seed.Nominal > DailyRules.MaxNominal)
+            {
+                throw new SeedException($"daily_budgets[].nominal harus antara 1 dan {DailyRules.MaxNominal}.");
+            }
+
+            if (category.Kind != DailyKind.Expense)
+            {
+                throw new SeedException($"daily_budgets[]: kategori '{category.Name}' bukan kategori pengeluaran, budget hanya untuk pengeluaran.");
+            }
+
+            if (existing.TryGetValue((category.Id, bulan), out var budget))
+            {
+                budget.Nominal = seed.Nominal;
+            }
+            else
+            {
+                budget = new DailyCategoryBudget { UserId = _userId, CategoryId = category.Id, Bulan = bulan, Nominal = seed.Nominal };
+                db.DailyCategoryBudgets.Add(budget);
+                existing[(category.Id, bulan)] = budget;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private DailyCategory? ResolveTransactionCategory(SeedTransaction seed) =>
+        seed.DailyCategory is null ? null : FindCategory(seed.DailyCategory, seed.DailyKind, "transactions[]");
+
+    private DailyCategory FindCategory(string? name, string? kindText, string where)
+    {
+        var kind = ParseEnum<DailyKind>(kindText, $"{where}.kind");
+        return _dailyCategories.GetValueOrDefault((kind, QueryParsing.NormalizeName(Require(name, $"{where}.category"))))
+            ?? throw new SeedException($"{where}: kategori daily '{name}' tidak ada di daily_categories.");
     }
 
     private async Task UpsertPlansAsync(Dictionary<string, Dictionary<string, long>> plans, CancellationToken ct)
@@ -398,6 +538,7 @@ public sealed class SeedImporter(
         var wanted = seeds.Select(s => Guid.TryParse(s.Id, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
         var foreign = (await db.Transactions.IgnoreQueryFilters().Where(t => t.UserId != _userId && wanted.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct)).ToHashSet();
         var batasGaji = (await db.Settings.Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)) ?? UserSettings.DefaultTanggalBatasGaji;
+        var links = await db.Settings.Select(s => new { s.DailyExpensePlatformId, s.DailyIncomePlatformId }).FirstOrDefaultAsync(ct);
         var now = clock.Now;
         foreach (var seed in seeds)
         {
@@ -439,6 +580,18 @@ public sealed class SeedImporter(
             transaction.PlatformId = platform.Id;
             transaction.Nominal = seed.Nominal;
             transaction.Keterangan = seed.Keterangan;
+            var dailyCategory = ResolveTransactionCategory(seed);
+            if (dailyCategory is not null)
+            {
+                var linked = dailyCategory.Kind == DailyKind.Expense ? links?.DailyExpensePlatformId : links?.DailyIncomePlatformId;
+                if (linked != platform.Id)
+                {
+                    throw new SeedException(
+                        $"transactions[]: platform '{platform.Name}' bukan platform tertaut Daily untuk kategori '{dailyCategory.Name}'.");
+                }
+            }
+
+            transaction.DailyCategoryId = dailyCategory?.Id;
             transaction.UpdatedAt = now;
         }
 

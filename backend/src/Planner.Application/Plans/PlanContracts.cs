@@ -8,7 +8,7 @@ namespace Planner.Application.Plans;
 public sealed record PlanCellDto(long Nominal, long ManualNominal, long LoanNominal, IReadOnlyList<Guid> LoanIds, bool Locked);
 
 public sealed record PlanGridPlatformDto(
-    Guid PlatformId, string Name, bool IsActive, long Total, IReadOnlyDictionary<YearMonth, PlanCellDto> Cells);
+    Guid PlatformId, string Name, bool IsActive, long Total, IReadOnlyDictionary<YearMonth, PlanCellDto> Cells, DailyKind? DailyLink);
 
 public sealed record PlanGridGroupDto(Jenis Jenis, IReadOnlyList<PlanGridPlatformDto> Platforms);
 

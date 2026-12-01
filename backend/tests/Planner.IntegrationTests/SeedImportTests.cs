@@ -67,6 +67,95 @@ public sealed class SeedImportTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task ExampleSeed_ImportsDailyCategoriesBudgetsLinks()
+    {
+        var email = NewEmail();
+        await ImportAsync(SeedDoc(), email);
+        await ImportAsync(SeedDoc(), email);
+        var userId = await UserIdAsync(email);
+
+        (await ScalarAsync("select count(*) from daily_categories where user_id = @u", userId)).Should().Be(8);
+        (await ScalarAsync("select count(*) from daily_categories where user_id = @u and kind = 'expense'", userId)).Should().Be(6);
+        (await ScalarAsync("select count(*) from daily_category_budgets where user_id = @u", userId)).Should().Be(2);
+        var budgets = await _factory.QueryAsync(
+            "select c.name, b.bulan, b.nominal from daily_category_budgets b join daily_categories c on c.id = b.category_id where b.user_id = @u order by c.name",
+            ("u", userId));
+        budgets.Select(b => $"{b["name"]}:{b["nominal"]}").Should().Equal("Makan:1200000", "Transport:300000");
+        var links = (await _factory.QueryAsync(
+            "select pe.name as expense, pi.name as income from settings s " +
+            "join platforms pe on pe.id = s.daily_expense_platform_id join platforms pi on pi.id = s.daily_income_platform_id where s.user_id = @u",
+            ("u", userId))).Single();
+        links["expense"].Should().Be("Biaya hidup");
+        links["income"].Should().Be("Pemasukan lain");
+    }
+
+    [Fact]
+    public async Task DailySeedKeys_Invalid_Throw_AndOldSeedWithoutKeysImports()
+    {
+        var doc = SeedDoc();
+        var badLink = doc with { Settings = doc.Settings! with { DailyExpensePlatform = "Tidak ada" } };
+        var badIcon = doc with { DailyCategories = [new SeedDailyCategory("expense", "X", "bukan-ikon", "#112233", 1, false)] };
+        var badBudget = doc with { DailyBudgets = [new SeedDailyBudget("Tidak ada", "expense", "2026-12", 1000)] };
+        var badTx = doc with { Transactions = [new SeedTransaction(null, "2026-12-01", null, "Biaya hidup", 1000, null, "Tidak ada", "expense")] };
+        var legacyDoc = doc with { Settings = doc.Settings! with { DailyExpensePlatform = null, DailyIncomePlatform = null }, DailyCategories = null, DailyBudgets = null };
+
+        foreach (var bad in new[] { badLink, badIcon, badBudget, badTx })
+        {
+            await FluentActions.Awaiting(() => ImportAsync(bad, NewEmail())).Should().ThrowAsync<SeedException>();
+        }
+
+        var email = NewEmail();
+        await ImportAsync(legacyDoc, email);
+        var userId = await UserIdAsync(email);
+        (await ScalarAsync("select count(*) from daily_categories where user_id = @u", userId)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task DailyImport_RejectsIncomeBudget_UnlinkedPlatformEntry_OversizedBudget_HiddenName_TooManyCategories()
+    {
+        var doc = SeedDoc();
+        var incomeCategory = doc.DailyCategories!.First(c => c.Kind == "income");
+        var expenseCategory = doc.DailyCategories!.First(c => c.Kind == "expense");
+        var incomeBudget = doc with { DailyBudgets = [new SeedDailyBudget(incomeCategory.Name, "income", "2026-12", 1000)] };
+        var hugeBudget = doc with { DailyBudgets = [new SeedDailyBudget(expenseCategory.Name, "expense", "2026-12", 1_000_000_000_001)] };
+        var unlinkedEntry = doc with
+        {
+            Transactions = [new SeedTransaction(null, "2026-12-01", null, "Kos", 1000, null, expenseCategory.Name, "expense")],
+        };
+        var hiddenName = doc with { DailyCategories = [expenseCategory with { Name = "Ma​kan baru" }] };
+        var tooMany = doc with
+        {
+            DailyCategories = Enumerable.Range(1, 51).Select(i => expenseCategory with { Name = $"Kategori {i}", SortOrder = i }).ToList(),
+        };
+
+        foreach (var bad in new[] { incomeBudget, hugeBudget, unlinkedEntry, hiddenName, tooMany })
+        {
+            await FluentActions.Awaiting(() => ImportAsync(bad, NewEmail())).Should().ThrowAsync<SeedException>();
+        }
+    }
+
+    [Fact]
+    public async Task DailyImport_NewCategoryWithoutSortOrder_GetsNextOrderOfItsKind()
+    {
+        var doc = SeedDoc();
+        var template = doc.DailyCategories!.First(c => c.Kind == "expense");
+        var email = NewEmail();
+        var first = doc with
+        {
+            DailyBudgets = null,
+            Transactions = [],
+            DailyCategories = [template with { Name = "Satu", SortOrder = 3 }],
+        };
+        await ImportAsync(first, email);
+        await ImportAsync(first with { DailyCategories = [template with { Name = "Satu", SortOrder = 3 }, template with { Name = "Dua", SortOrder = null }] }, email);
+        var userId = await UserIdAsync(email);
+
+        var order = await _factory.QueryAsync("select name, sort_order from daily_categories where user_id = @u order by name", ("u", userId));
+
+        order.Select(r => $"{r["name"]}:{r["sort_order"]}").Should().Equal("Dua:4", "Satu:3");
+    }
+
+    [Fact]
     public async Task Legacy_AliasMapping()
     {
         var email = NewEmail();

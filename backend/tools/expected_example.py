@@ -141,7 +141,9 @@ def main():
     rows12 = {r["bulan"]: r for r in compute(st, jenis, with_loans("loan-1", "loan-2"))}
 
     cur_row = by_month[CUR]
-    bills = {p: plan1.get((p, CUR), 0) for p in jenis if jenis[p] in EXPENSE and plan1.get((p, CUR), 0) > 0}
+    daily_expense = st.get("daily_expense_platform")
+    bills = {p: plan1.get((p, CUR), 0) for p in jenis
+             if jenis[p] in EXPENSE and p != daily_expense and plan1.get((p, CUR), 0) > 0}
     cicilan_cur = {p: v for p, v in bills.items() if jenis[p] == "cicilan_utang"}
     window = [r for r in rows if CUR <= r["bulan"] <= add(CUR, 12)]
     last_cicilan = max(r["bulan"] for r in rows if r["byJenis"]["cicilan_utang"] > 0)

@@ -57,6 +57,11 @@ public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentU
         await EnsureUniqueAsync(id, name, aliases, ct);
 
         var jenis = request.Jenis!.Value;
+        if (jenis != platform.Jenis)
+        {
+            await db.EnsureNotDailyLinkedAsync(id, "diubah jenisnya", ct);
+        }
+
         if (jenis != platform.Jenis
             && await db.Loans.AnyAsync(l => l.PlatformCairId == id || l.PlatformCicilanId == id, ct))
         {
@@ -78,6 +83,11 @@ public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentU
     public async Task<PlatformDto> SetArchivedAsync(Guid id, bool archived, CancellationToken ct)
     {
         var platform = await db.RequireAsync(id, ct);
+        if (archived)
+        {
+            await db.EnsureNotDailyLinkedAsync(id, "diarsipkan", ct);
+        }
+
         platform.IsActive = !archived;
         platform.UpdatedAt = clock.Now;
         await db.SaveChangesAsync(ct);
@@ -87,6 +97,7 @@ public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentU
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var platform = await db.RequireAsync(id, ct);
+        await db.EnsureNotDailyLinkedAsync(id, "dihapus", ct);
         if ((await LoadUsageAsync(ct)).WithData.Contains(id))
         {
             throw new DomainException(ErrorCodes.PlatformInUse, "Platform masih punya rencana, transaksi, riwayat, atau pinjaman.");

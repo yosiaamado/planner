@@ -22,6 +22,6 @@ export const queryKeys = {
 
 export function invalidateMoney(qc: QueryClient) {
   return Promise.all(
-    ["dashboard", "bills", "transactions", "plans", "summary", "summary-platforms", "loans"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
+    ["dashboard", "bills", "transactions", "plans", "summary", "summary-platforms", "loans", "daily"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
   );
 }

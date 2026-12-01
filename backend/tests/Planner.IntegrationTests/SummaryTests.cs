@@ -165,4 +165,22 @@ public sealed class SummaryTests : IClassFixture<ApiFixture>
 
         await response.AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
     }
+
+    [Fact]
+    public async Task Platforms_DailyLinkMarker()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        static Dictionary<string, string?> Markers(JsonElement body) => body.EnumerateArray()
+            .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("dailyLink").GetString());
+
+        await _factory.SetLinksAsync(seed.UserId, null, null);
+        var before = Markers(await (await seed.Client.GetAsync("/api/summary/platforms?from=2026-12&to=2026-12")).ReadJsonAsync());
+        await _factory.SetLinksAsync(seed.UserId, seed.PlatformIds["Biaya hidup"], seed.PlatformIds["Pemasukan lain"]);
+        var after = Markers(await (await seed.Client.GetAsync("/api/summary/platforms?from=2026-12&to=2026-12")).ReadJsonAsync());
+
+        before.Values.Should().OnlyContain(v => v == null);
+        after["Biaya hidup"].Should().Be("expense");
+        after["Pemasukan lain"].Should().Be("income");
+        after.Where(kv => kv.Key is not ("Biaya hidup" or "Pemasukan lain")).Should().OnlyContain(kv => kv.Value == null);
+    }
 }

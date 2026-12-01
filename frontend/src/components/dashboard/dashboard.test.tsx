@@ -47,7 +47,7 @@ describe("DashboardView", () => {
     await user.click(await screen.findByRole("button", { name: /Catat pembayaran Paylater A/ }));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(within(dialog).getByLabelText("Nominal")).toHaveValue("2.650.000"));
-    expect(within(dialog).getByLabelText("Platform")).toHaveDisplayValue("Paylater A");
+    expect(within(dialog).getByLabelText("Platform")).toHaveTextContent("Paylater A");
   });
 
   it("shows the bills gauge as 'x dari y lunas' with a progressbar", async () => {

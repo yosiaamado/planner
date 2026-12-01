@@ -16,10 +16,17 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
         _factory.Clock.Set(TestClock.Start);
     }
 
+    private async Task<BudgetSeedData> LinkedSeedAsync()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        await _factory.SetDailyLinkAsync(seed.UserId, DailyKind.Expense, seed.PlatformIds["Biaya hidup"]);
+        return seed;
+    }
+
     [Fact]
     public async Task SeedDec2026_WarnsJan2027Minus()
     {
-        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var seed = await LinkedSeedAsync();
 
         var body = await (await seed.Client.GetAsync("/api/dashboard")).ReadJsonAsync();
 
@@ -57,7 +64,7 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
     [Fact]
     public async Task FullyPaidBill_DisappearsFromBelumLunas()
     {
-        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var seed = await LinkedSeedAsync();
         await seed.AddTransactionAsync(_factory, "Paylater A", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 2_450_000);
 
         var body = await (await seed.Client.GetAsync("/api/dashboard")).ReadJsonAsync();
@@ -72,7 +79,7 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
     [Fact]
     public async Task PartialBill_StaysListedWithSisa()
     {
-        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var seed = await LinkedSeedAsync();
         await seed.AddTransactionAsync(_factory, "Paylater A", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 1_500_000);
 
         var body = await (await seed.Client.GetAsync("/api/dashboard")).ReadJsonAsync();
@@ -89,7 +96,7 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
     [Fact]
     public async Task ManualLunas_CountsAsPaid_NotListed()
     {
-        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var seed = await LinkedSeedAsync();
         await seed.MarkPaidAsync(_factory, "Paylater A", new YearMonth(2026, 12));
 
         var body = await (await seed.Client.GetAsync("/api/dashboard")).ReadJsonAsync();
@@ -102,7 +109,7 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
     [Fact]
     public async Task SaldoSekarang_IsCashViewByTanggal_SignedByJenis()
     {
-        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var seed = await LinkedSeedAsync();
         await seed.AddTransactionAsync(_factory, "Gaji", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 5_000_000);
         await seed.AddTransactionAsync(_factory, "Kos", new DateOnly(2026, 12, 1), new YearMonth(2026, 12), 2_000_000);
         await seed.AddTransactionAsync(_factory, "Kos", new DateOnly(2026, 11, 30), new YearMonth(2026, 11), 111);
@@ -116,7 +123,7 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
     [Fact]
     public async Task BufferWarning_WhenSaldoBetweenZeroAndBuffer()
     {
-        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var seed = await LinkedSeedAsync();
         await seed.SetPlanAsync(_factory, "Pemasukan lain", new YearMonth(2027, 1), 100_000 - ExampleData.Jan2027.Saldo);
 
         var peringatan = (await (await seed.Client.GetAsync("/api/dashboard")).ReadJsonAsync()).GetProperty("peringatan");
@@ -130,7 +137,7 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
     [Fact]
     public async Task ArchivedPlatformStillCountedInDashboard()
     {
-        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var seed = await LinkedSeedAsync();
         await seed.ArchiveAsync(_factory, "Kartu Kredit B");
 
         var body = await (await seed.Client.GetAsync("/api/dashboard")).ReadJsonAsync();
@@ -146,7 +153,7 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
     [Fact]
     public async Task PlanStartingAfterCurrentMonth_StillReportsBillsAndRemainingInstalments()
     {
-        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var seed = await LinkedSeedAsync();
         _factory.Clock.Set(new DateTimeOffset(2026, 11, 15, 9, 0, 0, TimeSpan.FromHours(7)));
         try
         {

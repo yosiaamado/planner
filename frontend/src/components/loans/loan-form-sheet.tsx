@@ -4,14 +4,17 @@ import { Check } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { Field, Input } from "@/components/ui/field";
 import { MoneyField } from "@/components/ui/money-field";
+import { MonthPicker } from "@/components/ui/month-picker";
+import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { ApiError, describeError } from "@/lib/api/errors";
 import { LOAN_TIPE_LABEL, useSaveLoan, type Loan, type LoanInput } from "@/lib/api/loans";
 import { usePlatforms } from "@/lib/api/platforms";
 import type { LoanTipe } from "@/lib/api/types";
-import { addMonths, formatMonth, todayJakarta } from "@/lib/month";
+import { addMonths, todayJakarta } from "@/lib/month";
 import { maskNominal, parseNominal } from "@/lib/nominal-input";
 import { cn } from "@/lib/utils";
 import { JadwalEditor, jadwalTotal, type JadwalRow } from "./jadwal-editor";
@@ -190,10 +193,15 @@ function LoanForm({ loan, onSaved, onClose }: { loan?: Loan; onSaved?: (l: Loan)
       {!edit ? (
         <Field label="Status awal" hint="Rencana belum masuk ke Rencana bulanan. Aktif langsung membuat cicilannya.">
           {(p) => (
-            <Select {...p} value={status} onChange={(e) => setStatus(e.target.value as "rencana" | "aktif")}>
-              <option value="rencana">Rencana</option>
-              <option value="aktif">Aktif</option>
-            </Select>
+            <Select
+              {...p}
+              value={status}
+              onValueChange={(v) => setStatus(v as "rencana" | "aktif")}
+              options={[
+                { value: "rencana", label: "Rencana" },
+                { value: "aktif", label: "Aktif" },
+              ]}
+            />
           )}
         </Field>
       ) : null}
@@ -203,9 +211,7 @@ function LoanForm({ loan, onSaved, onClose }: { loan?: Loan; onSaved?: (l: Loan)
 
       <Field label="Bulan cair" error={errors.bulanCair}>
         {(p) => (
-          <Select {...p} value={bulanCair} onChange={(e) => setBulanCair(e.target.value)}>
-            {months.map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
-          </Select>
+          <MonthPicker {...p} value={bulanCair} onValueChange={setBulanCair} min={months[0]} max={months[months.length - 1]} />
         )}
       </Field>
 
@@ -218,9 +224,7 @@ function LoanForm({ loan, onSaved, onClose }: { loan?: Loan; onSaved?: (l: Loan)
             </Field>
             <Field label="Cicilan pertama" error={errors.bulanCicilanPertama}>
               {(p) => (
-                <Select {...p} value={pertama} onChange={(e) => setPertama(e.target.value)}>
-                  {months.map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
-                </Select>
+                <MonthPicker {...p} value={pertama} onValueChange={setPertama} min={months[0]} max={months[months.length - 1]} />
               )}
             </Field>
           </div>
@@ -234,18 +238,12 @@ function LoanForm({ loan, onSaved, onClose }: { loan?: Loan; onSaved?: (l: Loan)
 
       <Field label="Platform pencairan" error={errors.platformCairId} hint="Pemasukan tambahan yang menerima dana cair.">
         {(p) => (
-          <Select {...p} value={cairId} onChange={(e) => setCairId(e.target.value)}>
-            <option value="">Pilih platform…</option>
-            {cairPlatforms.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
-          </Select>
+          <Combobox {...p} value={cairId || null} onValueChange={setCairId} placeholder="Pilih platform…" title="Pilih platform" options={cairPlatforms.map((pl) => ({ value: pl.id, label: pl.name }))} />
         )}
       </Field>
       <Field label="Platform cicilan" error={errors.platformCicilanId} hint="Cicilan utang tempat angsuran dicatat.">
         {(p) => (
-          <Select {...p} value={cicilanId} onChange={(e) => setCicilanId(e.target.value)}>
-            <option value="">Pilih platform…</option>
-            {cicilanPlatforms.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
-          </Select>
+          <Combobox {...p} value={cicilanId || null} onValueChange={setCicilanId} placeholder="Pilih platform…" title="Pilih platform" options={cicilanPlatforms.map((pl) => ({ value: pl.id, label: pl.name }))} />
         )}
       </Field>
 

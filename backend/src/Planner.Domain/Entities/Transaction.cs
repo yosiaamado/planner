@@ -18,6 +18,8 @@ public sealed class Transaction : IUserOwned
 
     public string? Keterangan { get; set; }
 
+    public Guid? DailyCategoryId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }

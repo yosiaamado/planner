@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, Select } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { Field } from "@/components/ui/field";
 import { ApiError, describeError } from "@/lib/api/errors";
 import type { Platform } from "@/lib/api/platforms";
 import { useApplyScenario, type ScenarioInput, type ScenarioResult } from "@/lib/api/simulation";
@@ -60,24 +61,12 @@ function ApplyForm({ onOpenChange, name, input, loan, platforms }: Omit<Props, "
 
       <Field label="Platform pencairan" error={cairOptions.length === 0 ? "Belum ada platform pemasukan tambahan aktif." : undefined}>
         {(p) => (
-          <Select {...p} value={cairId} onChange={(e) => setCairId(e.target.value)}>
-            {cairOptions.map((pl) => (
-              <option key={pl.id} value={pl.id}>
-                {pl.name}
-              </option>
-            ))}
-          </Select>
+          <Combobox {...p} value={cairId || null} onValueChange={setCairId} placeholder="Pilih platform" title="Pilih platform" options={cairOptions.map((pl) => ({ value: pl.id, label: pl.name }))} />
         )}
       </Field>
       <Field label="Platform cicilan" error={cicilanOptions.length === 0 ? "Belum ada platform cicilan utang aktif." : undefined}>
         {(p) => (
-          <Select {...p} value={cicilanId} onChange={(e) => setCicilanId(e.target.value)}>
-            {cicilanOptions.map((pl) => (
-              <option key={pl.id} value={pl.id}>
-                {pl.name}
-              </option>
-            ))}
-          </Select>
+          <Combobox {...p} value={cicilanId || null} onValueChange={setCicilanId} placeholder="Pilih platform" title="Pilih platform" options={cicilanOptions.map((pl) => ({ value: pl.id, label: pl.name }))} />
         )}
       </Field>
 

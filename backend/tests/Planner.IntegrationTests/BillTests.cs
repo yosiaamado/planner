@@ -1,4 +1,5 @@
 using System.Net;
+using Planner.Domain.Common;
 
 namespace Planner.IntegrationTests;
 
@@ -16,6 +17,41 @@ public sealed class BillTests : IClassFixture<ApiFixture>
     {
         var bill = (await response.ReadJsonAsync()).GetProperty("bill");
         return (bill.GetProperty("status").GetString()!, bill.GetProperty("sisa").GetInt64());
+    }
+
+    [Fact]
+    public async Task DailyLinkedPlatform_ExcludedFromBills_OnlyWhenPersisted()
+    {
+        var client = await _factory.LoggedInClientAsync();
+        var hidup = await client.CreatePlatformAsync("Biaya hidup", "pengeluaran_rutin");
+        var kos = await client.CreatePlatformAsync("Kos", "pengeluaran_rutin");
+        await client.PutCellAsync(hidup, "2026-12", 3_000_000);
+        await client.PutCellAsync(kos, "2026-12", 1_000_000);
+
+        var before = await (await client.GetAsync("/api/bills?bulan=2026-12")).ReadJsonAsync();
+        before.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("platformName").GetString()).Should().Equal("Biaya hidup", "Kos");
+        before.GetProperty("summary").GetProperty("totalBills").GetInt32().Should().Be(2);
+
+        await _factory.SetDailyLinkAsync(await client.UserIdAsync(), DailyKind.Expense, hidup);
+
+        var after = await (await client.GetAsync("/api/bills?bulan=2026-12")).ReadJsonAsync();
+        after.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("platformName").GetString()).Should().Equal("Kos");
+        after.GetProperty("summary").GetProperty("totalBills").GetInt32().Should().Be(1);
+        var dashboard = await (await client.GetAsync("/api/dashboard")).ReadJsonAsync();
+        dashboard.GetProperty("tagihan").GetProperty("total").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task MarkPaidOnDailyLinked_422()
+    {
+        var client = await _factory.LoggedInClientAsync();
+        var hidup = await client.CreatePlatformAsync("Biaya hidup", "pengeluaran_rutin");
+        await client.PutCellAsync(hidup, "2026-12", 3_000_000);
+        await _factory.SetDailyLinkAsync(await client.UserIdAsync(), DailyKind.Expense, hidup);
+
+        var response = await client.PostAsync("/api/bills/mark-paid", new { platformId = hidup, bulan = "2026-12" });
+
+        await response.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "DAILY_PLATFORM_NOT_BILL");
     }
 
     [Fact]

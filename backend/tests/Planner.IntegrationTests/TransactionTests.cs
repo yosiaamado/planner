@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net;
 using Planner.Application.Transactions;
 using Planner.Domain.Common;
@@ -240,5 +241,75 @@ public sealed class TransactionTests : IClassFixture<ApiFixture>
 
         await response.AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
         (await client.GetAsync("/api/dashboard")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task PutDailyEntry_409_DeleteDailyEntry_204()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var biaya = seed.PlatformIds["Biaya hidup"];
+        var makan = await _factory.AddCategoryAsync(seed.UserId, "Makan");
+        var entryId = await _factory.AddEntryAsync(seed.UserId, biaya, makan, "2026-12-10", 45_000, "Makan siang");
+
+        var put = await seed.Client.PutAsync(
+            $"/api/transactions/{entryId}", new { tanggal = "2026-12-10", platformId = biaya, nominal = 50_000, bulanAnggaran = "2026-12" });
+        var delete = await seed.Client.DeleteAsync($"/api/transactions/{entryId}");
+
+        await put.AssertProblemAsync(HttpStatusCode.Conflict, "DAILY_ENTRY_MANAGED");
+        delete.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var list = await (await seed.Client.GetAsync("/api/transactions?bulan=2026-12")).ReadJsonAsync();
+        list.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()).Should().NotContain(entryId);
+    }
+
+    [Fact]
+    public async Task PutDailyEntry_Rejected_BeforeAnyChange()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var biaya = seed.PlatformIds["Biaya hidup"];
+        var makan = await _factory.AddCategoryAsync(seed.UserId, "Makan");
+        var entryId = await _factory.AddEntryAsync(seed.UserId, biaya, makan, "2026-12-10", 45_000);
+
+        await seed.Client.PutAsync(
+            $"/api/transactions/{entryId}", new { tanggal = "2026-12-11", platformId = biaya, nominal = 1, bulanAnggaran = "2026-12" });
+
+        var row = (await (await seed.Client.GetAsync("/api/transactions?bulan=2026-12")).ReadJsonAsync())
+            .GetProperty("items").EnumerateArray().Single(t => t.GetProperty("id").GetGuid() == entryId);
+        row.GetProperty("nominal").GetInt64().Should().Be(45_000);
+        row.GetProperty("tanggal").GetString().Should().Be("2026-12-10");
+    }
+
+    [Fact]
+    public async Task List_IncludesDailyCategoryFields()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var biaya = seed.PlatformIds["Biaya hidup"];
+        var makan = await _factory.AddCategoryAsync(seed.UserId, "Makan");
+        await _factory.AddEntryAsync(seed.UserId, biaya, makan, "2026-12-10", 45_000);
+        await _factory.AddEntryAsync(seed.UserId, biaya, null, "2026-12-09", 10_000);
+
+        var rows = (await (await seed.Client.GetAsync("/api/transactions?bulan=2026-12")).ReadJsonAsync())
+            .GetProperty("items").EnumerateArray().ToList();
+
+        var daily = rows.Single(t => t.GetProperty("nominal").GetInt64() == 45_000);
+        daily.GetProperty("dailyCategoryId").GetGuid().Should().Be(makan);
+        daily.GetProperty("dailyCategoryName").GetString().Should().Be("Makan");
+        daily.GetProperty("dailyKind").GetString().Should().Be("expense");
+        var plain = rows.Single(t => t.GetProperty("nominal").GetInt64() == 10_000);
+        plain.GetProperty("dailyCategoryId").ValueKind.Should().Be(JsonValueKind.Null);
+        plain.GetProperty("dailyCategoryName").ValueKind.Should().Be(JsonValueKind.Null);
+        plain.GetProperty("dailyKind").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task CreateResponse_HasNullDailyFields()
+    {
+        var client = await _factory.LoggedInClientAsync();
+        var kos = await client.CreatePlatformAsync("Kos", "pengeluaran_rutin");
+
+        var body = await (await client.PostTransactionAsync(kos, "2026-12-05", 100_000)).ReadJsonAsync();
+
+        var transaction = body.GetProperty("transaction");
+        transaction.GetProperty("dailyCategoryId").ValueKind.Should().Be(JsonValueKind.Null);
+        transaction.GetProperty("dailyKind").ValueKind.Should().Be(JsonValueKind.Null);
     }
 }

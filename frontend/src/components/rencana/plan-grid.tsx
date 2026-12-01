@@ -1,5 +1,5 @@
-import { Lock } from "lucide-react";
-import { MonthStatusBadge } from "@/components/ui/badge";
+import { CalendarDays, Lock } from "lucide-react";
+import { Badge, MonthStatusBadge } from "@/components/ui/badge";
 import { Money } from "@/components/ui/money";
 import type { PlanCell, PlanGrid as PlanGridData } from "@/lib/api/plans";
 import { JENIS_LABEL } from "@/lib/api/types";
@@ -18,7 +18,7 @@ function Dash() {
   return <span className="text-muted/60" aria-label="Tidak ada data">–</span>;
 }
 
-function Cell({ platformId, name, bulan, cell, onEdit }: { platformId: string; name: string; bulan: string; cell?: PlanCell; onEdit: (t: CellTarget) => void }) {
+function Cell({ platformId, name, bulan, cell, onEdit, onDaily }: { platformId: string; name: string; bulan: string; cell?: PlanCell; onEdit: (t: CellTarget) => void; onDaily?: (t: CellTarget) => void }) {
   const label = `${name}, ${formatMonth(bulan)}`;
   if (cell?.locked) {
     return (
@@ -35,21 +35,23 @@ function Cell({ platformId, name, bulan, cell, onEdit }: { platformId: string; n
       </td>
     );
   }
+  const target = { platformId, name, bulan, cell };
   return (
     <td className="p-0 text-right">
       <button
         type="button"
-        aria-label={`${label}: ${cell ? formatRupiah(cell.nominal) : "kosong"}. Ubah`}
-        onClick={() => onEdit({ platformId, name, bulan, cell })}
-        className={cn("min-h-11 w-full px-3 py-2 text-right tabular-nums transition-colors hover:bg-accent-soft", !cell && "text-muted/60")}
+        aria-label={`${label}: ${cell ? formatRupiah(cell.nominal) : "kosong"}. ${onDaily ? "Lihat catatan harian" : "Ubah"}`}
+        onClick={() => (onDaily ?? onEdit)(target)}
+        className={cn("flex min-h-11 w-full items-center justify-end gap-1.5 px-3 py-2 text-right tabular-nums transition-colors hover:bg-accent-soft", !cell && "text-muted/60")}
       >
+        {onDaily ? <CalendarDays className="size-3.5 shrink-0 text-accent-text" aria-hidden /> : null}
         {cell ? plain(cell.nominal) : "–"}
       </button>
     </td>
   );
 }
 
-export function PlanGrid({ data, onEdit }: { data: PlanGridData; onEdit: (t: CellTarget) => void }) {
+export function PlanGrid({ data, onEdit, onOpenDaily }: { data: PlanGridData; onEdit: (t: CellTarget) => void; onOpenDaily?: (t: CellTarget) => void }) {
   const cols = data.months.length + 2;
   const summaryByMonth = new Map(data.summary.map((r) => [r.bulan, r]));
   return (
@@ -69,7 +71,7 @@ export function PlanGrid({ data, onEdit }: { data: PlanGridData; onEdit: (t: Cel
         </thead>
         <tbody>
           {data.groups.map((g) => (
-            <GroupRows key={g.jenis} group={g} months={data.months} cols={cols} onEdit={onEdit} />
+            <GroupRows key={g.jenis} group={g} months={data.months} cols={cols} onEdit={onEdit} onOpenDaily={onOpenDaily} />
           ))}
         </tbody>
         <tfoot className="border-t-2 border-border">
@@ -105,7 +107,7 @@ export function PlanGrid({ data, onEdit }: { data: PlanGridData; onEdit: (t: Cel
   );
 }
 
-function GroupRows({ group, months, cols, onEdit }: { group: PlanGridData["groups"][number]; months: string[]; cols: number; onEdit: (t: CellTarget) => void }) {
+function GroupRows({ group, months, cols, onEdit, onOpenDaily }: { group: PlanGridData["groups"][number]; months: string[]; cols: number; onEdit: (t: CellTarget) => void; onOpenDaily?: (t: CellTarget) => void }) {
   return (
     <>
       <tr className="bg-surface-2">
@@ -118,9 +120,14 @@ function GroupRows({ group, months, cols, onEdit }: { group: PlanGridData["group
           <th scope="row" className={cn(STICKY, "px-3 py-1 text-left font-medium")}>
             <span className="block max-w-36 truncate" title={p.name}>{p.name}</span>
             {!p.isActive ? <span className="text-xs font-normal text-muted">Diarsipkan</span> : null}
+            {p.dailyLink ? (
+              <Badge tone="accent" className="mt-0.5 block w-fit">
+                Daily Budget
+              </Badge>
+            ) : null}
           </th>
           {months.map((m) => (
-            <Cell key={m} platformId={p.platformId} name={p.name} bulan={m} cell={p.cells[m]} onEdit={onEdit} />
+            <Cell key={m} platformId={p.platformId} name={p.name} bulan={m} cell={p.cells[m]} onEdit={onEdit} onDaily={p.dailyLink ? onOpenDaily : undefined} />
           ))}
           <td className="px-3 py-2 text-right font-medium tabular-nums">{plain(p.total)}</td>
         </tr>

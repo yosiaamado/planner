@@ -1,3 +1,4 @@
+import { ModeRedirect } from "./app-switcher";
 import { BottomNav } from "./bottom-nav";
 import { CatatFab } from "./catat-fab";
 import { OfflineBanner } from "./offline-banner";
@@ -12,6 +13,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Lewati ke konten
       </a>
+      <ModeRedirect />
       <TopBar />
       <OfflineBanner />
       <main id="konten" className="mx-auto max-w-[1280px] px-3 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 lg:px-6 lg:pb-16 lg:pt-6">

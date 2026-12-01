@@ -1,7 +1,7 @@
 "use client";
 
-import { Field, Input, Select } from "@/components/ui/field";
-import { formatMonth } from "@/lib/month";
+import { Field, Input } from "@/components/ui/field";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { formatNominalInput, parseNominal } from "@/lib/nominal-input";
 
 export function MoneyField({
@@ -36,13 +36,7 @@ export function MonthField({ label, value, onChange, options }: { label: string;
   return (
     <Field label={label}>
       {(p) => (
-        <Select {...p} value={value} onChange={(e) => onChange(e.target.value)}>
-          {all.map((m) => (
-            <option key={m} value={m}>
-              {formatMonth(m)}
-            </option>
-          ))}
-        </Select>
+        <MonthPicker {...p} value={value} onValueChange={onChange} min={all[0]} max={all[all.length - 1]} />
       )}
     </Field>
   );

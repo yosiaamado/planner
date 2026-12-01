@@ -2,7 +2,8 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { Field, Input } from "@/components/ui/field";
 import type { Platform } from "@/lib/api/platforms";
 import { MonthField, MoneyField } from "./fields";
 import { uid, type LineDraft, type OverrideDraft } from "./scenario-draft";
@@ -87,14 +88,7 @@ export function OverrideRows({
             <div className="min-w-0 flex-1">
               <Field label={`Platform ${i + 1}`}>
                 {(p) => (
-                  <Select {...p} value={r.platformId} onChange={(e) => patch(r.id, { platformId: e.target.value })}>
-                    <option value="">Pilih platform</option>
-                    {platforms.map((pl) => (
-                      <option key={pl.id} value={pl.id}>
-                        {pl.name}
-                      </option>
-                    ))}
-                  </Select>
+                  <Combobox {...p} value={r.platformId || null} onValueChange={(v) => patch(r.id, { platformId: v })} placeholder="Pilih platform" title="Pilih platform" options={platforms.map((pl) => ({ value: pl.id, label: pl.name }))} />
                 )}
               </Field>
             </div>
