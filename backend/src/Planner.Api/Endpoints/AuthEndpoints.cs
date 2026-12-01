@@ -21,6 +21,19 @@ public sealed class AuthEndpoints : IEndpointModule
             .AllowAnonymous()
             .WithValidation<LoginRequest>();
 
+        group.MapPost(
+                "/register",
+                async (RegisterRequest request, HttpContext http, AuthService auth, ClientIpResolver ips, SessionCookie cookie, CancellationToken ct) =>
+                {
+                    var result = await auth.RegisterAsync(
+                        request.Email!, request.Password!, request.Name, request.Website, ips.Resolve(http),
+                        http.Request.Headers.UserAgent.ToString(), ct);
+                    cookie.Append(http.Response, result.Token);
+                    return Results.Json(new LoginResponse(result.User), statusCode: StatusCodes.Status201Created);
+                })
+            .AllowAnonymous()
+            .WithValidation<RegisterRequest>();
+
         group.MapGet("/me", async (AuthService auth, CancellationToken ct) => Results.Ok(await auth.GetMeAsync(ct)));
 
         group.MapPost(

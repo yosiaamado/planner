@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Common;
@@ -11,9 +12,11 @@ public sealed class AuthService(
     IAppClock clock,
     ICurrentUser currentUser,
     IPasswordHasher hasher,
-    LoginThrottle throttle) : IApplicationService
+    LoginThrottle throttle,
+    AccountProvisioner provisioner) : IApplicationService
 {
     private const int MaxUserAgentLength = 512;
+    private const string UniqueViolationSqlState = "23505";
     private static string? _dummyHash;
 
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
@@ -45,6 +48,58 @@ public sealed class AuthService(
         });
         await db.SaveChangesAsync(ct);
         await throttle.ClearAsync(emailNormalized, ip, CancellationToken.None);
+
+        return new LoginResult(new UserDto(user.Id, user.Email, user.Name), token);
+    }
+
+    public async Task<LoginResult> RegisterAsync(
+        string email, string password, string? name, string? honeypot, string ip, string? userAgent, CancellationToken ct)
+    {
+        if (!string.IsNullOrEmpty(honeypot))
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "Pendaftaran tidak dapat diproses.");
+        }
+
+        var trimmed = email.Trim();
+        var emailNormalized = NormalizeEmail(email);
+        if (await db.Users.AnyAsync(u => u.EmailNormalized == emailNormalized, ct))
+        {
+            throw EmailTaken();
+        }
+
+        var now = clock.Now;
+        var displayName = string.IsNullOrWhiteSpace(name) ? trimmed[..trimmed.IndexOf('@')] : name.Trim();
+        var user = new User
+        {
+            Email = trimmed,
+            EmailNormalized = emailNormalized,
+            Name = displayName,
+            PasswordHash = hasher.Hash(password),
+            CreatedAt = now,
+        };
+        db.Users.Add(user);
+        provisioner.Provision(user.Id);
+
+        var token = SessionTokens.Generate();
+        db.Sessions.Add(new Session
+        {
+            UserId = user.Id,
+            TokenHash = SessionTokens.Hash(token),
+            UserAgent = Truncate(userAgent),
+            IpTerakhir = ip,
+            CreatedAt = now,
+            LastSeenAt = now,
+            CookieIssuedAt = now,
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is DbException { SqlState: UniqueViolationSqlState })
+        {
+            throw EmailTaken();
+        }
 
         return new LoginResult(new UserDto(user.Id, user.Email, user.Name), token);
     }
@@ -84,6 +139,9 @@ public sealed class AuthService(
     private async Task<User> LoadCurrentUserAsync(CancellationToken ct) =>
         await db.Users.FirstOrDefaultAsync(u => u.Id == currentUser.UserId, ct)
         ?? throw new NotFoundException();
+
+    private static DomainException EmailTaken() =>
+        new(ErrorCodes.EmailTaken, "Email ini sudah terdaftar. Silakan masuk.");
 
     private string DummyHash() => _dummyHash ??= hasher.Hash("dummy-password-for-timing");
 

@@ -12,6 +12,14 @@ export function useLogin() {
   return useMutation({ mutationFn: login });
 }
 
+export function register(body: { email: string; password: string; name?: string; website: string }) {
+  return apiFetch<{ user: User }>("/api/auth/register", { method: "POST", json: body });
+}
+
+export function useRegister() {
+  return useMutation({ mutationFn: register });
+}
+
 export function useMe() {
   return useQuery({
     queryKey: queryKeys.me,

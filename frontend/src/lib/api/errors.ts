@@ -44,6 +44,10 @@ export function describeError(e: unknown): string {
     if (e.code === "LOGIN_LOCKED") {
       return `Terlalu banyak percobaan login. Coba lagi dalam ${retryMinutes(Number(e.extra.retryAfterSeconds ?? 60))} menit.`;
     }
+    if (e.code === "REGISTER_RATE_LIMITED") {
+      return `Terlalu banyak percobaan daftar dari jaringan ini. Coba lagi dalam ${retryMinutes(Number(e.extra.retryAfterSeconds ?? 3600))} menit.`;
+    }
+    if (e.code === "EMAIL_TAKEN") return "Email ini sudah terdaftar. Silakan masuk.";
     return e.detail;
   }
   return "Tidak dapat terhubung ke server. Periksa koneksi Anda.";

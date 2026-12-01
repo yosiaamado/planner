@@ -54,18 +54,53 @@ builder.Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
 builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
-// Each login hashes with ~19 MiB of argon2 memory, so concurrency is capped instead of queued.
+// Each login/register hashes with ~19 MiB of argon2 memory, so concurrency is capped instead of queued.
+var registerPerHour = builder.Configuration.GetValue("Auth:RegisterPerHour", 5);
 builder.Services.AddRateLimiter(options =>
 {
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-        context.Request.Path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase)
-            ? RateLimitPartition.GetConcurrencyLimiter("login", _ => new ConcurrencyLimiterOptions { PermitLimit = 4, QueueLimit = 0 })
-            : RateLimitPartition.GetNoLimiter("open"));
-    options.OnRejected = (rejected, _) => new ValueTask(ProblemWriter.WriteAsync(
-        rejected.HttpContext,
-        ErrorCodes.LoginLocked,
-        "Terlalu banyak percobaan login. Coba lagi sebentar lagi.",
-        new Dictionary<string, object?> { [ProblemWriter.RetryAfterKey] = 1 }));
+    static bool IsPath(HttpContext context, string path) =>
+        string.Equals(context.Request.Path.Value?.TrimEnd('/'), path, StringComparison.OrdinalIgnoreCase);
+
+    options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            IsPath(context, "/api/auth/login")
+                ? RateLimitPartition.GetConcurrencyLimiter("login", _ => new ConcurrencyLimiterOptions { PermitLimit = 4, QueueLimit = 0 })
+                : RateLimitPartition.GetNoLimiter("open")),
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            IsPath(context, "/api/auth/register")
+                ? RateLimitPartition.GetConcurrencyLimiter("register", _ => new ConcurrencyLimiterOptions { PermitLimit = 4, QueueLimit = 0 })
+                : RateLimitPartition.GetNoLimiter("open")),
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            IsPath(context, "/api/auth/register")
+                ? RateLimitPartition.GetFixedWindowLimiter(
+                    "register-ip:" + ClientIpResolver.RateLimitKey(context.RequestServices.GetRequiredService<ClientIpResolver>().Resolve(context)),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = registerPerHour,
+                        Window = TimeSpan.FromHours(1),
+                        QueueLimit = 0,
+                    })
+                : RateLimitPartition.GetNoLimiter("open")));
+    options.OnRejected = (rejected, _) =>
+    {
+        if (!IsPath(rejected.HttpContext, "/api/auth/register"))
+        {
+            return new ValueTask(ProblemWriter.WriteAsync(
+                rejected.HttpContext,
+                ErrorCodes.LoginLocked,
+                "Terlalu banyak percobaan login. Coba lagi sebentar lagi.",
+                new Dictionary<string, object?> { [ProblemWriter.RetryAfterKey] = 1 }));
+        }
+
+        var retryAfter = rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay)
+            ? (int)Math.Ceiling(delay.TotalSeconds)
+            : 1;
+        return new ValueTask(ProblemWriter.WriteAsync(
+            rejected.HttpContext,
+            ErrorCodes.RegisterRateLimited,
+            "Terlalu banyak percobaan daftar dari jaringan ini. Coba lagi nanti.",
+            new Dictionary<string, object?> { [ProblemWriter.RetryAfterKey] = retryAfter }));
+    };
 });
 
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();

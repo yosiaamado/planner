@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PREFIXES = ["/login", "/offline", "/icons/", "/_next/", "/api/"];
+const PUBLIC_PREFIXES = ["/login", "/daftar","/offline", "/icons/", "/_next/", "/api/"];
 const PUBLIC_FILES = new Set(["/manifest.webmanifest", "/sw.js", "/favicon.ico", "/mockServiceWorker.js"]);
 
 export function proxy(request: NextRequest) {

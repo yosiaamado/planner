@@ -1,6 +1,7 @@
 # Planner
 
-Perencana utang dan arus kas pribadi (pengganti `Debt_Planning.xlsx`). Satu pengguna.
+Perencana utang dan arus kas pribadi (pengganti `Debt_Planning.xlsx`). Tiap akun punya data
+sendiri; akun dibuat lewat halaman **Daftar** (`/daftar`).
 Spesifikasi teknis: [`docs/specs/debt-planner.md`](docs/specs/debt-planner.md).
 
 ```
@@ -29,8 +30,8 @@ Butuh Docker + Compose v2.
 
 ```bash
 cp .env.example .env
-# isi POSTGRES_PASSWORD (mis. `openssl rand -hex 24`), SEED_USER_EMAIL,
-# SEED_USER_PASSWORD (minimal 10 karakter, kalau tidak seeder menolak)
+# isi POSTGRES_PASSWORD (mis. `openssl rand -hex 24`); SEED_USER_EMAIL dan
+# SEED_USER_PASSWORD (min. 10 karakter) hanya perlu kalau memakai seeder
 docker compose up --build
 ```
 
@@ -46,6 +47,24 @@ Alur: `caddy (HTTPS) -> web (Next.js, :3000) -> api (:8080) -> postgres`. Hanya 
 membuka port ke host (di `127.0.0.1`). Browser selalu memanggil `/api/*` di origin yang
 sama; Next meneruskannya ke `http://api:8080`.
 
+### Membuat akun
+
+Buka **/daftar** (ada link dari halaman masuk), isi email, password (minimal 10 karakter),
+dan nama (opsional). Akun langsung aktif dan langsung masuk; belum ada verifikasi email
+maupun reset password lewat email (ganti password dari halaman Akun).
+
+Akun baru otomatis mendapat:
+
+- platform awal: **Gaji** (pemasukan), **Pemasukan lain** (pemasukan tambahan), **Kos**,
+  **Biaya hidup**, dan **Pengeluaran lain** (pengeluaran rutin);
+- kategori Daily Budget bawaan dan pengaturan default. Daily Budget otomatis tertaut ke
+  "Biaya hidup" (pengeluaran) dan "Pemasukan lain" (pemasukan) saat pertama dipakai.
+
+Perlindungan pendaftaran: maksimal 5 percobaan per IP per jam (`Auth__RegisterPerHour`),
+paling banyak 4 proses daftar berjalan bersamaan, honeypot anti-bot, email unik (tanpa
+membedakan huruf besar/kecil), dan pengecekan Origin seperti endpoint POST lain. Batas per IP
+disimpan di memori, jadi ter-reset saat api restart.
+
 Perintah yang sering dipakai:
 
 ```bash
@@ -55,9 +74,10 @@ docker compose down                # stop, data tetap ada di volume pgdata
 docker compose down -v             # stop + HAPUS database lokal
 ```
 
-### Seed data awal
+### Seed data (opsional)
 
-Setelah stack sehat, impor `seed/seed.json` (file lokal, lihat di atas; tanpa file itu, mulai
+Akun tidak harus dibuat lewat seeder. Seeder dipakai untuk mengisi data contoh atau
+restore backup. Setelah stack sehat, impor `seed/seed.json` (file lokal, lihat di atas; tanpa file itu, mulai
 dari `seed/seed.example.json`). File tidak ada di image: folder `seed/` di-mount read-only
 ke container. Idempotent; aman diulang:
 
@@ -140,9 +160,10 @@ git tag v1.0.0 && git push origin v1.0.0     # tunggu CI hijau
 
 Migration database jalan otomatis saat api start (`Startup__RunMigrations=true`).
 
-### Seed pertama di produksi
+### Seed / restore di produksi (opsional)
 
-Image tidak membawa data. Kirim `seed.json` dari PC lalu jalankan service `seed` (mount
+Server boleh mulai kosong: buat akun lewat `/daftar`. Untuk memulihkan data dari
+`seed.json` atau backup, image tidak membawa data; kirim `seed.json` dari PC lalu jalankan service `seed` (mount
 `./seed` read-only), dan hapus filenya setelah selesai:
 
 ```bash
@@ -176,6 +197,7 @@ kolom) hanya aman di-rollback bila ada backup sebelum naik versi
 | `Auth__CookieName` / `Auth__CookieSecure` / `Auth__RefreshAfterHours` | cookie sesi (`dp_session`, secure, 24 jam) |
 | `ReverseProxy__TrustedNetworks` | CIDR yang boleh mengirim `X-Real-IP` (hanya subnet network stack ini, dari `PLANNER_SUBNET`); selain itu IP peer dipakai |
 | `Startup__RunMigrations` | jalankan migration saat start |
+| `Auth__RegisterPerHour` | batas pendaftaran per IP per jam (default 5) |
 | `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` (min. 10 karakter) / `SEED_USER_NAME` | hanya untuk perintah `seed` |
 
 Frontend: `API_INTERNAL_URL` (tujuan rewrite `/api/*`) **di-bake saat build image**

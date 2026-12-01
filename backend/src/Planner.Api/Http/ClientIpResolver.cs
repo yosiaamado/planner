@@ -39,5 +39,11 @@ public sealed class ClientIpResolver
         return peer.ToString();
     }
 
+    // IPv6 clients usually hold a whole /64, so a per-address bucket would be free to dodge; login throttling keeps full addresses.
+    public static string RateLimitKey(string ip) =>
+        IPAddress.TryParse(ip, out var address) && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+            ? new IPNetwork(address, 64).BaseAddress.ToString() + "/64"
+            : ip;
+
     private static IPAddress Normalize(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 }

@@ -64,9 +64,9 @@ public sealed class LoginConcurrencyTests : IClassFixture<ApiFixture>
         return (factory, probe);
     }
 
-    private static async Task<HttpResponseMessage> LoginAsync(HttpClient http, string email, string password, string ip)
+    private static async Task<HttpResponseMessage> LoginAsync(HttpClient http, string email, string password, string ip, string path = "/api/auth/login")
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login") { Content = JsonContent.Create(new { email, password }) };
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { email, password }) };
         request.Headers.Add("Origin", ApiFactory.Origin);
         request.Headers.Add("X-Real-IP", ip);
         return await http.SendAsync(request);
@@ -113,6 +113,20 @@ public sealed class LoginConcurrencyTests : IClassFixture<ApiFixture>
         }
 
         responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).Should().Be(probe.Verifies);
+    }
+
+    [Fact]
+    public async Task ParallelLogins_OnTrailingSlashPath_AreStillCappedAtFourConcurrentHashes()
+    {
+        var (factory, probe) = WithProbe(holdMs: 800);
+        using var _ = factory;
+        var http = factory.CreateClient();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => Task.Run(() =>
+            LoginAsync(http, $"ghost{i}-{Guid.NewGuid():N}@planner.test", "wrong-password", ApiFactory.NextIp(), "/api/auth/login/"))));
+
+        probe.Peak.Should().BeLessThanOrEqualTo(4);
+        responses.Should().Contain(r => r.StatusCode == HttpStatusCode.TooManyRequests);
     }
 
     [Fact]

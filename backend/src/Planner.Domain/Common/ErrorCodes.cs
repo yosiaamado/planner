@@ -29,6 +29,8 @@ public static class ErrorCodes
     public const string PlatformDailyLinked = "PLATFORM_DAILY_LINKED";
     public const string PlatformNotDailyLinked = "PLATFORM_NOT_DAILY_LINKED";
     public const string LoginLocked = "LOGIN_LOCKED";
+    public const string EmailTaken = "EMAIL_TAKEN";
+    public const string RegisterRateLimited = "REGISTER_RATE_LIMITED";
     public const string InternalError = "INTERNAL_ERROR";
 }
 
@@ -42,6 +44,7 @@ public static class ErrorCatalog
         [ErrorCodes.InvalidCredentials] = (401, "Email atau password salah"),
         [ErrorCodes.CsrfRejected] = (403, "Permintaan ditolak"),
         [ErrorCodes.NotFound] = (404, "Data tidak ditemukan"),
+        [ErrorCodes.EmailTaken] = (409, "Email sudah terdaftar"),
         [ErrorCodes.PlatformNameTaken] = (409, "Nama platform sudah dipakai"),
         [ErrorCodes.AliasTaken] = (409, "Alias platform sudah dipakai"),
         [ErrorCodes.PlatformInUse] = (409, "Platform masih dipakai"),
@@ -63,6 +66,7 @@ public static class ErrorCatalog
         [ErrorCodes.AdjustmentFutureMonth] = (422, "Bulan belum berjalan"),
         [ErrorCodes.ApplyPlatformRequired] = (422, "Platform wajib dipilih"),
         [ErrorCodes.LoginLocked] = (429, "Terlalu banyak percobaan login"),
+        [ErrorCodes.RegisterRateLimited] = (429, "Terlalu banyak pendaftaran"),
         [ErrorCodes.InternalError] = (500, "Terjadi kesalahan pada server"),
     };
 

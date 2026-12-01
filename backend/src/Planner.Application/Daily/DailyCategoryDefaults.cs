@@ -28,20 +28,7 @@ public sealed class DailyCategoryDefaults(IAppDbContext db, IAppClock clock, ICu
             return;
         }
 
-        var now = clock.Now;
-        var order = new Dictionary<DailyKind, int>();
-        var rows = Seed.Select(s => new DailyCategory
-        {
-            UserId = currentUser.UserId,
-            Kind = s.Kind,
-            Name = s.Name,
-            NameNormalized = QueryParsing.NormalizeName(s.Name),
-            Icon = s.Icon,
-            Warna = s.Warna,
-            SortOrder = order[s.Kind] = order.GetValueOrDefault(s.Kind) + 1,
-            CreatedAt = now,
-            UpdatedAt = now,
-        }).ToList();
+        var rows = BuildSeed(currentUser.UserId, clock.Now);
 
         db.DailyCategories.AddRange(rows);
         try
@@ -56,5 +43,22 @@ public sealed class DailyCategoryDefaults(IAppDbContext db, IAppClock clock, ICu
                 throw;
             }
         }
+    }
+
+    public static List<DailyCategory> BuildSeed(Guid userId, DateTimeOffset now)
+    {
+        var order = new Dictionary<DailyKind, int>();
+        return Seed.Select(s => new DailyCategory
+        {
+            UserId = userId,
+            Kind = s.Kind,
+            Name = s.Name,
+            NameNormalized = QueryParsing.NormalizeName(s.Name),
+            Icon = s.Icon,
+            Warna = s.Warna,
+            SortOrder = order[s.Kind] = order.GetValueOrDefault(s.Kind) + 1,
+            CreatedAt = now,
+            UpdatedAt = now,
+        }).ToList();
     }
 }
