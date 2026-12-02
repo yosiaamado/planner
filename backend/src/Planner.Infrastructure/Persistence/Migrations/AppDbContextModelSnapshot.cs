@@ -23,6 +23,59 @@ namespace Planner.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Planner.Domain.Entities.BalanceAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("BulanAnggaran")
+                        .HasColumnType("date")
+                        .HasColumnName("bulan_anggaran");
+
+                    b.Property<string>("Catatan")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("catatan");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("SaldoNyata")
+                        .HasColumnType("bigint")
+                        .HasColumnName("saldo_nyata");
+
+                    b.Property<long>("SaldoTercatat")
+                        .HasColumnType("bigint")
+                        .HasColumnName("saldo_tercatat");
+
+                    b.Property<long>("Selisih")
+                        .HasColumnType("bigint")
+                        .HasColumnName("selisih");
+
+                    b.Property<DateOnly>("Tanggal")
+                        .HasColumnType("date")
+                        .HasColumnName("tanggal");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_balance_adjustments");
+
+                    b.HasIndex("UserId", "Tanggal")
+                        .HasDatabaseName("ix_balance_adjustments_user_id_tanggal");
+
+                    b.ToTable("balance_adjustments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_balance_adjustments_bulan_first_day", "extract(day from bulan_anggaran) = 1");
+
+                            t.HasCheckConstraint("ck_balance_adjustments_selisih", "selisih = saldo_nyata - saldo_tercatat");
+                        });
+                });
+
             modelBuilder.Entity("Planner.Domain.Entities.BillAdjustment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -848,6 +901,16 @@ namespace Planner.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_settings_tanggal_batas_gaji", "tanggal_batas_gaji between 1 and 28");
                         });
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.BalanceAdjustment", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_balance_adjustments_users_user_id");
                 });
 
             modelBuilder.Entity("Planner.Domain.Entities.BillAdjustment", b =>

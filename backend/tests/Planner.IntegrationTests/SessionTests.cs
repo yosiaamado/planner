@@ -50,6 +50,20 @@ public sealed class SessionTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task List_HidesSessionsIdleOver30Days()
+    {
+        var (a, b, _) = await TwoDevicesAsync();
+        _factory.Clock.Advance(TimeSpan.FromDays(20));
+        (await a.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        _factory.Clock.Advance(TimeSpan.FromDays(11));
+
+        var list = await (await a.GetAsync("/api/sessions")).ReadJsonAsync();
+
+        list.GetArrayLength().Should().Be(1);
+        list[0].GetProperty("current").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Logout_RevokesOnlyCurrent()
     {
         var (a, b, _) = await TwoDevicesAsync();

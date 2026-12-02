@@ -1,4 +1,5 @@
 import type { BillItem } from "@/lib/api/bills";
+import type { BalanceAdjustment } from "@/lib/api/balance-adjustments";
 import type { Transaction } from "@/lib/api/transactions";
 import { makeDashboard, platforms, sessions, settings } from "../fixtures";
 import { makeStoredLoans } from "../fixtures-loans";
@@ -14,6 +15,7 @@ function fresh() {
     planCells: makePlanCells(),
     loans: makeStoredLoans(),
     paidBills: [] as BillItem[],
+    balanceAdjustments: [] as BalanceAdjustment[],
   };
 }
 

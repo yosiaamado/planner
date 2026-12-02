@@ -15,7 +15,8 @@ public sealed record SeedDocument(
     List<SeedScenario>? Scenarios,
     Dictionary<string, SeedLegacyMonth>? Legacy,
     List<SeedDailyCategory>? DailyCategories = null,
-    List<SeedDailyBudget>? DailyBudgets = null)
+    List<SeedDailyBudget>? DailyBudgets = null,
+    List<SeedBalanceAdjustment>? BalanceAdjustments = null)
 {
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -87,6 +88,16 @@ public sealed record SeedTransaction(
 public sealed record SeedDailyCategory(string? Kind, string? Name, string? Icon, string? Warna, int? SortOrder, bool? IsArchived);
 
 public sealed record SeedDailyBudget(string? Category, string? Kind, string? Bulan, long Nominal);
+
+public sealed record SeedBalanceAdjustment(
+    string? Id,
+    string? Tanggal,
+    string? BulanAnggaran,
+    long SaldoNyata,
+    long SaldoTercatat,
+    long Selisih,
+    string? Catatan,
+    string? CreatedAt);
 
 public sealed record SeedBillAdjustment(string? Platform, string? Bulan, string? Catatan);
 

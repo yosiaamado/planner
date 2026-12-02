@@ -14,6 +14,7 @@ public sealed record MonthResult(
     long SisaCicilanKeDepan,
     MonthStatus Status,
     IReadOnlyDictionary<Jenis, long> ByJenis,
-    IReadOnlyDictionary<Guid, long> ByPlatform);
+    IReadOnlyDictionary<Guid, long> ByPlatform,
+    long Penyesuaian = 0);
 
 public sealed record CashflowResult(YearMonth StartMonth, YearMonth EndMonth, IReadOnlyList<MonthResult> Months);

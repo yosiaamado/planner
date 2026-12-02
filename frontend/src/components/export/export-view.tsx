@@ -15,7 +15,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Field } from "@/components/ui/field";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Select } from "@/components/ui/select";
-import { BACKUP_URL, csvUrl, workbookUrl } from "@/lib/api/export";
+import { BACKUP_URL, balanceAdjustmentsCsvUrl, csvUrl, workbookUrl } from "@/lib/api/export";
 import { MODE_LABEL } from "@/lib/api/summary";
 import type { Mode } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -42,10 +42,12 @@ function useOnline() {
 function DownloadLink({
   href,
   online,
+  variant = "primary",
   children,
 }: {
   href: string;
   online: boolean;
+  variant?: "primary" | "secondary";
   children: React.ReactNode;
 }) {
   return (
@@ -54,7 +56,10 @@ function DownloadLink({
       download
       aria-disabled={!online}
       className={cn(
-        "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg shadow-[0_6px_20px_-8px_var(--accent)] transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.97] sm:w-auto",
+        "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.97] sm:w-auto",
+        variant === "primary"
+          ? "bg-accent text-accent-fg shadow-[0_6px_20px_-8px_var(--accent)]"
+          : "border border-border-strong bg-surface-2 text-text",
         !online && "pointer-events-none opacity-50",
       )}
     >
@@ -143,7 +148,7 @@ export function ExportView() {
           className="lg:col-span-2"
           icon={FileText}
           title="Transaksi (CSV)"
-          description="Semua transaksi, bisa dibuka di Excel atau Google Sheets. Kosongkan bulan untuk mengekspor semuanya."
+          description="Semua transaksi, bisa dibuka di Excel atau Google Sheets. Kosongkan bulan untuk mengekspor semuanya. Penyesuaian saldo diunduh terpisah."
         >
           <div className="grid grid-cols-2 gap-3">
             <Field label="Dari bulan anggaran" error={rangeError}>
@@ -162,6 +167,13 @@ export function ExportView() {
             online={online && rangeOk}
           >
             Unduh CSV
+          </DownloadLink>
+          <DownloadLink
+            href={balanceAdjustmentsCsvUrl(from || undefined, to || undefined)}
+            online={online && rangeOk}
+            variant="secondary"
+          >
+            Unduh CSV penyesuaian saldo
           </DownloadLink>
         </ExportCard>
 

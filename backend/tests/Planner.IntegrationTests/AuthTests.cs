@@ -28,7 +28,7 @@ public sealed class AuthTests : IClassFixture<ApiFixture>
         var cookie = TestClient.SetCookies(response).Should().ContainSingle().Subject;
         var lower = cookie.ToLowerInvariant();
         lower.Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=lax")
-            .And.Contain("path=/").And.Contain("max-age=34560000");
+            .And.Contain("path=/").And.Contain("max-age=2592000");
         TestClient.CookieValue(response)!.Length.Should().Be(43);
         var body = await response.ReadJsonAsync();
         body.GetProperty("user").GetProperty("email").GetString().Should().Be(email);
@@ -64,13 +64,43 @@ public sealed class AuthTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Session_After30Days_StillValid()
+    public async Task Session_UsedEvery29Days_StaysValidPast30DaysTotal()
+    {
+        var client = await _factory.LoggedInClientAsync();
+
+        _factory.Clock.Advance(TimeSpan.FromDays(29));
+        (await client.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+        _factory.Clock.Advance(TimeSpan.FromDays(29));
+        var response = await client.GetAsync("/api/auth/me");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        TestClient.SetCookies(response).Should().ContainSingle().Which.ToLowerInvariant().Should().Contain("max-age=2592000");
+    }
+
+    [Fact]
+    public async Task Session_IdleExactly30Days_StillValid()
     {
         var client = await _factory.LoggedInClientAsync();
 
         _factory.Clock.Advance(TimeSpan.FromDays(30));
 
         (await client.GetAsync("/api/auth/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Session_IdleOver30Days_Returns401_ClearsCookie_AndRevokes()
+    {
+        var (userId, email) = await _factory.CreateUserAsync();
+        var client = _factory.CreateClient();
+        await client.LoginAsync(email, ApiFactory.DefaultPassword);
+
+        _factory.Clock.Advance(TimeSpan.FromDays(30) + TimeSpan.FromMinutes(1));
+        var response = await client.GetAsync("/api/auth/me");
+
+        await response.AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+        TestClient.SetCookies(response).Should().ContainSingle().Which.ToLowerInvariant().Should().Contain("max-age=0");
+        var rows = await _factory.QueryAsync("select revoked_at from sessions where user_id = @id", ("id", userId));
+        rows.Should().ContainSingle().Which["revoked_at"].Should().NotBeNull().And.NotBe(DBNull.Value);
     }
 
     [Fact]
@@ -102,7 +132,7 @@ public sealed class AuthTests : IClassFixture<ApiFixture>
         at25.StatusCode.Should().Be(HttpStatusCode.OK);
         var reissued = TestClient.SetCookies(at25).Should().ContainSingle().Subject;
         reissued.Should().StartWith($"dp_session={token};");
-        reissued.ToLowerInvariant().Should().Contain("max-age=34560000");
+        reissued.ToLowerInvariant().Should().Contain("max-age=2592000");
 
         var immediately = await client.GetAsync("/api/auth/me");
         TestClient.SetCookies(immediately).Should().BeEmpty();
@@ -119,7 +149,7 @@ public sealed class AuthTests : IClassFixture<ApiFixture>
 
         await response.AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
         var cookie = TestClient.SetCookies(response).Should().ContainSingle().Subject.ToLowerInvariant();
-        cookie.Should().StartWith("dp_session=;").And.Contain("max-age=0").And.NotContain("34560000");
+        cookie.Should().StartWith("dp_session=;").And.Contain("max-age=0").And.NotContain("2592000");
     }
 
     [Fact]

@@ -39,6 +39,12 @@ public sealed class CashflowInputLoader(IAppDbContext db, IAppClock clock, Plann
             .Select(g => new MonthAmount(g.Key.PlatformId, g.Key.BulanAnggaran, g.Sum(t => t.Nominal)))
             .ToListAsync(ct);
 
+        var adjustments = await db.BalanceAdjustments.AsNoTracking()
+            .Where(a => a.BulanAnggaran >= start)
+            .GroupBy(a => a.BulanAnggaran)
+            .Select(g => new BalanceAdjustmentAmount(g.Key, g.Sum(a => a.Selisih)))
+            .ToListAsync(ct);
+
         var dailyExpense = (await dailyLinks.GetPersistedAsync(ct)).Expense;
         var paid = (await db.BillAdjustments.AsNoTracking()
                 .Where(a => a.Tipe == BillAdjustment.TandaiLunas && a.PlatformId != dailyExpense)
@@ -58,7 +64,8 @@ public sealed class CashflowInputLoader(IAppDbContext db, IAppClock clock, Plann
             platforms.Select(p => new PlatformRef(p.Id, p.Name, p.Jenis)).ToList(),
             plans,
             actuals,
-            paid);
+            paid,
+            adjustments);
         return (input, platforms);
     }
 }

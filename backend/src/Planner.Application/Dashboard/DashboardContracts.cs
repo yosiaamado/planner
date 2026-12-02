@@ -34,4 +34,6 @@ public sealed record DashboardResponse(
     IReadOnlyList<DashboardProyeksiPoint> Proyeksi,
     long BufferMinimum,
     DashboardBebasUtang BebasUtang,
-    DashboardTabunganAman TabunganAman);
+    DashboardTabunganAman TabunganAman,
+    int TanggalBatasGaji,
+    DateOnly? PenyesuaianTerakhir);

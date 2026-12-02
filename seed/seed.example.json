@@ -445,5 +445,6 @@
   "daily_budgets": [
     { "category": "Makan", "kind": "expense", "bulan": "2026-12", "nominal": 1200000 },
     { "category": "Transport", "kind": "expense", "bulan": "2026-12", "nominal": 300000 }
-  ]
+  ],
+  "balance_adjustments": []
 }

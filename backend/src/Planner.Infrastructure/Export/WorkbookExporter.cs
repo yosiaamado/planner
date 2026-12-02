@@ -1,14 +1,17 @@
+using System.Globalization;
 using ClosedXML.Excel;
+using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Calculation;
 using Planner.Application.Export;
 using Planner.Application.Summary;
 using Planner.Domain.Calculation;
 using Planner.Domain.Common;
+using Planner.Domain.Entities;
 
 namespace Planner.Infrastructure.Export;
 
-public sealed class WorkbookExporter(SummaryService summary, CashflowInputLoader loader, IAppClock clock)
+public sealed class WorkbookExporter(SummaryService summary, CashflowInputLoader loader, IAppClock clock, IAppDbContext db)
 {
     private const string MoneyFormat = "#,##0";
     private const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -22,6 +25,9 @@ public sealed class WorkbookExporter(SummaryService summary, CashflowInputLoader
         using var workbook = new XLWorkbook();
         WriteSummary(workbook.AddWorksheet("Summary"), summaryData);
         WriteRencana(workbook.AddWorksheet("Rencana"), rencana, platforms);
+        var adjustments = await db.BalanceAdjustments.AsNoTracking()
+            .OrderBy(a => a.Tanggal).ThenBy(a => a.CreatedAt).ThenBy(a => a.Id).ToListAsync(ct);
+        WriteBalanceAdjustments(workbook.AddWorksheet("Penyesuaian Saldo"), adjustments);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
@@ -101,6 +107,25 @@ public sealed class WorkbookExporter(SummaryService summary, CashflowInputLoader
 
         sheet.SheetView.FreezeRows(1);
         sheet.SheetView.FreezeColumns(2);
+        sheet.Columns().AdjustToContents();
+    }
+
+    private static void WriteBalanceAdjustments(IXLWorksheet sheet, IReadOnlyList<BalanceAdjustment> adjustments)
+    {
+        WriteHeader(sheet, ["Tanggal", "Bulan anggaran", "Saldo nyata", "Saldo tercatat", "Selisih", "Catatan"]);
+        var row = 2;
+        foreach (var a in adjustments)
+        {
+            sheet.Cell(row, 1).Value = a.Tanggal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            sheet.Cell(row, 2).Value = a.BulanAnggaran.ToString();
+            Money(sheet, row, 3, a.SaldoNyata);
+            Money(sheet, row, 4, a.SaldoTercatat);
+            Money(sheet, row, 5, a.Selisih);
+            sheet.Cell(row, 6).Value = ExportText.Neutralize(a.Catatan ?? string.Empty);
+            row++;
+        }
+
+        sheet.SheetView.FreezeRows(1);
         sheet.Columns().AdjustToContents();
     }
 

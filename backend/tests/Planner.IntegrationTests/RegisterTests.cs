@@ -44,7 +44,7 @@ public sealed class RegisterTests : IClassFixture<ApiFixture>
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var cookie = TestClient.SetCookies(response).Should().ContainSingle().Subject.ToLowerInvariant();
         cookie.Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=lax")
-            .And.Contain("path=/").And.Contain("max-age=34560000");
+            .And.Contain("path=/").And.Contain("max-age=2592000");
         var user = (await response.ReadJsonAsync()).GetProperty("user");
         user.GetProperty("email").GetString().Should().Be(email);
         user.GetProperty("name").GetString().Should().Be("Budi Contoh");

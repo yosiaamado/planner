@@ -9,7 +9,8 @@ using Planner.Domain.Entities;
 
 namespace Planner.Application.Dashboard;
 
-public sealed class DashboardService(CashflowInputLoader loader, IAppClock clock, IAppDbContext db, BillService billService)
+public sealed class DashboardService(
+    CashflowInputLoader loader, IAppClock clock, IAppDbContext db, BillService billService, RecordedBalanceCalculator balance)
     : IApplicationService
 {
     private const int ProjectionMonthsAhead = 12;
@@ -18,13 +19,13 @@ public sealed class DashboardService(CashflowInputLoader loader, IAppClock clock
     {
         var today = clock.Today;
         var cur = clock.CurrentMonth;
-        var (input, platforms) = await loader.LoadAsync(CashflowMode.Proyeksi, null, ct);
+        var (input, _) = await loader.LoadAsync(CashflowMode.Proyeksi, null, ct);
 
         var proyeksi = CashflowEngine.Compute(input);
         var rencana = CashflowEngine.Compute(input with { Mode = CashflowMode.Rencana });
         var realisasi = CashflowEngine.Compute(input with { Mode = CashflowMode.Realisasi });
 
-        var saldoSekarang = await CurrentCashAsync(input.SaldoAwal, today, platforms, ct);
+        var saldoSekarang = await balance.AtAsync(today, ct);
         var rencanaNow = rencana.Months.FirstOrDefault(m => m.Month == cur);
         var realisasiNow = realisasi.Months.FirstOrDefault(m => m.Month == cur);
         var bills = await billService.GetMonthAsync(cur, ct);
@@ -54,24 +55,13 @@ public sealed class DashboardService(CashflowInputLoader loader, IAppClock clock
                 lastCicilan?.Month,
                 bills.Items.Where(b => b.Jenis == Jenis.CicilanUtang).Sum(b => b.Sisa),
                 sisaCicilanKeDepan),
-            new DashboardTabunganAman(proyeksiNow?.ExpectedTabungan ?? 0, proyeksi.Months[^1].TabunganAmanKumulatif));
+            new DashboardTabunganAman(proyeksiNow?.ExpectedTabungan ?? 0, proyeksi.Months[^1].TabunganAmanKumulatif),
+            await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct) ?? UserSettings.DefaultTanggalBatasGaji,
+            await db.BalanceAdjustments.AsNoTracking().MaxAsync(a => (DateOnly?)a.Tanggal, ct));
     }
 
     private static DashboardTotals Totals(MonthResult? month) =>
         month is null ? new DashboardTotals(0, 0, 0) : new DashboardTotals(month.Masuk, month.Keluar, month.Sisa);
-
-    private async Task<long> CurrentCashAsync(long saldoAwal, DateOnly today, IReadOnlyList<PlatformInfo> platforms, CancellationToken ct)
-    {
-        var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct);
-        var cutoff = settings?.TanggalSaldoAwal ?? today;
-        var totals = await db.Transactions.AsNoTracking()
-            .Where(t => t.Tanggal > cutoff && t.Tanggal <= today)
-            .GroupBy(t => t.PlatformId)
-            .Select(g => new { PlatformId = g.Key, Sum = g.Sum(t => t.Nominal) })
-            .ToListAsync(ct);
-        var jenisById = platforms.ToDictionary(p => p.Id, p => p.Jenis);
-        return saldoAwal + totals.Sum(t => jenisById[t.PlatformId].IsIncome() ? t.Sum : -t.Sum);
-    }
 
     private async Task<long> SisaCicilanSetelahAsync(YearMonth cur, CancellationToken ct) =>
         await (from i in db.PlanItems.AsNoTracking()

@@ -15,6 +15,18 @@ public static class CashflowEngine
             ? new Dictionary<YearMonth, Dictionary<Guid, long>>()
             : GroupByMonth(input.Actuals, jenisById);
 
+        var adjustmentByMonth = new Dictionary<YearMonth, long>();
+        if (input.Mode != CashflowMode.Rencana && input.BalanceAdjustments is not null)
+        {
+            foreach (var adjustment in input.BalanceAdjustments)
+            {
+                if (adjustment.Month >= input.StartMonth)
+                {
+                    adjustmentByMonth[adjustment.Month] = adjustmentByMonth.GetValueOrDefault(adjustment.Month) + adjustment.Nominal;
+                }
+            }
+        }
+
         var cicilanByMonth = new Dictionary<YearMonth, long>();
         YearMonth? lastCicilanMonth = null;
         foreach (var (month, cells) in plan)
@@ -73,6 +85,7 @@ public static class CashflowEngine
 
         var masuk = new long[count];
         var keluar = new long[count];
+        var penyesuaian = new long[count];
         var saldo = new long[count];
         var byJenis = new Dictionary<Jenis, long>[count];
         var byPlatform = new Dictionary<Guid, long>[count];
@@ -119,7 +132,8 @@ public static class CashflowEngine
 
             masuk[i] = jenisTotals[Jenis.Pemasukan] + jenisTotals[Jenis.PemasukanTambahan];
             keluar[i] = jenisTotals[Jenis.PengeluaranRutin] + jenisTotals[Jenis.CicilanUtang];
-            running += masuk[i] - keluar[i];
+            penyesuaian[i] = adjustmentByMonth.GetValueOrDefault(month);
+            running += masuk[i] - keluar[i] + penyesuaian[i];
             saldo[i] = running;
             byJenis[i] = jenisTotals;
             byPlatform[i] = platformTotals;
@@ -151,7 +165,7 @@ public static class CashflowEngine
                 month,
                 masuk[i],
                 keluar[i],
-                masuk[i] - keluar[i],
+                masuk[i] - keluar[i] + penyesuaian[i],
                 saldo[i],
                 aman[i],
                 expected,
@@ -159,7 +173,8 @@ public static class CashflowEngine
                 cicilanAhead,
                 StatusOf(saldo[i], input.BufferMinimum),
                 byJenis[i],
-                byPlatform[i]);
+                byPlatform[i],
+                penyesuaian[i]);
             cicilanAhead += cicilanByMonth.GetValueOrDefault(month);
         }
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, RefreshCw, Scale, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { BalanceAdjustSheet } from "@/components/balance/balance-adjust-sheet";
 import { EntrySheet } from "@/components/daily/entry-sheet";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
@@ -40,6 +41,7 @@ export function TransactionList() {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [creating, setCreating] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
 
   const platforms = usePlatforms(true);
   const q = useTransactions({
@@ -118,10 +120,16 @@ export function TransactionList() {
         eyebrow="Riwayat transaksi"
         description="Semua transaksi yang sudah terjadi."
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <Plus className="size-4" aria-hidden />
-            Catat transaksi
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setAdjusting(true)}>
+              <Scale className="size-4" aria-hidden />
+              Sesuaikan saldo
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="size-4" aria-hidden />
+              Catat transaksi
+            </Button>
+          </>
         }
       />
 
@@ -205,6 +213,7 @@ export function TransactionList() {
       ) : null}
 
       <TransactionFormSheet open={creating} onOpenChange={setCreating} />
+      <BalanceAdjustSheet open={adjusting} onOpenChange={setAdjusting} />
       {editing && editing.dailyCategoryId ? (
         <EntrySheet key={editing.id} open onOpenChange={(o) => !o && setEditing(null)} entry={toDailyEntry(editing)} />
       ) : editing ? (

@@ -17,7 +17,7 @@ export const authHandlers = [
     if (body.email !== user.email || body.password !== "password123") {
       return problem(401, "INVALID_CREDENTIALS", "Email atau password salah.");
     }
-    if (typeof document !== "undefined") document.cookie = "dp_session=mock; path=/; max-age=34560000";
+    if (typeof document !== "undefined") document.cookie = "dp_session=mock; path=/; max-age=2592000";
     return HttpResponse.json({ user });
   }),
   http.post("*/api/auth/register", async ({ request }) => {
@@ -31,7 +31,7 @@ export const authHandlers = [
     if (body.email === "spam@example.com") {
       return problem(429, "REGISTER_RATE_LIMITED", "Terlalu banyak percobaan daftar dari jaringan ini. Coba lagi nanti.", { retryAfterSeconds: 3600 });
     }
-    if (typeof document !== "undefined") document.cookie = "dp_session=mock; path=/; max-age=34560000";
+    if (typeof document !== "undefined") document.cookie = "dp_session=mock; path=/; max-age=2592000";
     return HttpResponse.json({ user: { id: "u-new", email: body.email ?? "", name: body.name || (body.email ?? "").split("@")[0] } }, { status: 201 });
   }),
   http.get("*/api/auth/me", () => HttpResponse.json({ user, sessionId: "s-1" })),

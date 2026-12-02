@@ -11,6 +11,21 @@ seed/       seed.example.json (di git); seed.json + expected.local.json = data a
 deploy/     Caddyfile.local + proposal file untuk repo infra (deploy/srv)
 ```
 
+### Fitur singkat
+
+- **Sesuaikan saldo** (Dashboard dan Catat): isi saldo nyata yang dipegang beserta tanggalnya
+  (default sehari sebelum tanggal batas gaji, atau hari ini bila sudah lewat). Server menghitung
+  saldo tercatat pada tanggal itu dan menyimpan selisihnya sebagai penyesuaian di bulan anggaran
+  tanggal tersebut. Penyesuaian menggeser realisasi, saldo sekarang, dan proyeksi (Summary,
+  Dashboard, Simulasi), tidak muncul sebagai tagihan atau di Rencana, dan bisa dihapus dari
+  riwayat (atau "Urungkan" tepat setelah disimpan). Mulai 3 hari sebelum batas gaji sampai hari
+  H, Dashboard menampilkan pengingat "Cek saldo sebelum gajian". Detail:
+  [`docs/specs/penyesuaian-saldo.md`](docs/specs/penyesuaian-saldo.md).
+- **Ekspor Markdown untuk AI** (halaman Ekspor): rentang bulan rencana (default 12 bulan ke
+  depan, maks. 36) dan transaksi (default 3 bulan terakhir, maks. 24) bisa dipilih; rentang yang
+  sama dipakai untuk unduh maupun salin ke clipboard. Penyesuaian saldo ikut di ekspor CSV,
+  xlsx, dan Markdown.
+
 ### Data pribadi: hanya lokal
 
 Berisi angka keuangan asli, jadi **di-ignore git dan tidak pernah masuk image**:
@@ -65,6 +80,14 @@ paling banyak 4 proses daftar berjalan bersamaan, honeypot anti-bot, email unik 
 membedakan huruf besar/kecil), dan pengecekan Origin seperti endpoint POST lain. Batas per IP
 disimpan di memori, jadi ter-reset saat api restart.
 
+Sesi login: cookie `HttpOnly` berisi token acak; server hanya menyimpan hash SHA-256-nya.
+Sesi kedaluwarsa bila **tidak dipakai selama 30 hari** (`Auth__IdleTimeoutDays`), dicek di
+server dari `last_seen_at`; sesi yang lewat batas ditolak (401), cookie dihapus, dan sesinya
+dicabut. Selama app dibuka minimal sekali dalam 30 hari, tidak perlu login ulang: cookie
+diperpanjang otomatis (paling sering sekali sehari). Sesi juga dicabut saat keluar, saat
+"Keluar dari semua perangkat", saat perangkat dihapus di Pengaturan → Perangkat, saat ganti
+password (semua perangkat lain), dan saat perintah `seed` dijalankan dengan reset password.
+
 Perintah yang sering dipakai:
 
 ```bash
@@ -94,6 +117,8 @@ docker compose --profile tools run --rm seed seed --file /app/seed/seed.json --r
 
 Restore dari backup JSON memakai perintah yang sama dengan `--file` ke file backup
 (salin dulu ke container, atau mount foldernya).
+Backup JSON ikut membawa penyesuaian saldo (`balance_adjustments`); file seed/backup lama
+tanpa kunci itu tetap bisa diimpor.
 
 ### Tanpa Docker (pengembangan)
 
@@ -194,7 +219,9 @@ kolom) hanya aman di-rollback bila ada backup sebelum naik versi
 | --- | --- |
 | `ConnectionStrings__Default` | koneksi PostgreSQL |
 | `App__PublicOrigin` | **wajib**; origin browser, dipakai pengecekan Origin (API gagal start bila kosong) |
-| `Auth__CookieName` / `Auth__CookieSecure` / `Auth__RefreshAfterHours` | cookie sesi (`dp_session`, secure, 24 jam) |
+| `Auth__CookieName` / `Auth__CookieSecure` | nama dan atribut cookie sesi (`dp_session`, secure) |
+| `Auth__IdleTimeoutDays` | sesi kedaluwarsa bila tidak dipakai selama sekian hari (default 30); cookie `Max-Age` ikut nilai ini |
+| `Auth__RefreshAfterHours` | cookie diterbitkan ulang (diperpanjang) paling sering sekali per sekian jam (default 24) |
 | `ReverseProxy__TrustedNetworks` | CIDR yang boleh mengirim `X-Real-IP` (hanya subnet network stack ini, dari `PLANNER_SUBNET`); selain itu IP peer dipakai |
 | `Startup__RunMigrations` | jalankan migration saat start |
 | `Auth__RegisterPerHour` | batas pendaftaran per IP per jam (default 5) |

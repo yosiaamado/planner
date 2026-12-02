@@ -27,6 +27,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<BillAdjustment> BillAdjustments => Set<BillAdjustment>();
 
+    public DbSet<BalanceAdjustment> BalanceAdjustments => Set<BalanceAdjustment>();
+
     public DbSet<Loan> Loans => Set<Loan>();
 
     public DbSet<Scenario> Scenarios => Set<Scenario>();
@@ -70,6 +72,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         modelBuilder.Entity<PlanItem>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<Transaction>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<BillAdjustment>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<BalanceAdjustment>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<Loan>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<Scenario>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<LegacyMonth>().HasQueryFilter(e => e.UserId == CurrentUserId);

@@ -45,6 +45,7 @@ export function buildRows(mode: Mode): MonthRow[] {
       masuk,
       keluar,
       sisa: masuk - keluar,
+      penyesuaian: 0,
       saldo: saldos[i],
       tabunganAmanKumulatif: aman[i],
       expectedTabungan: i === 0 ? aman[0] : aman[i] - aman[i - 1],

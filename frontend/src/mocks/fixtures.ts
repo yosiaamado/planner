@@ -83,5 +83,7 @@ export function makeDashboard(): Dashboard {
     bufferMinimum: 500000,
     bebasUtang: { bulanTerakhir: "2027-12", sisaCicilanBulanIni: 5410000, sisaCicilanSetelahBulanIni: 48250000 },
     tabunganAman: { bulanIni: 0, akhirProyeksi: 31400000 },
+    tanggalBatasGaji: 25,
+    penyesuaianTerakhir: null,
   };
 }

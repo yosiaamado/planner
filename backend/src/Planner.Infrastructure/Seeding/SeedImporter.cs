@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Auth;
+using Planner.Application.BalanceAdjustments;
 using Planner.Application.Common;
 using Planner.Application.Daily;
 using Planner.Application.Loans;
@@ -63,6 +64,7 @@ public sealed class SeedImporter(
             await UpsertTransactionsAsync(doc.Transactions ?? [], ct);
             await UpsertDailyBudgetsAsync(doc.DailyBudgets ?? [], ct);
             await UpsertAdjustmentsAsync(doc.BillAdjustments ?? [], ct);
+            await UpsertBalanceAdjustmentsAsync(doc.BalanceAdjustments ?? [], ct);
             foreach (var loan in loans)
             {
                 await autoStatus.ReevaluateLoanAsync(loan, ct);
@@ -593,6 +595,89 @@ public sealed class SeedImporter(
 
             transaction.DailyCategoryId = dailyCategory?.Id;
             transaction.UpdatedAt = now;
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task UpsertBalanceAdjustmentsAsync(List<SeedBalanceAdjustment> seeds, CancellationToken ct)
+    {
+        if (seeds.Count > BalanceAdjustmentRules.MaxPerUser)
+        {
+            throw new SeedException($"balance_adjustments maksimal {BalanceAdjustmentRules.MaxPerUser} baris.");
+        }
+
+        var existing = (await db.BalanceAdjustments.ToListAsync(ct)).ToDictionary(a => a.Id);
+        var wanted = seeds.Select(s => Guid.TryParse(s.Id, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
+        var foreign = (await db.BalanceAdjustments.IgnoreQueryFilters()
+            .Where(a => a.UserId != _userId && wanted.Contains(a.Id)).Select(a => a.Id).ToListAsync(ct)).ToHashSet();
+        var batasGaji = (await db.Settings.Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)) ?? UserSettings.DefaultTanggalBatasGaji;
+        var now = clock.Now;
+        foreach (var seed in seeds)
+        {
+            var tanggal = ParseDate(seed.Tanggal, "balance_adjustments[].tanggal");
+            if (tanggal < BalanceAdjustmentRules.MinDate || tanggal > BalanceAdjustmentRules.MaxDate)
+            {
+                throw new SeedException($"balance_adjustments[].tanggal {seed.Tanggal} di luar rentang yang diizinkan.");
+            }
+
+            if (seed.SaldoNyata is < -BalanceAdjustmentRules.MaxSaldo or > BalanceAdjustmentRules.MaxSaldo
+                || seed.SaldoTercatat is < -BalanceAdjustmentRules.MaxSaldo or > BalanceAdjustmentRules.MaxSaldo)
+            {
+                throw new SeedException("balance_adjustments[].saldo_nyata/saldo_tercatat di luar rentang yang diizinkan.");
+            }
+
+            if (seed.Selisih != seed.SaldoNyata - seed.SaldoTercatat)
+            {
+                throw new SeedException("balance_adjustments[].selisih harus sama dengan saldo_nyata dikurangi saldo_tercatat.");
+            }
+
+            if (seed.Catatan is { } catatan && (catatan.Length > BalanceAdjustmentRules.MaxCatatan || TextSafety.ContainsHidden(catatan)))
+            {
+                throw new SeedException("balance_adjustments[].catatan terlalu panjang atau berisi karakter tak terlihat.");
+            }
+
+            var bulan = seed.BulanAnggaran is null
+                ? Planner.Application.Transactions.BudgetMonthRule.ForBalanceAdjustment(tanggal, batasGaji)
+                : ParseBoundedMonth(seed.BulanAnggaran, "balance_adjustments[].bulan_anggaran");
+            CheckBounds(bulan, "balance_adjustments[].bulan_anggaran");
+            var createdAt = now;
+            if (seed.CreatedAt is not null)
+            {
+                createdAt = DateTimeOffset.TryParse(seed.CreatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+                    ? parsed
+                    : throw new SeedException($"balance_adjustments[].created_at '{seed.CreatedAt}' tidak valid.");
+            }
+
+            BalanceAdjustment? adjustment = null;
+            if (Guid.TryParse(seed.Id, out var id))
+            {
+                if (foreign.Contains(id))
+                {
+                    id = DeriveId(id);
+                }
+
+                existing.TryGetValue(id, out adjustment);
+                if (adjustment is null)
+                {
+                    adjustment = new BalanceAdjustment { Id = id, UserId = _userId };
+                    db.BalanceAdjustments.Add(adjustment);
+                    existing[id] = adjustment;
+                }
+            }
+            else
+            {
+                adjustment = new BalanceAdjustment { UserId = _userId };
+                db.BalanceAdjustments.Add(adjustment);
+            }
+
+            adjustment.Tanggal = tanggal;
+            adjustment.SaldoNyata = seed.SaldoNyata;
+            adjustment.SaldoTercatat = seed.SaldoTercatat;
+            adjustment.Selisih = seed.Selisih;
+            adjustment.BulanAnggaran = bulan;
+            adjustment.Catatan = string.IsNullOrWhiteSpace(seed.Catatan) ? null : seed.Catatan.Trim();
+            adjustment.CreatedAt = createdAt;
         }
 
         await db.SaveChangesAsync(ct);

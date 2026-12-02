@@ -1,0 +1,24 @@
+using Microsoft.EntityFrameworkCore;
+using Planner.Application.Abstractions;
+using Planner.Domain.Common;
+
+namespace Planner.Application.Calculation;
+
+public sealed class RecordedBalanceCalculator(IAppDbContext db, IAppClock clock) : IApplicationService
+{
+    public async Task<long> AtAsync(DateOnly asOf, CancellationToken ct)
+    {
+        var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct);
+        var cutoff = settings?.TanggalSaldoAwal ?? clock.Today;
+        var transactions = await (from t in db.Transactions.AsNoTracking()
+                                  join p in db.Platforms.AsNoTracking() on t.PlatformId equals p.Id
+                                  where t.Tanggal > cutoff && t.Tanggal <= asOf
+                                  group t.Nominal by p.Jenis into g
+                                  select new { Jenis = g.Key, Sum = g.Sum() })
+            .ToListAsync(ct);
+        var adjustments = await db.BalanceAdjustments.AsNoTracking()
+            .Where(a => a.Tanggal > cutoff && a.Tanggal <= asOf)
+            .SumAsync(a => (long?)a.Selisih, ct) ?? 0;
+        return (settings?.SaldoAwal ?? 0) + transactions.Sum(t => t.Jenis.IsIncome() ? t.Sum : -t.Sum) + adjustments;
+    }
+}

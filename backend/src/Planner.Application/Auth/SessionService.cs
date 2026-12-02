@@ -27,6 +27,14 @@ public sealed class SessionService(IAppDbContext db, IAppClock clock, ICurrentUs
         }
 
         var now = clock.Now;
+        if (now - session.LastSeenAt > options.Value.IdleTimeout)
+        {
+            // Idle too long: the session ends for good, exactly as if the user had revoked it.
+            session.RevokedAt = now;
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
+
         var reissue = now - session.CookieIssuedAt > TimeSpan.FromHours(options.Value.RefreshAfterHours);
         var touch = now - session.LastSeenAt > LastSeenGranularity;
         if (reissue)
@@ -50,7 +58,8 @@ public sealed class SessionService(IAppDbContext db, IAppClock clock, ICurrentUs
 
     public async Task<IReadOnlyList<SessionDto>> ListAsync(CancellationToken ct)
     {
-        var rows = await db.Sessions.Where(s => s.RevokedAt == null).OrderByDescending(s => s.LastSeenAt).ToListAsync(ct);
+        var idleSince = (clock.Now - options.Value.IdleTimeout).ToUniversalTime();
+        var rows = await db.Sessions.Where(s => s.RevokedAt == null && s.LastSeenAt >= idleSince).OrderByDescending(s => s.LastSeenAt).ToListAsync(ct);
         return rows
             .Select(s => new SessionDto(
                 s.Id, DeviceLabel.From(s.UserAgent), s.UserAgent, s.IpTerakhir,
@@ -80,4 +89,9 @@ public sealed class SessionPolicyOptions
     public const string Section = "Auth";
 
     public int RefreshAfterHours { get; set; } = 24;
+
+    // A session unused for this many days is rejected and revoked; the cookie Max-Age uses the same value.
+    public int IdleTimeoutDays { get; set; } = 30;
+
+    public TimeSpan IdleTimeout => TimeSpan.FromDays(Math.Clamp(IdleTimeoutDays, 1, 365));
 }

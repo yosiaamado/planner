@@ -48,6 +48,8 @@ public interface IAppDbContext
 
     DbSet<BillAdjustment> BillAdjustments { get; }
 
+    DbSet<BalanceAdjustment> BalanceAdjustments { get; }
+
     DbSet<Loan> Loans { get; }
 
     DbSet<Scenario> Scenarios { get; }

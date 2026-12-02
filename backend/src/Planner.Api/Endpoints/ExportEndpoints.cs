@@ -18,6 +18,14 @@ public sealed class ExportEndpoints : IEndpointModule
             });
 
         group.MapGet(
+            "/balance-adjustments.csv",
+            async (string? from, string? to, CsvExporter exporter, CancellationToken ct) =>
+            {
+                var (parsedFrom, parsedTo) = ExportQuery.ParseRange(from, to);
+                return ToResult(await exporter.ExportBalanceAdjustmentsAsync(parsedFrom, parsedTo, ct));
+            });
+
+        group.MapGet(
             "/ai-context.md",
             async (string? from, string? to, string? txFrom, string? txTo, AiMarkdownExporter exporter, CancellationToken ct) =>
                 ToResult(await exporter.ExportAsync(from, to, txFrom, txTo, ct)));

@@ -22,7 +22,7 @@ public static class ExportText
         }
 
         var safe = Neutralize(value);
-        return safe.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? "\"" + safe.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : safe;
+        return safe.IndexOfAny([',', ';', '"', '\r', '\n']) >= 0 ? "\"" + safe.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : safe;
     }
 
     public static string DateStamp(DateOnly today) => today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);

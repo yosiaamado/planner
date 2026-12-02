@@ -251,6 +251,102 @@ public sealed class SeedImportTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Backup_RoundTrip_PreservesBalanceAdjustments()
+    {
+        var source = await _factory.LoggedInClientAsync();
+        await source.PutAsync("/api/settings", new
+        {
+            saldoAwal = 5_000_000, tanggalSaldoAwal = "2026-11-30", bulanMulaiRencana = "2026-11", gajiDefault = 0,
+            tanggalBatasGaji = 25, targetTabunganPerBulan = 0, bufferMinimum = 0,
+        });
+        var gaji = await source.CreatePlatformAsync("Gaji", "pemasukan");
+        await source.PostTransactionAsync(gaji, "2026-12-01", 8_000_000);
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 27, 9, 0, 0, TimeSpan.FromHours(7)));
+        (await source.PostAsync("/api/balance-adjustments", new { tanggal = "2026-12-24", saldoNyata = 12_750_000, catatan = "Cek ATM" }))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+        var backupJson = await (await source.GetAsync("/api/export/backup.json")).Content.ReadAsStringAsync();
+        var root = JsonDocument.Parse(backupJson).RootElement;
+        var item = root.GetProperty("balance_adjustments")[0];
+        item.GetProperty("selisih").GetInt64().Should().Be(-250_000);
+        item.GetProperty("saldo_tercatat").GetInt64().Should().Be(13_000_000);
+        item.GetProperty("bulan_anggaran").GetString().Should().Be("2026-12");
+
+        var sourceEmail = root.GetProperty("user").GetProperty("email").GetString()!;
+        var email = NewEmail();
+        await ImportAsync(SeedDocument.Parse(backupJson.Replace(sourceEmail, email)), email);
+        var restored = _factory.CreateClient();
+        (await restored.LoginAsync(email, Password)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var original = (await (await source.GetAsync("/api/balance-adjustments")).ReadJsonAsync())[0];
+        var copy = (await (await restored.GetAsync("/api/balance-adjustments")).ReadJsonAsync())[0];
+        foreach (var field in new[] { "tanggal", "saldoNyata", "saldoTercatat", "selisih", "bulanAnggaran", "catatan" })
+        {
+            copy.GetProperty(field).ToString().Should().Be(original.GetProperty(field).ToString(), field);
+        }
+
+        (await (await restored.GetAsync("/api/dashboard")).ReadJsonAsync()).GetProperty("saldoSekarang").GetInt64()
+            .Should().Be((await (await source.GetAsync("/api/dashboard")).ReadJsonAsync()).GetProperty("saldoSekarang").GetInt64());
+    }
+
+    [Fact]
+    public async Task SeedImport_WithoutBalanceAdjustmentsKey_Succeeds()
+    {
+        var email = NewEmail();
+        var json = $$"""
+            { "version": 1, "user": { "email": "{{email}}", "name": "Pemilik Contoh" }, "legacy": {} }
+            """;
+        await ImportAsync(SeedDocument.Parse(json), email);
+        (await ScalarAsync("select count(*) from balance_adjustments where user_id = @u", await UserIdAsync(email))).Should().Be(0);
+
+        var example = NewEmail();
+        await ImportAsync(SeedDoc(), example);
+        (await ScalarAsync("select count(*) from balance_adjustments where user_id = @u", await UserIdAsync(example))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SeedImport_ExtremeSaldo_FailsWithSeedExceptionNotOverflow()
+    {
+        var email = NewEmail();
+        var json = $$"""
+            { "version": 1, "user": { "email": "{{email}}", "name": "Pemilik Contoh" },
+              "balance_adjustments": [ { "tanggal": "2026-12-24", "saldo_nyata": -9223372036854775808, "saldo_tercatat": 0, "selisih": 0 } ] }
+            """;
+
+        var act = () => ImportAsync(SeedDocument.Parse(json), email);
+
+        await act.Should().ThrowAsync<SeedException>();
+    }
+
+    [Fact]
+    public async Task SeedImport_CreatedAtWithoutOffset_IsTreatedAsUtc()
+    {
+        var email = NewEmail();
+        var json = $$"""
+            { "version": 1, "user": { "email": "{{email}}", "name": "Pemilik Contoh" },
+              "balance_adjustments": [ { "tanggal": "2026-12-24", "saldo_nyata": 10, "saldo_tercatat": 4, "selisih": 6, "created_at": "2026-12-24T02:00:00" } ] }
+            """;
+
+        await ImportAsync(SeedDocument.Parse(json), email);
+
+        var row = (await _factory.QueryAsync("select created_at from balance_adjustments where user_id = @u", ("u", await UserIdAsync(email)))).Single();
+        ((DateTime)row["created_at"]!).Should().Be(new DateTime(2026, 12, 24, 2, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task SeedImport_SelisihMismatch_Fails()
+    {
+        var email = NewEmail();
+        var json = $$"""
+            { "version": 1, "user": { "email": "{{email}}", "name": "Pemilik Contoh" },
+              "balance_adjustments": [ { "tanggal": "2026-12-24", "saldo_nyata": 100, "saldo_tercatat": 40, "selisih": 50 } ] }
+            """;
+
+        var act = () => ImportAsync(SeedDocument.Parse(json), email);
+
+        await act.Should().ThrowAsync<SeedException>();
+    }
+
+    [Fact]
     public async Task BackupShape_RestoresTransactionsAdjustmentsScenariosAndLoanIds()
     {
         var email = NewEmail();

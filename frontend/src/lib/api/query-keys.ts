@@ -18,10 +18,12 @@ export const queryKeys = {
   summaryPlatforms: (from?: Month, to?: Month) => ["summary-platforms", from, to] as const,
   scenarios: ["scenarios"] as const,
   history: ["history"] as const,
+  balanceAdjustments: ["balance-adjustments"] as const,
+  balanceAdjustmentPreview: (tanggal: string | null) => ["balance-adjustments", "preview", tanggal] as const,
 };
 
 export function invalidateMoney(qc: QueryClient) {
   return Promise.all(
-    ["dashboard", "bills", "transactions", "plans", "summary", "summary-platforms", "loans", "daily"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
+    ["dashboard", "bills", "transactions", "plans", "summary", "summary-platforms", "loans", "daily", "balance-adjustments"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
   );
 }

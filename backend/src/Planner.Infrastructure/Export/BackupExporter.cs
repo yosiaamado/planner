@@ -30,6 +30,8 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         var loans = await db.Loans.AsNoTracking().OrderBy(l => l.CreatedAt).ThenBy(l => l.Id).ToListAsync(ct);
         var transactions = await db.Transactions.AsNoTracking().OrderBy(t => t.Tanggal).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id).ToListAsync(ct);
         var adjustments = await db.BillAdjustments.AsNoTracking().OrderBy(a => a.Bulan).ThenBy(a => a.CreatedAt).ToListAsync(ct);
+        var balanceAdjustments = await db.BalanceAdjustments.AsNoTracking()
+            .OrderBy(a => a.Tanggal).ThenBy(a => a.CreatedAt).ThenBy(a => a.Id).ToListAsync(ct);
         var scenarios = await db.Scenarios.AsNoTracking().OrderBy(s => s.CreatedAt).ThenBy(s => s.Id).ToListAsync(ct);
         var dailyCategories = await db.DailyCategories.AsNoTracking()
             .OrderBy(c => c.Kind).ThenBy(c => c.SortOrder).ThenBy(c => c.NameNormalized).ToListAsync(ct);
@@ -92,7 +94,16 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
                 .Select(b => (Budget: b, Category: categoryById[b.CategoryId]))
                 .OrderBy(x => x.Category.Kind).ThenBy(x => x.Category.SortOrder).ThenBy(x => x.Category.NameNormalized).ThenBy(x => x.Budget.Bulan)
                 .Select(x => new BackupDailyBudget(x.Category.Name, SnakeCase.From(x.Category.Kind.ToString()), x.Budget.Bulan.ToString(), x.Budget.Nominal))
-                .ToList());
+                .ToList(),
+            balanceAdjustments.Select(a => new BackupBalanceAdjustment(
+                a.Id.ToString(),
+                a.Tanggal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                a.BulanAnggaran.ToString(),
+                a.SaldoNyata,
+                a.SaldoTercatat,
+                a.Selisih,
+                a.Catatan,
+                a.CreatedAt.ToString("O", CultureInfo.InvariantCulture))).ToList());
 
         var content = JsonSerializer.SerializeToUtf8Bytes(document, Options);
         return new ExportFile(content, "application/json", $"backup-planner-{ExportText.DateStamp(clock.Today)}.json");
@@ -127,7 +138,8 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         List<BackupScenario> Scenarios,
         Dictionary<string, BackupLegacyMonth> Legacy,
         List<BackupDailyCategory> DailyCategories,
-        List<BackupDailyBudget> DailyBudgets);
+        List<BackupDailyBudget> DailyBudgets,
+        List<BackupBalanceAdjustment> BalanceAdjustments);
 
     private sealed record BackupUser(string Email, string Name);
 
@@ -178,6 +190,16 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
     private sealed record BackupDailyCategory(string Kind, string Name, string Icon, string Warna, int SortOrder, bool IsArchived);
 
     private sealed record BackupDailyBudget(string Category, string Kind, string Bulan, long Nominal);
+
+    private sealed record BackupBalanceAdjustment(
+        string Id,
+        string Tanggal,
+        string BulanAnggaran,
+        long SaldoNyata,
+        long SaldoTercatat,
+        long Selisih,
+        string? Catatan,
+        string CreatedAt);
 
     private sealed record BackupAdjustment(string Platform, string Bulan, string? Catatan);
 

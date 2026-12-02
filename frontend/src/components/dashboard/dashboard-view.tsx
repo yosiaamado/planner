@@ -1,7 +1,9 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Scale } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
+import { BalanceAdjustSheet } from "@/components/balance/balance-adjust-sheet";
+import { BalanceCheckReminder } from "@/components/balance/balance-check-reminder";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
@@ -25,6 +27,7 @@ const ProjectionChart = lazy(() => import("./projection-chart"));
 export function DashboardView() {
   const q = useDashboard();
   const [markPaid, setMarkPaid] = useState<BillItem | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
   const [sheet, setSheet] = useState<{ open: boolean; initial?: TransactionFormInitial }>({ open: false });
 
   if (q.isPending) return <DashboardSkeleton />;
@@ -45,8 +48,18 @@ export function DashboardView() {
       <PageHeader
         eyebrow={formatMonth(d.currentMonth)}
         title="Ringkasan"
-        actions={<p className="text-sm text-muted">Per {formatDateShort(d.today)}</p>}
+        actions={
+          <>
+            <p className="text-sm text-muted">Per {formatDateShort(d.today)}</p>
+            <Button variant="secondary" onClick={() => setAdjusting(true)}>
+              <Scale className="size-4" aria-hidden />
+              Sesuaikan saldo
+            </Button>
+          </>
+        }
       />
+
+      <BalanceCheckReminder d={d} onAdjust={() => setAdjusting(true)} />
 
       <div className="grid gap-3 lg:grid-cols-12 lg:gap-4">
         <BalanceCard d={d} index={0} />
@@ -62,6 +75,7 @@ export function DashboardView() {
         <DebtFreeCard d={d} index={8} />
       </div>
 
+      <BalanceAdjustSheet open={adjusting} onOpenChange={setAdjusting} />
       <MarkPaidSheet bill={markPaid} onClose={() => setMarkPaid(null)} />
       <TransactionFormSheet
         key={sheet.initial?.platformId ?? "none"}

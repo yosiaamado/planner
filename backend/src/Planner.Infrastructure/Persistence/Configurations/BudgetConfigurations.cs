@@ -105,3 +105,20 @@ internal sealed class BillAdjustmentConfiguration : IEntityTypeConfiguration<Bil
         builder.HasOne<Platform>().WithMany().HasForeignKey(b => b.PlatformId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class BalanceAdjustmentConfiguration : IEntityTypeConfiguration<BalanceAdjustment>
+{
+    public void Configure(EntityTypeBuilder<BalanceAdjustment> builder)
+    {
+        builder.ToTable("balance_adjustments", t =>
+        {
+            t.HasCheckConstraint("ck_balance_adjustments_selisih", "selisih = saldo_nyata - saldo_tercatat");
+            t.HasCheckConstraint("ck_balance_adjustments_bulan_first_day", ConfigurationExtensions.FirstDayCheck("bulan_anggaran"));
+        });
+        builder.HasKey(b => b.Id);
+        builder.Property(b => b.Id).ValueGeneratedNever();
+        builder.Property(b => b.Catatan).HasMaxLength(200);
+        builder.HasIndex(b => new { b.UserId, b.Tanggal });
+        builder.BelongsToUser();
+    }
+}

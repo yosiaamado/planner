@@ -19,6 +19,8 @@ export type Dashboard = {
   bufferMinimum: number;
   bebasUtang: { bulanTerakhir: Month | null; sisaCicilanBulanIni: number; sisaCicilanSetelahBulanIni: number };
   tabunganAman: { bulanIni: number; akhirProyeksi: number };
+  tanggalBatasGaji: number;
+  penyesuaianTerakhir: DateStr | null;
 };
 
 export function useDashboard() {

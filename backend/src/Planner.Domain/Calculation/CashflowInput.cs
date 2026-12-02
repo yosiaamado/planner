@@ -6,6 +6,8 @@ public sealed record PlatformRef(Guid Id, string Name, Jenis Jenis, bool IsVirtu
 
 public sealed record MonthAmount(Guid PlatformId, YearMonth Month, long Nominal);
 
+public sealed record BalanceAdjustmentAmount(YearMonth Month, long Nominal);
+
 public sealed record CashflowInput(
     YearMonth StartMonth,
     YearMonth CurrentMonth,
@@ -17,4 +19,5 @@ public sealed record CashflowInput(
     IReadOnlyList<PlatformRef> Platforms,
     IReadOnlyList<MonthAmount> Plans,
     IReadOnlyList<MonthAmount> Actuals,
-    IReadOnlySet<(Guid PlatformId, YearMonth Month)> PaidAdjustments);
+    IReadOnlySet<(Guid PlatformId, YearMonth Month)> PaidAdjustments,
+    IReadOnlyList<BalanceAdjustmentAmount>? BalanceAdjustments = null);

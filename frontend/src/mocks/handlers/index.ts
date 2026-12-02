@@ -1,5 +1,6 @@
 import { accountHandlers } from "./account";
 import { authHandlers } from "./auth";
+import { balanceAdjustmentsHandlers } from "./balance-adjustments";
 import { billsHandlers } from "./bills";
 import { dailyHandlers } from "./daily";
 import { dailyReportsHandlers } from "./daily-reports";
@@ -30,4 +31,5 @@ export const handlers = [
   ...exportHandlers,
   ...dailyHandlers,
   ...dailyReportsHandlers,
+  ...balanceAdjustmentsHandlers,
 ];

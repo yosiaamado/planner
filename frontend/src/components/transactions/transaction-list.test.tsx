@@ -153,4 +153,11 @@ describe("TransactionList", () => {
     expect(await screen.findByRole("heading", { name: "Ubah catatan" })).toBeInTheDocument();
     expect(screen.getByLabelText("Catatan")).toHaveValue("Makan siang");
   });
+
+  it("has a Sesuaikan saldo button that opens the adjustment sheet", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<TransactionList />);
+    await user.click(await screen.findByRole("button", { name: "Sesuaikan saldo" }));
+    expect(await screen.findByRole("dialog", { name: "Sesuaikan saldo" })).toBeInTheDocument();
+  });
 });

@@ -95,6 +95,89 @@ public sealed class ExportTests : IClassFixture<ApiFixture>
         await response.AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
     }
 
+    private async Task<BudgetSeedData> SeedWithAdjustmentAsync(string? catatan = "Cek ATM")
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        await _factory.WithDbAsync(seed.UserId, async db =>
+        {
+            db.BalanceAdjustments.Add(new BalanceAdjustment
+            {
+                UserId = seed.UserId, Tanggal = new DateOnly(2026, 12, 24), BulanAnggaran = new YearMonth(2026, 12),
+                SaldoNyata = 11_550_000, SaldoTercatat = 11_800_000, Selisih = -250_000, Catatan = catatan, CreatedAt = TestClock.Start,
+            });
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        return seed;
+    }
+
+    [Fact]
+    public async Task BalanceAdjustmentsCsv_HeaderAndRow()
+    {
+        var seed = await SeedWithAdjustmentAsync();
+
+        var response = await seed.Client.GetAsync("/api/export/balance-adjustments.csv");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentDisposition!.ToString().Should().Contain("penyesuaian-saldo-20261201.csv");
+        var lines = (await CsvTextAsync(response)).Split("\r\n");
+        lines[0].Should().Be("tanggal,bulan_anggaran,saldo_nyata,saldo_tercatat,selisih,catatan");
+        lines[1].Should().Be("2026-12-24,2026-12,11550000,11800000,-250000,Cek ATM");
+        var filtered = await CsvTextAsync(await seed.Client.GetAsync("/api/export/balance-adjustments.csv?from=2027-01"));
+        filtered.Should().Be("tanggal,bulan_anggaran,saldo_nyata,saldo_tercatat,selisih,catatan\r\n");
+    }
+
+    [Fact]
+    public async Task BalanceAdjustmentsCsv_QuotesSemicolonCells()
+    {
+        var seed = await SeedWithAdjustmentAsync("a;=1+1");
+
+        var text = await CsvTextAsync(await seed.Client.GetAsync("/api/export/balance-adjustments.csv"));
+
+        text.Should().Contain(",-250000,\"a;=1+1\"\r\n");
+    }
+
+    [Fact]
+    public async Task Workbook_HasPenyesuaianSaldoSheet()
+    {
+        var seed = await SeedWithAdjustmentAsync();
+
+        var response = await seed.Client.GetAsync("/api/export/workbook.xlsx?mode=proyeksi");
+
+        using var workbook = new XLWorkbook(new MemoryStream(await response.Content.ReadAsByteArrayAsync()));
+        var sheet = workbook.Worksheet("Penyesuaian Saldo");
+        sheet.Cell(1, 5).GetString().Should().Be("Selisih");
+        sheet.Cell(2, 5).GetDouble().Should().Be(-250_000);
+        sheet.Cell(2, 6).GetString().Should().Be("Cek ATM");
+    }
+
+    [Fact]
+    public async Task Backup_ContainsBalanceAdjustments()
+    {
+        var seed = await SeedWithAdjustmentAsync();
+
+        var backup = await (await seed.Client.GetAsync("/api/export/backup.json")).ReadJsonAsync();
+
+        var item = backup.GetProperty("balance_adjustments")[0];
+        item.GetProperty("selisih").GetInt64().Should().Be(-250_000);
+        item.GetProperty("saldo_tercatat").GetInt64().Should().Be(11_800_000);
+        item.GetProperty("bulan_anggaran").GetString().Should().Be("2026-12");
+    }
+
+    [Fact]
+    public async Task AiMarkdown_IncludesPenyesuaianSaldoSection()
+    {
+        var seed = await SeedWithAdjustmentAsync();
+        var empty = await BudgetSeedData.CreateAsync(_factory);
+
+        var text = await (await seed.Client.GetAsync("/api/export/ai-context.md")).Content.ReadAsStringAsync();
+        var emptyText = await (await empty.Client.GetAsync("/api/export/ai-context.md")).Content.ReadAsStringAsync();
+
+        text.Should().Contain("## Penyesuaian Saldo").And.Contain("250.000").And.Contain("Cek ATM")
+            .And.Contain("Saldo dan Sisa sudah termasuk penyesuaian saldo.");
+        emptyText.Should().Contain("## Penyesuaian Saldo").And.Contain("_Belum ada penyesuaian._");
+    }
+
     [Fact]
     public async Task Workbook_HasSummaryAndRencanaSheets_Jan2027SaldoMinus()
     {
@@ -106,7 +189,7 @@ public sealed class ExportTests : IClassFixture<ApiFixture>
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.Content.Headers.ContentDisposition!.ToString().Should().Contain("planner-20261201.xlsx");
         using var workbook = new XLWorkbook(new MemoryStream(await response.Content.ReadAsByteArrayAsync()));
-        workbook.Worksheets.Select(w => w.Name).Should().Equal("Summary", "Rencana");
+        workbook.Worksheets.Select(w => w.Name).Should().Equal("Summary", "Rencana", "Penyesuaian Saldo");
 
         var summary = workbook.Worksheet("Summary");
         summary.Cell(1, 1).GetString().Should().Be("Bulan");

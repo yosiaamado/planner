@@ -50,7 +50,7 @@ export function DevicesList() {
         Perangkat
       </h2>
       <p className="mb-4 text-sm text-muted">
-        Setiap browser atau aplikasi terpasang punya sesi sendiri, jadi keluar di satu perangkat tidak mengeluarkan yang lain. Tab di browser yang sama berbagi satu sesi.
+        Setiap browser atau aplikasi terpasang punya sesi sendiri, jadi keluar di satu perangkat tidak mengeluarkan yang lain. Tab di browser yang sama berbagi satu sesi. Sesi yang tidak dipakai selama 30 hari berakhir otomatis; selama app dibuka minimal sekali dalam 30 hari, Anda tidak perlu masuk lagi.
       </p>
 
       {q.isPending ? (

@@ -31,6 +31,9 @@ public static class ErrorCodes
     public const string LoginLocked = "LOGIN_LOCKED";
     public const string EmailTaken = "EMAIL_TAKEN";
     public const string RegisterRateLimited = "REGISTER_RATE_LIMITED";
+    public const string BalanceAdjustmentOutOfOrder = "BALANCE_ADJUSTMENT_OUT_OF_ORDER";
+    public const string BalanceAdjustmentBeforeStart = "BALANCE_ADJUSTMENT_BEFORE_START";
+    public const string BalanceAdjustmentLimit = "BALANCE_ADJUSTMENT_LIMIT";
     public const string InternalError = "INTERNAL_ERROR";
 }
 
@@ -52,6 +55,7 @@ public static class ErrorCatalog
         [ErrorCodes.PlanLockedByLoan] = (409, "Rencana dikelola pinjaman"),
         [ErrorCodes.AdjustmentExists] = (409, "Tagihan sudah ditandai lunas"),
         [ErrorCodes.LoanStatusTransition] = (409, "Perubahan status pinjaman tidak diizinkan"),
+        [ErrorCodes.BalanceAdjustmentOutOfOrder] = (409, "Sudah ada penyesuaian yang lebih baru"),
         [ErrorCodes.DailyCategoryNameTaken] = (409, "Nama kategori sudah dipakai"),
         [ErrorCodes.DailyEntryManaged] = (409, "Catatan harian dikelola di Daily Budget"),
         [ErrorCodes.PlatformDailyLinked] = (409, "Platform tertaut ke Daily Budget"),
@@ -60,6 +64,8 @@ public static class ErrorCatalog
         [ErrorCodes.DailyCategoryLimit] = (422, "Jumlah kategori melebihi batas"),
         [ErrorCodes.DailyPlatformNotBill] = (422, "Platform Daily Budget bukan tagihan"),
         [ErrorCodes.PlatformNotDailyLinked] = (422, "Platform tidak tertaut ke Daily Budget"),
+        [ErrorCodes.BalanceAdjustmentBeforeStart] = (422, "Tanggal sebelum tanggal saldo awal"),
+        [ErrorCodes.BalanceAdjustmentLimit] = (422, "Batas penyesuaian saldo tercapai"),
         [ErrorCodes.PlatformArchived] = (422, "Platform diarsipkan"),
         [ErrorCodes.PlatformJenisMismatch] = (422, "Jenis platform tidak sesuai"),
         [ErrorCodes.NoBill] = (422, "Tidak ada tagihan"),

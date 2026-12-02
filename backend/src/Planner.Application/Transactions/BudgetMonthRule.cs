@@ -10,4 +10,7 @@ public static class BudgetMonthRule
         var month = YearMonth.From(tanggal);
         return jenis == Jenis.Pemasukan && tanggal.Day >= tanggalBatasGaji ? month.AddMonths(1) : month;
     }
+
+    public static YearMonth ForBalanceAdjustment(DateOnly tanggal, int tanggalBatasGaji) =>
+        Default(tanggal, Jenis.Pemasukan, tanggalBatasGaji);
 }

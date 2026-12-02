@@ -58,6 +58,7 @@ services:
       Auth__CookieName: ${AUTH_COOKIE_NAME:-dp_session}
       Auth__CookieSecure: ${AUTH_COOKIE_SECURE:-true}
       Auth__RefreshAfterHours: ${AUTH_REFRESH_AFTER_HOURS:-24}
+      Auth__IdleTimeoutDays: ${AUTH_IDLE_TIMEOUT_DAYS:-30}
       # Hanya subnet network ini (peer = container web); tidak seluruh RFC1918.
       ReverseProxy__TrustedNetworks: ${PLANNER_SUBNET:-172.29.250.0/24}
       Startup__RunMigrations: ${RUN_MIGRATIONS:-true}

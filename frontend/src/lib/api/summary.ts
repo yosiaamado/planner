@@ -9,6 +9,7 @@ export type MonthRow = {
   masuk: number;
   keluar: number;
   sisa: number;
+  penyesuaian: number;
   saldo: number;
   tabunganAmanKumulatif: number;
   expectedTabungan: number;

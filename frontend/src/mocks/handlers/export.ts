@@ -16,6 +16,9 @@ export const exportHandlers = [
   http.get("*/api/export/transactions.csv", () =>
     file("﻿tanggal,bulan_anggaran,platform,jenis,nominal,keterangan\r\n", "text/csv; charset=utf-8", "transaksi-20261201.csv"),
   ),
+  http.get("*/api/export/balance-adjustments.csv", () =>
+    file("﻿tanggal,bulan_anggaran,saldo_nyata,saldo_tercatat,selisih,catatan\r\n", "text/csv; charset=utf-8", "penyesuaian-saldo-20261201.csv"),
+  ),
   http.get("*/api/export/workbook.xlsx", () => file("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "planner-20261201.xlsx")),
   http.get("*/api/export/backup.json", () => file("{}", "application/json", "backup-planner-20261201.json")),
 ];
