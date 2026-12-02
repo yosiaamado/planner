@@ -1,0 +1,49 @@
+# Rilis ke server: Actions -> release -> Run workflow. Hanya orang dengan akses tulis ke
+# repo yang bisa menekan tombol ini, jadi itulah approval-nya.
+#
+#   tag : versi yang SUDAH dibangun CI (push tag git v1.2.0 -> image 1.2.0),
+#         atau sha-xxxxxxx untuk memasang satu commit main
+#
+# Planner hanya punya satu stack (/srv/planner), jadi tidak ada pilihan klien.
+# Di server, container yang tidak sehat dalam 4 menit dikembalikan ke versi sebelumnya
+# dan job ini merah.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Versi image, mis. 1.2.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-planner
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy ${{ inputs.tag }} -> planner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: ssh ke server
+        env:
+          # Input dipakai lewat env, bukan disisipkan ke skrip, supaya teks bebas dari form
+          # tidak bisa jadi perintah shell di runner. Server memvalidasi ulang.
+          TAG: ${{ inputs.tag }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        # Key ini di server dikunci ke /srv/scripts/ci-deploy.sh (forced command), jadi
+        # perintah yang dikirim hanya dibaca sebagai argumen "deploy <produk> <tag> <target>".
+        run: |
+          [[ "$TAG" =~ ^([0-9]+(\.[0-9]+)*|sha-[0-9a-f]{7,40})$ ]] || { echo "tag tidak valid: $TAG"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" deploy planner "$TAG" planner

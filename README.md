@@ -139,12 +139,14 @@ npm run lint && npm run typecheck && npm test
 | tag `v1.0.0` | sama, lalu push `:1.0.0` + `:sha-<7 char>` |
 
 Tidak ada tag `latest` dan tidak ada deploy otomatis (hanya satu stack produksi, tanpa demo).
+Deploy ke server dijalankan manual lewat workflow `release` (lihat "Rilis" di bawah).
 
 ## Deploy ke server (planner.dozlab.tech)
 
 Planner adalah **satu stack pribadi** di `/srv/planner`, sama seperti `/srv/chatbot`
 (bukan cetakan per klien). File siap salin ada di `deploy/srv/`; repo infra
-(`E:\Business\infra`) belum diubah.
+(`E:\Business\infra`) sudah punya target `planner` (folder `planner/`, `up.sh`, `status.sh`,
+`ci-deploy.sh`, `backup.sh`, `edge/sites/planner.caddy.example`).
 
 ### Persiapan (sekali)
 
@@ -174,12 +176,26 @@ Planner adalah **satu stack pribadi** di `/srv/planner`, sama seperti `/srv/chat
 5. **GHCR**: server sudah `docker login ghcr.io` (lihat README infra). Package
    `planner-api` dan `planner-web` muncul setelah CI pertama untuk tag rilis.
 
+6. **Secret GitHub untuk rilis dari Actions** (repo planner → Settings → Secrets and
+   variables → Actions): `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`, `DEPLOY_USER`.
+   Isinya sama dengan yang dipakai repo `cms` / `catalogue` (key yang di server dikunci ke
+   `/srv/scripts/ci-deploy.sh`). Tanpa secret ini workflow `release` gagal di langkah ssh.
+
 ### Rilis
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0     # tunggu CI hijau
-# di server:
-/srv/scripts/up.sh --tag 1.0.0 planner
+git tag v1.2.0 && git push origin v1.2.0     # tunggu CI hijau (image 1.2.0 muncul di GHCR)
+```
+
+Lalu di GitHub: repo planner → **Actions → release → Run workflow**, isi `tag`: `1.2.0`
+(atau `sha-xxxxxxx` untuk satu commit `main`). Server menjalankan
+`ci-deploy.sh deploy planner <tag> planner`; kalau container tidak sehat dalam 4 menit,
+versi sebelumnya dipasang kembali dan job-nya merah.
+
+Cara manual di server tetap bisa:
+
+```bash
+/srv/scripts/up.sh --tag 1.2.0 planner
 /srv/scripts/status.sh --http
 ```
 
