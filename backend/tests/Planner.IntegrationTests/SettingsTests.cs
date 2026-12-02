@@ -56,7 +56,7 @@ public sealed class SettingsTests : IClassFixture<ApiFixture>
         put.StatusCode.Should().Be(HttpStatusCode.OK);
         var expected = """
             {"saldoAwal":900000,"tanggalSaldoAwal":"2026-11-30","bulanMulaiRencana":"2026-12","gajiDefault":9100000,
-             "tanggalBatasGaji":25,"targetTabunganPerBulan":2000000,"bufferMinimum":400000,"timezone":"Asia/Jakarta","mataUang":"IDR"}
+             "tanggalBatasGaji":25,"targetTabunganPerBulan":2000000,"bufferMinimum":400000,"timezone":"Asia/Jakarta","mataUang":"IDR","saldoAwalTabungan":0}
             """;
         var putBody = await put.ReadJsonAsync();
         JsonSerializer.Serialize(putBody).Should().Be(JsonSerializer.Serialize(JsonDocument.Parse(expected).RootElement));
@@ -224,5 +224,33 @@ public sealed class SettingsTests : IClassFixture<ApiFixture>
                 (await client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.OK, $"{path} with start {start}");
             }
         }
+    }
+
+    [Fact]
+    public async Task SaldoAwalTabungan_DefaultAndUpdate()
+    {
+        var client = await _factory.LoggedInClientAsync();
+        (await (await client.GetAsync("/api/settings")).ReadJsonAsync()).GetProperty("saldoAwalTabungan").GetInt64().Should().Be(0);
+
+        var body = new
+        {
+            saldoAwal = 900_000, tanggalSaldoAwal = "2026-11-30", bulanMulaiRencana = "2026-12", gajiDefault = 0,
+            tanggalBatasGaji = 25, targetTabunganPerBulan = 0, bufferMinimum = 0, saldoAwalTabungan = 2_000_000,
+        };
+        (await client.PutAsync("/api/settings", body)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await client.GetAsync("/api/settings")).ReadJsonAsync()).GetProperty("saldoAwalTabungan").GetInt64().Should().Be(2_000_000);
+
+        (await client.PutAsync("/api/settings", ValidBody())).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await client.GetAsync("/api/settings")).ReadJsonAsync()).GetProperty("saldoAwalTabungan").GetInt64().Should().Be(2_000_000);
+
+        (await client.PostAsync("/api/savings/entries", new { tanggal = "2026-12-01", tipe = "tarik", nominal = 1_500_000 }))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+        var tooLow = await client.PutAsync("/api/settings", body with { saldoAwalTabungan = 1_000_000 });
+        await tooLow.AssertProblemAsync(HttpStatusCode.Conflict, "SAVINGS_BALANCE_NEGATIVE");
+        (await tooLow.ReadJsonAsync()).GetProperty("detail").GetString()
+            .Should().Be("Saldo awal tabungan terlalu kecil: saldo tabungan akan minus pada 1 Des 2026.");
+
+        var invalid = await client.PutAsync("/api/settings", body with { saldoAwalTabungan = -1 });
+        await invalid.AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
     }
 }

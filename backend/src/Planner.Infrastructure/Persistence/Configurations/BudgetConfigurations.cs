@@ -11,10 +11,12 @@ internal sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserS
         builder.ToTable("settings", t =>
         {
             t.HasCheckConstraint("ck_settings_tanggal_batas_gaji", "tanggal_batas_gaji between 1 and 28");
+            t.HasCheckConstraint("ck_settings_saldo_awal_tabungan", "saldo_awal_tabungan >= 0");
             t.HasCheckConstraint("ck_settings_bulan_mulai_first_day", ConfigurationExtensions.FirstDayCheck("bulan_mulai_rencana"));
         });
         builder.HasKey(s => s.UserId);
         builder.Property(s => s.UserId).ValueGeneratedNever();
+        builder.Property(s => s.SaldoAwalTabungan).HasDefaultValue(0L);
         builder.Property(s => s.TanggalBatasGaji).HasColumnType("smallint");
         builder.Property(s => s.Timezone).HasMaxLength(64).IsRequired();
         builder.Property(s => s.MataUang).HasMaxLength(8).IsRequired();
@@ -120,5 +122,61 @@ internal sealed class BalanceAdjustmentConfiguration : IEntityTypeConfiguration<
         builder.Property(b => b.Catatan).HasMaxLength(200);
         builder.HasIndex(b => new { b.UserId, b.Tanggal });
         builder.BelongsToUser();
+    }
+}
+
+internal sealed class SavingsEntryConfiguration : IEntityTypeConfiguration<SavingsEntry>
+{
+    public void Configure(EntityTypeBuilder<SavingsEntry> builder)
+    {
+        builder.ToTable("savings_entries", t =>
+        {
+            t.HasCheckConstraint("ck_savings_entries_nominal_positive", "nominal > 0");
+            t.HasCheckConstraint("ck_savings_entries_bulan_first_day", ConfigurationExtensions.FirstDayCheck("bulan_anggaran"));
+        });
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Keterangan).HasMaxLength(200);
+        builder.HasIndex(e => new { e.UserId, e.Tanggal });
+        builder.BelongsToUser();
+    }
+}
+
+internal sealed class SavingsPlanConfiguration : IEntityTypeConfiguration<SavingsPlan>
+{
+    public void Configure(EntityTypeBuilder<SavingsPlan> builder)
+    {
+        builder.ToTable("savings_plans", t =>
+        {
+            t.HasCheckConstraint("ck_savings_plans_nominal_positive", "nominal > 0");
+            t.HasCheckConstraint("ck_savings_plans_bulan_first_day", ConfigurationExtensions.FirstDayCheck("bulan"));
+        });
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.HasIndex(e => new { e.UserId, e.Bulan }).IsUnique();
+        builder.BelongsToUser();
+    }
+}
+
+internal sealed class PlanCheckConfiguration : IEntityTypeConfiguration<PlanCheck>
+{
+    public void Configure(EntityTypeBuilder<PlanCheck> builder)
+    {
+        builder.ToTable("plan_checks", t =>
+        {
+            t.HasCheckConstraint(
+                "ck_plan_checks_target",
+                "(platform_id is not null and savings_entry_id is null) or (platform_id is null and transaction_id is null)");
+            t.HasCheckConstraint("ck_plan_checks_bulan_first_day", ConfigurationExtensions.FirstDayCheck("bulan"));
+        });
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.HasIndex(c => new { c.UserId, c.PlatformId, c.Bulan }).IsUnique().AreNullsDistinct(false);
+        builder.HasIndex(c => c.TransactionId);
+        builder.HasIndex(c => c.SavingsEntryId);
+        builder.BelongsToUser();
+        builder.HasOne<Platform>().WithMany().HasForeignKey(c => c.PlatformId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Transaction>().WithMany().HasForeignKey(c => c.TransactionId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<SavingsEntry>().WithMany().HasForeignKey(c => c.SavingsEntryId).OnDelete(DeleteBehavior.Cascade);
     }
 }

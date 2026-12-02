@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
 import { renderWithClient } from "@/test/render";
@@ -59,12 +59,56 @@ describe("PlatformList", () => {
     const user = userEvent.setup();
     renderWithClient(<PlatformList />);
     await user.click(await screen.findByRole("button", { name: "Arsipkan Kos" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Arsipkan" }));
     await waitFor(() => expect(screen.queryByText("Kos")).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Ubah Paylater A" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByRole("button", { name: "Hapus platform" })).not.toBeInTheDocument();
     expect(within(dialog).getByText(/tidak bisa dihapus/)).toBeInTheDocument();
+  });
+
+  it("asks for confirmation before archiving and Batal sends no request", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    server.events.removeAllListeners();
+    server.events.on("request:start", ({ request }) => {
+      if (request.method !== "GET") calls.push(`${request.method} ${new URL(request.url).pathname}`);
+    });
+    renderWithClient(<PlatformList />);
+    await user.click(await screen.findByRole("button", { name: "Arsipkan Kos" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Arsipkan Kos?" })).toBeInTheDocument();
+    expect(within(dialog).getByText("Rencana bulan ini dan ke depan yang belum ada realisasinya akan dihapus. Histori bulan lalu tetap ada di Ringkasan.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Batal" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls).toEqual([]);
+    expect(screen.getByText("Kos")).toBeInTheDocument();
+  });
+
+  it("archiving refreshes living-cost and daily queries", async () => {
+    const user = userEvent.setup();
+    const { client } = renderWithClient(<PlatformList />);
+    const spy = vi.spyOn(client, "invalidateQueries");
+    await user.click(await screen.findByRole("button", { name: "Arsipkan Kos" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Arsipkan" }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["living-cost"] }));
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["daily"] });
+  });
+
+  it("shows PLATFORM_IN_USE in the confirm and keeps the platform active", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("*/api/platforms/*/archive", () =>
+        HttpResponse.json({ status: 409, code: "PLATFORM_IN_USE", detail: "Platform masih dipakai pinjaman yang berjalan. Selesaikan atau hapus pinjamannya dulu." }, { status: 409, headers: { "Content-Type": "application/problem+json" } }),
+      ),
+    );
+    renderWithClient(<PlatformList />);
+    await user.click(await screen.findByRole("button", { name: "Arsipkan Kos" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Arsipkan" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Platform masih dipakai pinjaman yang berjalan.");
+    expect(screen.getByText("Kos")).toBeInTheDocument();
   });
 
   it("deletes an unused platform after confirmation and surfaces PLATFORM_IN_USE", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { RoundCheck } from "@/components/ui/round-check";
 import { Archive, ArchiveRestore, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeError } from "@/lib/api/errors";
 import { useArchivePlatform, usePlatforms, type Platform } from "@/lib/api/platforms";
@@ -19,16 +21,35 @@ export function PlatformList() {
   const archive = useArchivePlatform();
   const [sheet, setSheet] = useState<{ open: boolean; platform?: Platform }>({ open: false });
 
+  const [confirming, setConfirming] = useState<Platform | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+
+  function closeConfirm() {
+    setConfirming(null);
+    setConfirmError(null);
+  }
+
   function toggleArchive(p: Platform) {
-    const next = p.isActive;
+    if (p.isActive) return setConfirming(p);
     archive.mutate(
-      { id: p.id, archive: next },
+      { id: p.id, archive: false },
       {
-        onSuccess: () =>
-          toast.success(next ? `${p.name} diarsipkan` : `${p.name} diaktifkan lagi`, {
-            action: next ? { label: "Urungkan", onClick: () => archive.mutate({ id: p.id, archive: false }) } : undefined,
-          }),
+        onSuccess: () => toast.success(`${p.name} diaktifkan lagi`),
         onError: (e) => toast.error(describeError(e)),
+      },
+    );
+  }
+
+  function confirmArchive(p: Platform) {
+    setConfirmError(null);
+    archive.mutate(
+      { id: p.id, archive: true },
+      {
+        onSuccess: () => {
+          closeConfirm();
+          toast.success(`${p.name} diarsipkan`);
+        },
+        onError: (e) => setConfirmError(describeError(e)),
       },
     );
   }
@@ -50,7 +71,7 @@ export function PlatformList() {
       />
 
       <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 px-1 text-sm">
-        <input type="checkbox" className="size-5 accent-(--accent)" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+        <RoundCheck label="Tampilkan yang diarsipkan" checked={showArchived} onCheckedChange={setShowArchived} />
         Tampilkan yang diarsipkan
       </label>
 
@@ -114,6 +135,25 @@ export function PlatformList() {
           );
         })
       )}
+
+      <Sheet open={confirming !== null} onOpenChange={(o) => !o && closeConfirm()} title={confirming ? `Arsipkan ${confirming.name}?` : "Arsipkan platform?"}>
+        <div className="space-y-4">
+          <p className="text-sm text-muted">Rencana bulan ini dan ke depan yang belum ada realisasinya akan dihapus. Histori bulan lalu tetap ada di Ringkasan.</p>
+          {confirmError ? (
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
+              {confirmError}
+            </div>
+          ) : null}
+          <div className="flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={closeConfirm}>
+              Batal
+            </Button>
+            <Button variant="danger" className="flex-1" disabled={archive.isPending} onClick={() => confirming && confirmArchive(confirming)}>
+              {archive.isPending ? "Mengarsipkan…" : "Arsipkan"}
+            </Button>
+          </div>
+        </div>
+      </Sheet>
 
       <PlatformFormSheet
         key={sheet.platform?.id ?? "new"}

@@ -24,10 +24,10 @@ export function InsightCard({ d, index }: { d: Dashboard; index: number }) {
   let plain: string;
   let visible: React.ReactNode;
   if (!warn) {
-    plain = `Saldo 13 bulan ke depan aman di atas buffer. Tabungan aman sampai akhir proyeksi ${formatRupiah(d.tabunganAman.akhirProyeksi)}`;
+    plain = `Saldo 13 bulan ke depan aman di atas buffer. Ruang aman sampai akhir proyeksi ${formatRupiah(d.tabunganAman.akhirProyeksi)}`;
     visible = (
       <>
-        <span>Saldo 13 bulan ke depan aman di atas buffer.</span> <span>Tabungan aman</span> <Chip>{formatRupiah(d.tabunganAman.akhirProyeksi)}</Chip>
+        <span>Saldo 13 bulan ke depan aman di atas buffer.</span> <span>Ruang aman</span> <Chip>{formatRupiah(d.tabunganAman.akhirProyeksi)}</Chip>
       </>
     );
   } else if (warn.level === "minus") {
@@ -53,7 +53,7 @@ export function InsightCard({ d, index }: { d: Dashboard; index: number }) {
       tone="insight"
       index={index}
       role={warn ? "alert" : "status"}
-      className="flex min-h-60 flex-col justify-between gap-6 lg:col-span-4"
+      className="flex min-h-60 flex-col justify-between gap-6 lg:col-span-4 lg:row-span-2"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">

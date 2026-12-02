@@ -2,13 +2,51 @@ using FluentValidation;
 using Planner.Application.Summary;
 using Planner.Domain.Calculation;
 using Planner.Domain.Common;
+using Planner.Domain.Plans;
 
 namespace Planner.Application.Plans;
 
 public sealed record PlanCellDto(long Nominal, long ManualNominal, long LoanNominal, IReadOnlyList<Guid> LoanIds, bool Locked);
 
 public sealed record PlanGridPlatformDto(
-    Guid PlatformId, string Name, bool IsActive, long Total, IReadOnlyDictionary<YearMonth, PlanCellDto> Cells, DailyKind? DailyLink);
+    Guid PlatformId,
+    string Name,
+    bool IsActive,
+    long Total,
+    IReadOnlyDictionary<YearMonth, PlanCellDto> Cells,
+    DailyKind? DailyLink,
+    IReadOnlyDictionary<YearMonth, PlanCellStatusDto> Status);
+
+public sealed record PlanCheckRefDto(Guid? AutoId, long? AutoNominal);
+
+public sealed record PlanCellStatusDto(
+    long Rencana,
+    long Realisasi,
+    long Sisa,
+    long Lebih,
+    RencanaStatus Status,
+    bool Checked,
+    bool DitandaiLunas,
+    bool Checkable,
+    PlanCheckRefDto? Check);
+
+public sealed record SavingsPlanCellDto(long Nominal);
+
+public sealed record PlanGridTabunganDto(
+    long Total,
+    IReadOnlyDictionary<YearMonth, SavingsPlanCellDto> Cells,
+    IReadOnlyDictionary<YearMonth, PlanCellStatusDto> Status);
+
+public sealed record CreatePlanCheckRequest(Guid? PlatformId, YearMonth? Bulan);
+
+public sealed class CreatePlanCheckRequestValidator : AbstractValidator<CreatePlanCheckRequest>
+{
+    public CreatePlanCheckRequestValidator()
+    {
+        RuleFor(x => x.PlatformId).NotNull().WithMessage("Platform wajib diisi.");
+        RuleFor(x => x.Bulan).NotNull().WithMessage("Bulan wajib diisi.");
+    }
+}
 
 public sealed record PlanGridGroupDto(Jenis Jenis, IReadOnlyList<PlanGridPlatformDto> Platforms);
 
@@ -25,18 +63,28 @@ public sealed record PlanSummaryRowDto(
     long? SisaCicilanKeDepan,
     MonthStatus? Status,
     IReadOnlyDictionary<string, long>? ByJenis,
-    SelisihDto? SelisihRealisasiRencana)
+    SelisihDto? SelisihRealisasiRencana,
+    long? RealisasiSisa,
+    long? MutasiTabungan,
+    long? Tabungan,
+    long? TotalAset,
+    long? MutasiJoinPlan,
+    long? JoinPlan)
 {
     public static PlanSummaryRowDto Empty(YearMonth bulan) =>
-        new(bulan, null, null, null, null, null, null, null, null, null, null, null);
+        new(bulan, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
-    public static PlanSummaryRowDto From(MonthRowDto row) => new(
+    public static PlanSummaryRowDto From(MonthRowDto row, long? realisasiSisa) => new(
         row.Bulan, row.Masuk, row.Keluar, row.Sisa, row.Saldo, row.TabunganAmanKumulatif, row.ExpectedTabungan,
-        row.TabunganSesuaiTarget, row.SisaCicilanKeDepan, row.Status, row.ByJenis, row.SelisihRealisasiRencana);
+        row.TabunganSesuaiTarget, row.SisaCicilanKeDepan, row.Status, row.ByJenis, row.SelisihRealisasiRencana,
+        realisasiSisa, row.MutasiTabungan, row.Tabungan, row.TotalAset, row.MutasiJoinPlan, row.JoinPlan);
 }
 
 public sealed record PlanGridResponse(
-    IReadOnlyList<YearMonth> Months, IReadOnlyList<PlanGridGroupDto> Groups, IReadOnlyList<PlanSummaryRowDto> Summary);
+    IReadOnlyList<YearMonth> Months,
+    IReadOnlyList<PlanGridGroupDto> Groups,
+    PlanGridTabunganDto Tabungan,
+    IReadOnlyList<PlanSummaryRowDto> Summary);
 
 public sealed record PutPlanCellRequest
 {

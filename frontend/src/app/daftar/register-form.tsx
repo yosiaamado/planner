@@ -3,16 +3,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { useRegister } from "@/lib/api/auth";
 import { ApiError, describeError } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/query-keys";
+import { safeNext, withNext } from "@/lib/safe-next";
 
 export function RegisterForm() {
   const router = useRouter();
+  const next = useSearchParams().get("next");
   const qc = useQueryClient();
   const register = useRegister();
   const [name, setName] = useState("");
@@ -31,7 +33,7 @@ export function RegisterForm() {
         onSuccess: (res) => {
           qc.clear();
           qc.setQueryData(queryKeys.me, { user: res.user, sessionId: "" });
-          router.replace("/");
+          router.replace(safeNext(next));
         },
       },
     );
@@ -51,7 +53,7 @@ export function RegisterForm() {
             {emailTaken ? (
               <>
                 {" "}
-                <Link href="/login" className="underline underline-offset-2">Masuk di sini</Link>
+                <Link href={withNext("/login", next)} className="underline underline-offset-2">Masuk di sini</Link>
               </>
             ) : null}
           </div>
@@ -94,7 +96,7 @@ export function RegisterForm() {
       </form>
       <p className="mt-6 text-center text-sm text-muted">
         Sudah punya akun?{" "}
-        <Link href="/login" className="font-medium text-accent underline-offset-2 hover:underline">Masuk</Link>
+        <Link href={withNext("/login", next)} className="font-medium text-accent underline-offset-2 hover:underline">Masuk</Link>
       </p>
     </>
   );

@@ -34,6 +34,25 @@ public sealed class BalanceAdjustmentService(
         var signedByDay = perDay
             .GroupBy(x => x.Tanggal)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Jenis.IsIncome() ? x.Sum : -x.Sum));
+        var savingsPerDay = await db.SavingsEntries.AsNoTracking()
+            .Where(e => e.Tanggal > cutoff)
+            .GroupBy(e => e.Tanggal)
+            .Select(g => new { g.Key, Sum = g.Sum(e => e.Tipe == SavingsTipe.Setor ? e.Nominal : -e.Nominal) })
+            .ToListAsync(ct);
+        foreach (var day in savingsPerDay)
+        {
+            signedByDay[day.Key] = signedByDay.GetValueOrDefault(day.Key) - day.Sum;
+        }
+
+        var joinPlanPerDay = await db.JoinPlanEntries.AsNoTracking()
+            .Where(e => e.Tanggal > cutoff)
+            .GroupBy(e => e.Tanggal)
+            .Select(g => new { g.Key, Sum = g.Sum(e => e.Tipe == SavingsTipe.Setor ? e.Nominal : -e.Nominal) })
+            .ToListAsync(ct);
+        foreach (var day in joinPlanPerDay)
+        {
+            signedByDay[day.Key] = signedByDay.GetValueOrDefault(day.Key) - day.Sum;
+        }
 
         var dayKeys = signedByDay.Keys.Order().ToArray();
         var dayPrefix = new long[dayKeys.Length + 1];

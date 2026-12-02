@@ -29,26 +29,26 @@ describe("tandai lunas", () => {
   it("marks a bill lunas after confirmation with the optional catatan, then undoes it", async () => {
     const user = userEvent.setup();
     renderWithClient(<DashboardView />);
-    await user.click(await screen.findByRole("button", { name: "Tandai lunas Kos" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Tandai lunas Kos" }));
     const dialog = await screen.findByRole("dialog");
     expect(bodies).toHaveLength(0);
     await user.type(within(dialog).getByLabelText("Catatan (opsional)"), "Bayar tunai");
     await user.click(within(dialog).getByRole("button", { name: "Ya, tandai lunas" }));
     await waitFor(() => expect(bodies[0]).toMatchObject({ method: "POST", path: "/api/bills/mark-paid", body: { platformId: "p-kos", bulan: "2026-12", catatan: "Bayar tunai" } }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Tandai lunas Kos" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Tandai lunas Kos" })).not.toBeInTheDocument());
 
     await user.click(await screen.findByRole("button", { name: /Sudah lunas \(1\)/ }));
     expect(await screen.findByText("Ditandai manual")).toBeInTheDocument();
     expect(screen.getByText("Bayar tunai")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Batalkan tanda lunas Kos" }));
     await waitFor(() => expect(bodies.at(-1)).toMatchObject({ method: "DELETE", path: "/api/bills/mark-paid/adj-1" }));
-    expect(await screen.findByRole("button", { name: "Tandai lunas Kos" })).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "Tandai lunas Kos" })).toBeInTheDocument();
   });
 
   it("omits catatan when left empty", async () => {
     const user = userEvent.setup();
     renderWithClient(<DashboardView />);
-    await user.click(await screen.findByRole("button", { name: "Tandai lunas Kos" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Tandai lunas Kos" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Ya, tandai lunas" }));
     await waitFor(() => expect(bodies[0].body).toEqual({ platformId: "p-kos", bulan: "2026-12" }));
   });
@@ -61,7 +61,7 @@ describe("tandai lunas", () => {
     server.use(http.post("*/api/bills/mark-paid", () => problem(status, code, "server")));
     const user = userEvent.setup();
     renderWithClient(<DashboardView />);
-    await user.click(await screen.findByRole("button", { name: "Tandai lunas Kos" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Tandai lunas Kos" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Ya, tandai lunas" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(text);

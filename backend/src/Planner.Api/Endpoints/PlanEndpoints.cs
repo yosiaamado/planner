@@ -32,5 +32,22 @@ public sealed class PlanEndpoints : IEndpointModule
                 async (CopyMonthRequest request, PlanService service, CancellationToken ct) =>
                     Results.Ok(await service.CopyMonthAsync(request, ct)))
             .WithValidation<CopyMonthRequest>();
+
+        group.MapPost(
+                "/checks",
+                async (CreatePlanCheckRequest request, PlanCheckService service, CancellationToken ct) =>
+                {
+                    var result = await service.CheckAsync(request, ct);
+                    return Results.Created($"/api/plans/checks?platformId={request.PlatformId}&bulan={request.Bulan}", result);
+                })
+            .WithValidation<CreatePlanCheckRequest>();
+
+        group.MapDelete(
+            "/checks",
+            async (string? platformId, string? bulan, PlanCheckService service, CancellationToken ct) =>
+            {
+                await service.UncheckAsync(platformId, bulan, ct);
+                return Results.NoContent();
+            });
     }
 }

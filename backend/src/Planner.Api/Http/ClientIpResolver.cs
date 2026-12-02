@@ -45,5 +45,11 @@ public sealed class ClientIpResolver
             ? new IPNetwork(address, 64).BaseAddress.ToString() + "/64"
             : ip;
 
+    // A /48 is the smallest block an ISP routinely hands out, so rotating /64s inside it must not multiply the budget.
+    public static string? NetworkRateLimitKey(string ip) =>
+        IPAddress.TryParse(ip, out var address) && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+            ? new IPNetwork(address, 48).BaseAddress.ToString() + "/48"
+            : null;
+
     private static IPAddress Normalize(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { RoundCheck } from "@/components/ui/round-check";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,7 @@ function ApplyForm({ onOpenChange, name, input, loan, platforms }: Omit<Props, "
 
       {input.excludeLoanIds.length > 0 ? (
         <label className="flex min-h-11 items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-0.5 size-5 accent-(--accent)" checked={cancelExcluded} onChange={(e) => setCancelExcluded(e.target.checked)} />
+          <RoundCheck label="Batalkan pinjaman yang dikeluarkan dari skenario" checked={cancelExcluded} onCheckedChange={setCancelExcluded} />
           <span>
             <span className="block font-medium">Batalkan pinjaman yang dikeluarkan dari skenario</span>
             <span className="block text-xs text-muted">{input.excludeLoanIds.length} pinjaman diubah ke status batal dan rencananya dihapus.</span>

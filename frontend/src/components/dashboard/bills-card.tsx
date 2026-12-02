@@ -2,7 +2,7 @@ import { CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { BillStatusBadge } from "@/components/ui/badge";
 import { Card, CardAction, CardHeader } from "@/components/ui/card";
-import { IconButton } from "@/components/ui/icon-button";
+import { RoundCheck } from "@/components/ui/round-check";
 import type { BillItem } from "@/lib/api/bills";
 import type { Dashboard } from "@/lib/api/dashboard";
 import { formatRupiah } from "@/lib/format";
@@ -69,9 +69,7 @@ export function BillsCard({
                   {b.status === "sebagian" ? <span className="block text-xs text-muted">dari {formatRupiah(b.rencana)}</span> : null}
                 </span>
               </button>
-              <IconButton variant="ghost" label={`Tandai lunas ${b.platformName}`} onClick={() => onMarkPaid(b)} className="mr-1">
-                <CircleCheck className="size-5" aria-hidden />
-              </IconButton>
+              <RoundCheck size="md" tone={b.status === "sebagian" ? "sebagian" : "belum"} checked={false} label={`Tandai lunas ${b.platformName}`} onCheckedChange={() => onMarkPaid(b)} className="mr-1" />
             </li>
           ))}
         </ul>

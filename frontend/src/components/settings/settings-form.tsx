@@ -15,7 +15,7 @@ import { formatNominalInput, maskNominal, parseSignedNominal } from "@/lib/nomin
 
 const MAX = 1_000_000_000_000;
 
-type Key = "saldoAwal" | "tanggalSaldoAwal" | "bulanMulaiRencana" | "gajiDefault" | "tanggalBatasGaji" | "targetTabunganPerBulan" | "bufferMinimum";
+type Key = "saldoAwal" | "saldoAwalTabungan" | "tanggalSaldoAwal" | "bulanMulaiRencana" | "gajiDefault" | "tanggalBatasGaji" | "targetTabunganPerBulan" | "bufferMinimum";
 type Errors = Partial<Record<Key, string>>;
 
 export function SettingsForm() {
@@ -25,7 +25,7 @@ export function SettingsForm() {
       <h2 id="set-title" className="text-base font-semibold">
         Keuangan dasar
       </h2>
-      <p className="mb-4 text-sm text-muted">Dasar perhitungan saldo, proyeksi, dan tabungan aman.</p>
+      <p className="mb-4 text-sm text-muted">Dasar perhitungan saldo, proyeksi, dan ruang aman.</p>
       {q.data ? (
         <Form settings={q.data} />
       ) : q.isError ? (
@@ -57,6 +57,7 @@ function Form({ settings }: { settings: Settings }) {
   const [batas, setBatas] = useState(String(settings.tanggalBatasGaji));
   const [target, setTarget] = useState(formatNominalInput(settings.targetTabunganPerBulan));
   const [buffer, setBuffer] = useState(formatNominalInput(settings.bufferMinimum));
+  const [saldoTabungan, setSaldoTabungan] = useState(formatNominalInput(settings.saldoAwalTabungan));
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -75,9 +76,10 @@ function Form({ settings }: { settings: Settings }) {
     const gajiN = money(gaji, "gajiDefault", "gaji default");
     const targetN = money(target, "targetTabunganPerBulan", "target tabungan");
     const bufferN = money(buffer, "bufferMinimum", "buffer minimum");
+    const tabunganN = money(saldoTabungan, "saldoAwalTabungan", "saldo awal tabungan");
     const batasN = /^\d+$/.test(batas) ? Number(batas) : NaN;
     if (!(batasN >= 1 && batasN <= 28)) e.tanggalBatasGaji = "Tanggal batas gaji harus 1 sampai 28.";
-    return { e, values: { saldo, gajiN, targetN, bufferN, batasN } };
+    return { e, values: { saldo, gajiN, targetN, bufferN, tabunganN, batasN } };
   }
 
   function onSubmit(ev: React.FormEvent) {
@@ -99,6 +101,7 @@ function Form({ settings }: { settings: Settings }) {
         tanggalBatasGaji: values.batasN,
         targetTabunganPerBulan: values.targetN as number,
         bufferMinimum: values.bufferN as number,
+        saldoAwalTabungan: values.tabunganN as number,
       },
       {
         onSuccess: () => toast.success("Pengaturan tersimpan"),
@@ -149,6 +152,9 @@ function Form({ settings }: { settings: Settings }) {
         </Field>
         <Field label="Buffer minimum" error={errors.bufferMinimum} hint="Saldo di bawah angka ini ditandai peringatan.">
           {(p) => <Input {...p} {...money(buffer, setBuffer)} className="tabular-nums" />}
+        </Field>
+        <Field label="Saldo awal tabungan" error={errors.saldoAwalTabungan} hint="Saldo tabungan sebelum catatan pertama.">
+          {(p) => <Input {...p} {...money(saldoTabungan, setSaldoTabungan)} className="tabular-nums" />}
         </Field>
       </div>
       <p className="text-xs text-muted">

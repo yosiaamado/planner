@@ -11,6 +11,7 @@ export type Settings = {
   tanggalBatasGaji: number;
   targetTabunganPerBulan: number;
   bufferMinimum: number;
+  saldoAwalTabungan: number;
   timezone: string;
   mataUang: string;
 };

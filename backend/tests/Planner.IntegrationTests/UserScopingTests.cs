@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Planner.Application.Abstractions;
@@ -101,5 +102,55 @@ public sealed class UserScopingTests : IClassFixture<ApiFixture>
         }
 
         (await db.Settings.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task PlanChecksAndSavings_AreUserScoped()
+    {
+        var first = await _factory.LoggedInClientAsync();
+        var second = await _factory.LoggedInClientAsync();
+        var platform = await first.CreatePlatformAsync("Kredivo", "cicilan_utang");
+        await first.PutCellAsync(platform, "2026-12", 1_000_000);
+        (await first.PostAsync("/api/plans/checks", new { platformId = platform, bulan = "2026-12" })).StatusCode.Should().Be(HttpStatusCode.Created);
+        var entry = await (await first.PostAsync("/api/savings/entries", new { tanggal = "2026-12-01", tipe = "setor", nominal = 500_000 })).ReadJsonAsync();
+        var entryId = entry.GetProperty("id").GetGuid();
+
+        (await second.DeleteAsync($"/api/plans/checks?platformId={platform}&bulan=2026-12")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await second.PostAsync("/api/plans/checks", new { platformId = platform, bulan = "2026-12" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await second.DeleteAsync($"/api/savings/entries/{entryId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var ledger = await (await second.GetAsync("/api/savings")).ReadJsonAsync();
+        ledger.GetProperty("entries").GetArrayLength().Should().Be(0);
+        ledger.GetProperty("saldo").GetInt64().Should().Be(0);
+        var grid = await (await second.GetAsync("/api/plans/grid?from=2026-12&to=2026-12")).ReadJsonAsync();
+        grid.GetProperty("groups").EnumerateArray().SelectMany(g => g.GetProperty("platforms").EnumerateArray()).Should().BeEmpty();
+        (await first.GetAsync("/api/savings")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await (await first.GetAsync("/api/savings")).ReadJsonAsync()).GetProperty("entries").GetArrayLength().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task LivingCost_IgnoresOtherUsersDailyTransactions()
+    {
+        var first = await _factory.LoggedInClientAsync();
+        var second = await _factory.LoggedInClientAsync();
+        (await first.PutAsync("/api/settings", new
+        {
+            saldoAwal = 0, tanggalSaldoAwal = "2026-12-01", bulanMulaiRencana = "2026-12", gajiDefault = 0,
+            tanggalBatasGaji = 25, targetTabunganPerBulan = 0, bufferMinimum = 0,
+        })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var daily = await first.CreatePlatformAsync("Biaya hidup", "pengeluaran_rutin");
+        var firstId = await first.UserIdAsync();
+        await _factory.WithDbAsync(firstId, async db =>
+        {
+            (await db.Settings.SingleAsync()).DailyExpensePlatformId = daily;
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        (await first.PostTransactionAsync(daily, "2026-12-01", 40_000)).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var other = await (await second.GetAsync("/api/living-cost")).ReadJsonAsync();
+
+        other.GetProperty("dailyPlatformId").ValueKind.Should().Be(JsonValueKind.Null);
+        var own = await (await first.GetAsync("/api/living-cost")).ReadJsonAsync();
+        own.GetProperty("pacing").GetProperty("terpakai").GetInt64().Should().Be(40_000);
     }
 }

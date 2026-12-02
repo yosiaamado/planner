@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { describeError, ApiError } from "./errors";
 import { invalidateMoney, queryKeys } from "./query-keys";
-import type { ByJenis, Jenis, Month, MonthStatus } from "./types";
+import type { ByJenis, Jenis, Month, MonthStatus, RencanaStatus } from "./types";
 import { formatMonth } from "../month";
 import type { DailyKind } from "./daily-reports";
 
@@ -14,6 +14,18 @@ export type PlanCell = {
   locked: boolean;
 };
 
+export type PlanCellStatus = {
+  rencana: number;
+  realisasi: number;
+  sisa: number;
+  lebih: number;
+  status: RencanaStatus;
+  checked: boolean;
+  ditandaiLunas: boolean;
+  checkable: boolean;
+  check: { autoId: string | null; autoNominal: number | null } | null;
+};
+
 export type PlanPlatformRow = {
   platformId: string;
   name: string;
@@ -21,6 +33,7 @@ export type PlanPlatformRow = {
   total: number;
   dailyLink?: DailyKind | null;
   cells: Record<Month, PlanCell>;
+  status: Record<Month, PlanCellStatus>;
 };
 export type PlanGroup = { jenis: Jenis; platforms: PlanPlatformRow[] };
 
@@ -37,12 +50,20 @@ export type PlanMonthRow = {
   status: MonthStatus;
   byJenis: ByJenis;
   selisihRealisasiRencana: { masuk: number; keluar: number; sisa: number } | null;
+  realisasiSisa: number | null;
+  mutasiTabungan: number;
+  tabungan: number;
+  mutasiJoinPlan: number | null;
+  joinPlan: number | null;
+  totalAset: number;
 };
 
-type NullSummary = { masuk: null; keluar: null; sisa: null; saldo: null; status: null };
+type NullSummary = { masuk: null; keluar: null; sisa: null; saldo: null; status: null; realisasiSisa: null; mutasiTabungan: null; tabungan: null; mutasiJoinPlan: null; joinPlan: null; totalAset: null };
 export type PlanSummaryRow = PlanMonthRow | ({ bulan: Month } & NullSummary);
 
-export type PlanGrid = { months: Month[]; groups: PlanGroup[]; summary: PlanSummaryRow[] };
+export type PlanTabunganRow = { total: number; cells: Record<Month, { nominal: number }>; status: Record<Month, PlanCellStatus> };
+
+export type PlanGrid = { months: Month[]; groups: PlanGroup[]; tabungan: PlanTabunganRow; summary: PlanSummaryRow[] };
 
 export function usePlanGrid(from: Month, to: Month, enabled = true) {
   return useQuery({
@@ -80,6 +101,56 @@ export function useCopyMonth() {
   return useMutation({
     mutationFn: (body: { sourceMonth: Month; targetMonth: Month; overwrite: boolean }) =>
       apiFetch<{ copied: number; skipped: number }>("/api/plans/copy-month", { method: "POST", json: body }),
+    onSuccess: after,
+  });
+}
+
+export function useCheckPlan() {
+  const after = useAfterPlanWrite();
+  return useMutation({
+    mutationFn: (body: { platformId: string; bulan: Month }) => apiFetch<PlanCellStatus>("/api/plans/checks", { method: "POST", json: body }),
+    onSuccess: after,
+  });
+}
+
+export function useUncheckPlan() {
+  const after = useAfterPlanWrite();
+  return useMutation({
+    mutationFn: ({ platformId, bulan }: { platformId: string; bulan: Month }) =>
+      apiFetch<void>(`/api/plans/checks?platformId=${encodeURIComponent(platformId)}&bulan=${bulan}`, { method: "DELETE" }),
+    onSuccess: after,
+  });
+}
+
+export function useSetSavingsPlan() {
+  const after = useAfterPlanWrite();
+  return useMutation({
+    mutationFn: (body: { bulan: Month; nominal: number }) => apiFetch<{ bulan: Month; nominal: number }>("/api/savings/plan", { method: "PUT", json: body }),
+    onSuccess: after,
+  });
+}
+
+export function useFillSavingsPlan() {
+  const after = useAfterPlanWrite();
+  return useMutation({
+    mutationFn: (body: { from: Month; to: Month; nominal: number; onlyEmpty: boolean }) =>
+      apiFetch<{ updated: number; skipped: number }>("/api/savings/plan/fill", { method: "POST", json: body }),
+    onSuccess: after,
+  });
+}
+
+export function useCheckSavingsPlan() {
+  const after = useAfterPlanWrite();
+  return useMutation({
+    mutationFn: (body: { bulan: Month }) => apiFetch<PlanCellStatus>("/api/savings/plan-checks", { method: "POST", json: body }),
+    onSuccess: after,
+  });
+}
+
+export function useUncheckSavingsPlan() {
+  const after = useAfterPlanWrite();
+  return useMutation({
+    mutationFn: ({ bulan }: { bulan: Month }) => apiFetch<void>(`/api/savings/plan-checks?bulan=${bulan}`, { method: "DELETE" }),
     onSuccess: after,
   });
 }

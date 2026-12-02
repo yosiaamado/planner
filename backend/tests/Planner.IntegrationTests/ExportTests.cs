@@ -450,4 +450,49 @@ public sealed class ExportTests : IClassFixture<ApiFixture>
     // History items carry per-user platform ids; only names and amounts must survive a restore.
     private static string Normalize(string json) =>
         System.Text.RegularExpressions.Regex.Replace(json, "\"platformId\":\"[0-9a-f-]+\",?", "");
+
+    [Fact]
+    public async Task Backup_IncludesSavings()
+    {
+        var client = await _factory.LoggedInClientAsync();
+        (await client.PutAsync("/api/settings", new
+        {
+            saldoAwal = 0, tanggalSaldoAwal = "2026-11-30", bulanMulaiRencana = "2026-12", gajiDefault = 0,
+            tanggalBatasGaji = 25, targetTabunganPerBulan = 0, bufferMinimum = 0, saldoAwalTabungan = 300_000,
+        })).StatusCode.Should().Be(HttpStatusCode.OK);
+        await client.PutAsync("/api/savings/plan", new { bulan = "2026-12", nominal = 500_000 });
+        (await client.PostAsync("/api/savings/entries", new { tanggal = "2026-12-01", tipe = "setor", nominal = 100_000 }))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+        (await client.PostAsync("/api/savings/plan-checks", new { bulan = "2026-12" })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var backup = await (await client.GetAsync("/api/export/backup.json")).ReadJsonAsync();
+
+        backup.GetProperty("savings_entries").GetArrayLength().Should().Be(2);
+        backup.GetProperty("savings_entries")[0].GetProperty("tipe").GetString().Should().Be("setor");
+        backup.GetProperty("savings_plans")[0].GetProperty("nominal").GetInt64().Should().Be(500_000);
+        backup.GetProperty("plan_checks").GetArrayLength().Should().Be(1);
+        backup.GetProperty("settings").GetProperty("saldo_awal_tabungan").GetInt64().Should().Be(300_000);
+    }
+
+    [Fact]
+    public async Task Backup_IncludesOwnJoinPlanEntries()
+    {
+        _factory.Clock.Set(JoinPlanSeed.Today);
+        var ani = await _factory.UserAsync("Ani");
+        var budi = await _factory.UserAsync("Budi");
+        var plan = await ani.Client.CreatePlanAsync();
+        await _factory.AddMemberAsync(plan, budi.Id);
+        await ani.Client.EntryAsync(plan, "setor", 1_500_000, "Gaji Desember");
+        await budi.Client.EntryAsync(plan, "setor", 2_000_000, "Bonus");
+
+        var response = await budi.Client.GetAsync("/api/export/backup.json");
+
+        var text = await response.Content.ReadAsStringAsync();
+        var entries = (await response.ReadJsonAsync()).GetProperty("join_plan_entries").EnumerateArray().ToList();
+        entries.Should().HaveCount(1);
+        entries[0].GetProperty("join_plan_nama").GetString().Should().Be("Liburan Bali");
+        entries[0].GetProperty("nominal").GetInt64().Should().Be(2_000_000);
+        entries[0].GetProperty("sistem").GetBoolean().Should().BeFalse();
+        text.Should().NotContain("Gaji Desember").And.NotContain(ani.Id.ToString()).And.NotContain(plan.ToString()).And.NotContain("member_id").And.NotContain("user_id");
+    }
 }

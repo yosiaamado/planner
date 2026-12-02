@@ -55,16 +55,14 @@ describe("RencanaView", () => {
     expect(screen.queryByRole("button", { name: /^Pinjaman 15 jt, Januari 2027/ })).not.toBeInTheDocument();
   });
 
-  it("edits a manual cell and sends the contract body", async () => {
+  it("edits a manual cell inline and sends the contract body", async () => {
     const user = userEvent.setup();
     renderWithClient(<RencanaView />);
     await user.click(await cellButton(/^Paylater A, Desember 2026/));
-    const dialog = await screen.findByRole("dialog");
-    const nominal = within(dialog).getByLabelText("Nominal rencana");
+    const nominal = screen.getByRole("textbox", { name: "Rencana Paylater A, Desember 2026" });
     expect(nominal).toHaveValue("2.650.000");
     await user.clear(nominal);
-    await user.type(nominal, "2500000");
-    await user.click(within(dialog).getByRole("button", { name: "Simpan" }));
+    await user.type(nominal, "2500000{Enter}");
     await waitFor(() => expect(bodies["PUT /api/plans/cell"]).toEqual({ platformId: "p-paylater-a", bulan: "2026-12", nominal: 2500000 }));
   });
 
@@ -72,7 +70,8 @@ describe("RencanaView", () => {
     const user = userEvent.setup();
     renderWithClient(<RencanaView />);
     await user.click(await cellButton(/^Paylater B, Desember 2026/));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Kosongkan" }));
+    await user.clear(screen.getByRole("textbox", { name: "Rencana Paylater B, Desember 2026" }));
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(bodies["PUT /api/plans/cell"]).toEqual({ platformId: "p-paylater-b", bulan: "2026-12", nominal: 0 }));
   });
 

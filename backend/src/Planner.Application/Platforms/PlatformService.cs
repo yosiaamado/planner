@@ -83,14 +83,33 @@ public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentU
     public async Task<PlatformDto> SetArchivedAsync(Guid id, bool archived, CancellationToken ct)
     {
         var platform = await db.RequireAsync(id, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (archived)
         {
             await db.EnsureNotDailyLinkedAsync(id, "diarsipkan", ct);
+            var current = clock.CurrentMonth;
+            if (await db.PlanItems.AnyAsync(i => i.PlatformId == id && i.Bulan >= current && i.LoanId != null, ct))
+            {
+                throw new DomainException(
+                    ErrorCodes.PlatformInUse,
+                    "Platform masih dipakai pinjaman yang berjalan. Selesaikan atau hapus pinjamannya dulu.");
+            }
+
+            var withRealisasi = await db.Transactions.Where(t => t.PlatformId == id && t.BulanAnggaran >= current)
+                .Select(t => t.BulanAnggaran).Distinct().ToListAsync(ct);
+            var items = await db.PlanItems
+                .Where(i => i.PlatformId == id && i.Bulan >= current && i.LoanId == null && !withRealisasi.Contains(i.Bulan))
+                .ToListAsync(ct);
+            var months = items.Select(i => i.Bulan).ToHashSet();
+            var checks = await db.PlanChecks.Where(c => c.PlatformId == id && months.Contains(c.Bulan)).ToListAsync(ct);
+            db.PlanItems.RemoveRange(items);
+            db.PlanChecks.RemoveRange(checks);
         }
 
         platform.IsActive = !archived;
         platform.UpdatedAt = clock.Now;
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return ToDto(platform, await LoadUsageAsync(ct));
     }
 

@@ -12,7 +12,8 @@ public sealed record SettingsDto(
     long TargetTabunganPerBulan,
     long BufferMinimum,
     string Timezone,
-    string MataUang);
+    string MataUang,
+    long SaldoAwalTabungan);
 
 public sealed record UpdateSettingsRequest(
     long? SaldoAwal,
@@ -21,7 +22,8 @@ public sealed record UpdateSettingsRequest(
     long? GajiDefault,
     int? TanggalBatasGaji,
     long? TargetTabunganPerBulan,
-    long? BufferMinimum);
+    long? BufferMinimum,
+    long? SaldoAwalTabungan = null);
 
 public sealed class UpdateSettingsRequestValidator : AbstractValidator<UpdateSettingsRequest>
 {
@@ -30,6 +32,9 @@ public sealed class UpdateSettingsRequestValidator : AbstractValidator<UpdateSet
     public UpdateSettingsRequestValidator()
     {
         RuleFor(x => x.SaldoAwal).NotNull().WithMessage("Saldo awal wajib diisi.");
+        RuleFor(x => x.SaldoAwalTabungan).InclusiveBetween(0, MaxAmount)
+            .When(x => x.SaldoAwalTabungan is not null)
+            .WithMessage("Saldo awal tabungan harus antara 0 dan 1.000.000.000.000.");
         RuleFor(x => x.TanggalSaldoAwal).NotNull().WithMessage("Tanggal saldo awal wajib diisi.");
         RuleFor(x => x.BulanMulaiRencana).NotNull().WithMessage("Bulan mulai rencana wajib diisi.");
         RuleFor(x => x.GajiDefault).Cascade(CascadeMode.Stop)

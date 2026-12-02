@@ -37,7 +37,7 @@ export function BalanceCard({ d, index }: { d: Dashboard; index: number }) {
         <CardAction href="/summary" label="Lihat summary bulanan" />
       </div>
       <Stat
-        label="Saldo sekarang"
+        label="Saldo utama"
         amount={d.saldoSekarang}
         format={formatRupiah}
         negative={d.saldoSekarang < 0}
@@ -50,8 +50,22 @@ export function BalanceCard({ d, index }: { d: Dashboard; index: number }) {
           <dd className="mt-0.5 text-sm font-medium tabular-nums">{formatRupiah(d.bulanIni.rencana.sisa)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted">Tabungan aman bulan ini</dt>
+          <dt className="text-xs text-muted">Ruang aman bulan ini</dt>
           <dd className="mt-0.5 text-sm font-medium tabular-nums">{formatRupiah(d.tabunganAman.bulanIni)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Tabungan</dt>
+          <dd className="mt-0.5 text-sm font-medium tabular-nums">{formatRupiah(d.tabungan.saldoTabungan)}</dd>
+        </div>
+        {d.tabungan.saldoJoinPlan ? (
+          <div>
+            <dt className="text-xs text-muted">Join Plan</dt>
+            <dd className="mt-0.5 text-sm font-medium tabular-nums">{formatRupiah(d.tabungan.saldoJoinPlan)}</dd>
+          </div>
+        ) : null}
+        <div>
+          <dt className="text-xs text-muted">Total aset</dt>
+          <dd className="mt-0.5 text-sm font-semibold tabular-nums">{formatRupiah(d.tabungan.totalAset)}</dd>
         </div>
       </dl>
     </Card>

@@ -9,7 +9,7 @@ using Planner.Domain.Entities;
 
 namespace Planner.Infrastructure.Export;
 
-public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUser currentUser)
+public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUser currentUser, Planner.Application.JoinPlans.JoinPlanAccess joinPlans)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -32,6 +32,13 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         var adjustments = await db.BillAdjustments.AsNoTracking().OrderBy(a => a.Bulan).ThenBy(a => a.CreatedAt).ToListAsync(ct);
         var balanceAdjustments = await db.BalanceAdjustments.AsNoTracking()
             .OrderBy(a => a.Tanggal).ThenBy(a => a.CreatedAt).ThenBy(a => a.Id).ToListAsync(ct);
+        var savingsEntries = await db.SavingsEntries.AsNoTracking()
+            .OrderBy(e => e.Tanggal).ThenBy(e => e.CreatedAt).ThenBy(e => e.Id).ToListAsync(ct);
+        var joinPlanEntries = await db.JoinPlanEntries.AsNoTracking()
+            .OrderBy(e => e.Tanggal).ThenBy(e => e.CreatedAt).ThenBy(e => e.Id).ToListAsync(ct);
+        var joinPlanNames = await joinPlans.PlanNamesForOwnEntriesAsync(ct);
+        var savingsPlans = await db.SavingsPlans.AsNoTracking().OrderBy(p => p.Bulan).ToListAsync(ct);
+        var planChecks = await db.PlanChecks.AsNoTracking().OrderBy(c => c.Bulan).ThenBy(c => c.CreatedAt).ThenBy(c => c.Id).ToListAsync(ct);
         var scenarios = await db.Scenarios.AsNoTracking().OrderBy(s => s.CreatedAt).ThenBy(s => s.Id).ToListAsync(ct);
         var dailyCategories = await db.DailyCategories.AsNoTracking()
             .OrderBy(c => c.Kind).ThenBy(c => c.SortOrder).ThenBy(c => c.NameNormalized).ToListAsync(ct);
@@ -54,6 +61,7 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
             new BackupUser(user.Email, user.Name),
             new BackupSettings(
                 settings.SaldoAwal,
+                settings.SaldoAwalTabungan,
                 settings.TanggalSaldoAwal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 settings.BulanMulaiRencana.ToString(),
                 settings.TargetTabunganPerBulan,
@@ -103,7 +111,31 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
                 a.SaldoTercatat,
                 a.Selisih,
                 a.Catatan,
-                a.CreatedAt.ToString("O", CultureInfo.InvariantCulture))).ToList());
+                a.CreatedAt.ToString("O", CultureInfo.InvariantCulture))).ToList(),
+            savingsEntries.Select(e => new BackupSavingsEntry(
+                e.Id.ToString(),
+                e.Tanggal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                e.BulanAnggaran.ToString(),
+                SnakeCase.From(e.Tipe.ToString()),
+                e.Nominal,
+                e.Keterangan,
+                e.CreatedAt.ToString("O", CultureInfo.InvariantCulture))).ToList(),
+            savingsPlans.Select(p => new BackupSavingsPlan(p.Bulan.ToString(), p.Nominal)).ToList(),
+            planChecks.Select(c => new BackupPlanCheck(
+                c.PlatformId is { } platformId ? nameById[platformId] : null,
+                c.Bulan.ToString(),
+                c.TransactionId?.ToString(),
+                c.SavingsEntryId?.ToString())).ToList(),
+            joinPlanEntries.Select(e => new BackupJoinPlanEntry(
+                e.Id.ToString(),
+                joinPlanNames.GetValueOrDefault(e.JoinPlanId, ""),
+                e.Tanggal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                e.BulanAnggaran.ToString(),
+                SnakeCase.From(e.Tipe.ToString()),
+                e.Nominal,
+                e.Keterangan,
+                e.Sistem,
+                e.CreatedAt.ToString("O", CultureInfo.InvariantCulture))).ToList());
 
         var content = JsonSerializer.SerializeToUtf8Bytes(document, Options);
         return new ExportFile(content, "application/json", $"backup-planner-{ExportText.DateStamp(clock.Today)}.json");
@@ -139,12 +171,20 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         Dictionary<string, BackupLegacyMonth> Legacy,
         List<BackupDailyCategory> DailyCategories,
         List<BackupDailyBudget> DailyBudgets,
-        List<BackupBalanceAdjustment> BalanceAdjustments);
+        List<BackupBalanceAdjustment> BalanceAdjustments,
+        List<BackupSavingsEntry> SavingsEntries,
+        List<BackupSavingsPlan> SavingsPlans,
+        List<BackupPlanCheck> PlanChecks,
+        List<BackupJoinPlanEntry> JoinPlanEntries);
+
+    private sealed record BackupJoinPlanEntry(
+        string Id, string JoinPlanNama, string Tanggal, string BulanAnggaran, string Tipe, long Nominal, string? Keterangan, bool Sistem, string CreatedAt);
 
     private sealed record BackupUser(string Email, string Name);
 
     private sealed record BackupSettings(
         long SaldoAwal,
+        long SaldoAwalTabungan,
         string TanggalSaldoAwal,
         string BulanMulaiRencana,
         long TargetTabunganPerBulan,
@@ -200,6 +240,13 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         long Selisih,
         string? Catatan,
         string CreatedAt);
+
+    private sealed record BackupSavingsEntry(
+        string Id, string Tanggal, string BulanAnggaran, string Tipe, long Nominal, string? Keterangan, string CreatedAt);
+
+    private sealed record BackupSavingsPlan(string Bulan, long Nominal);
+
+    private sealed record BackupPlanCheck(string? Platform, string Bulan, string? TransactionId, string? SavingsEntryId);
 
     private sealed record BackupAdjustment(string Platform, string Bulan, string? Catatan);
 

@@ -35,7 +35,7 @@ public sealed class ExceptionToProblemDetailsHandler(ILogger<ExceptionToProblemD
                     new Dictionary<string, object?> { ["errors"] = new Dictionary<string, string[]>() });
                 break;
             default:
-                logger.LogError(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                logger.LogError(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, RequestLogPath.Mask(httpContext.Request.Path.Value));
                 await ProblemWriter.WriteAsync(httpContext, ErrorCodes.InternalError, "Terjadi kesalahan pada server. Silakan coba lagi.");
                 break;
         }

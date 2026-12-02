@@ -3,6 +3,7 @@ export type DateStr = string;
 export type Jenis = "pemasukan" | "pemasukan_tambahan" | "pengeluaran_rutin" | "cicilan_utang";
 export type MonthStatus = "aman" | "di_bawah_buffer" | "minus";
 export type BillStatus = "belum_bayar" | "sebagian" | "lunas" | "lebih_bayar" | "tanpa_rencana";
+export type RencanaStatus = "belum" | "sebagian" | "lunas" | "lebih" | "tanpa_rencana";
 export type LoanTipe = "institusi" | "pribadi";
 export type LoanStatus = "rencana" | "aktif" | "lunas" | "batal";
 export type Mode = "rencana" | "realisasi" | "proyeksi";

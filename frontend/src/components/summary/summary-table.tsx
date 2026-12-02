@@ -10,6 +10,7 @@ function selisih(row: MonthRow, key: "masuk" | "keluar" | "sisa") {
 }
 
 export function SummaryTable({ rows, currentMonth }: { rows: MonthRow[]; currentMonth: string }) {
+  const showJoinPlan = rows.some((r) => !!r.joinPlan);
   const columns: Column<MonthRow>[] = [
     {
       id: "bulan",
@@ -24,9 +25,12 @@ export function SummaryTable({ rows, currentMonth }: { rows: MonthRow[]; current
     { id: "masuk", header: "Masuk", align: "right", cell: (r) => <Money value={r.masuk} /> },
     { id: "keluar", header: "Keluar", align: "right", cell: (r) => <Money value={r.keluar} /> },
     { id: "sisa", header: "Sisa bulan", align: "right", cell: (r) => <Money value={r.sisa} /> },
-    { id: "saldo", header: "Saldo", align: "right", highlight: true, cell: (r) => <Money value={r.saldo} className="font-semibold" /> },
+    { id: "saldo", header: "Saldo utama", align: "right", highlight: true, cell: (r) => <Money value={r.saldo} className="font-semibold" /> },
+    { id: "tabungan", header: "Tabungan", align: "right", cell: (r) => <Money value={r.tabungan} /> },
+    ...(showJoinPlan ? [{ id: "join-plan", header: "Join Plan", align: "right" as const, cell: (r: MonthRow) => <Money value={r.joinPlan} /> }] : []),
+    { id: "total-aset", header: "Total aset", align: "right", cell: (r) => <Money value={r.totalAset} /> },
     { id: "status", header: "Status", cell: (r) => <MonthStatusBadge status={r.status} />, desktopOnly: true },
-    { id: "aman", header: "Tabungan aman (kumulatif)", align: "right", secondary: true, cell: (r) => <Money value={r.tabunganAmanKumulatif} /> },
+    { id: "aman", header: "Ruang aman (kumulatif)", align: "right", secondary: true, cell: (r) => <Money value={r.tabunganAmanKumulatif} /> },
     { id: "expected", header: "Expected tabungan", align: "right", secondary: true, cell: (r) => <Money value={r.expectedTabungan} /> },
     { id: "target", header: "Sesuai target", align: "right", secondary: true, cell: (r) => <Money value={r.tabunganSesuaiTarget} /> },
     { id: "cicilan", header: "Sisa cicilan ke depan", align: "right", secondary: true, cell: (r) => <Money value={r.sisaCicilanKeDepan} /> },

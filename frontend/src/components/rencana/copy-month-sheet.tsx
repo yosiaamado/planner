@@ -1,5 +1,6 @@
 "use client";
 
+import { RoundCheck } from "@/components/ui/round-check";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,7 @@ function CopyForm({ months, onDone }: { months: Month[]; onDone: () => void }) {
         )}
       </Field>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-        <input type="checkbox" className="size-5 accent-(--accent)" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
+        <RoundCheck label="Timpa nilai yang sudah ada" checked={overwrite} onCheckedChange={setOverwrite} />
         Timpa nilai yang sudah ada
       </label>
       <Button type="submit" className="w-full" disabled={copy.isPending}>

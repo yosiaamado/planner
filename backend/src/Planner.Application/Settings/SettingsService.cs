@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Common;
+using Planner.Application.Savings;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
 
@@ -24,6 +25,7 @@ public sealed class SettingsService(IAppDbContext db, IAppClock clock, ICurrentU
                 $"Bulan mulai rencana harus antara {MonthBounds.Min(clock.CurrentMonth)} dan {MonthBounds.Max(clock.CurrentMonth)}.");
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var settings = await db.Settings.FirstOrDefaultAsync(ct);
         if (settings is null)
         {
@@ -31,7 +33,14 @@ public sealed class SettingsService(IAppDbContext db, IAppClock clock, ICurrentU
             db.Settings.Add(settings);
         }
 
+        if (request.SaldoAwalTabungan is { } saldoAwalTabungan && saldoAwalTabungan < settings.SaldoAwalTabungan)
+        {
+            await db.LockSavingsAsync(ct);
+            await EnsureSavingsStayNonNegativeAsync(saldoAwalTabungan, ct);
+        }
+
         settings.SaldoAwal = request.SaldoAwal!.Value;
+        settings.SaldoAwalTabungan = request.SaldoAwalTabungan ?? settings.SaldoAwalTabungan;
         settings.TanggalSaldoAwal = request.TanggalSaldoAwal!.Value;
         settings.BulanMulaiRencana = start;
         settings.GajiDefault = request.GajiDefault!.Value;
@@ -39,7 +48,20 @@ public sealed class SettingsService(IAppDbContext db, IAppClock clock, ICurrentU
         settings.TargetTabunganPerBulan = request.TargetTabunganPerBulan!.Value;
         settings.BufferMinimum = request.BufferMinimum!.Value;
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return ToDto(settings);
+    }
+
+    private async Task EnsureSavingsStayNonNegativeAsync(long saldoAwalTabungan, CancellationToken ct)
+    {
+        var entries = SavingsLedger.Order(await db.SavingsEntries.AsNoTracking().ToListAsync(ct));
+        if (SavingsLedger.FirstNegative(saldoAwalTabungan, entries) is { } date)
+        {
+            throw new DomainException(
+                ErrorCodes.SavingsBalanceNegative,
+                $"Saldo awal tabungan terlalu kecil: saldo tabungan akan minus pada {SavingsLedger.ShortDate(date)}.",
+                SavingsLedger.TanggalExtension(date));
+        }
     }
 
     private UserSettings Defaults(Guid userId) => new()
@@ -51,5 +73,5 @@ public sealed class SettingsService(IAppDbContext db, IAppClock clock, ICurrentU
 
     private static SettingsDto ToDto(UserSettings s) => new(
         s.SaldoAwal, s.TanggalSaldoAwal, s.BulanMulaiRencana, s.GajiDefault, s.TanggalBatasGaji,
-        s.TargetTabunganPerBulan, s.BufferMinimum, s.Timezone, s.MataUang);
+        s.TargetTabunganPerBulan, s.BufferMinimum, s.Timezone, s.MataUang, s.SaldoAwalTabungan);
 }

@@ -3,7 +3,7 @@
 import { CalendarPlus, ChevronLeft, ChevronRight, Copy, RefreshCw, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
@@ -13,6 +13,7 @@ import { MonthRangePicker, type MonthRange } from "@/components/ui/month-range-p
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeError } from "@/lib/api/errors";
 import { describePlanError, useFillPlan, usePlanGrid } from "@/lib/api/plans";
+import { useLivingCost } from "@/lib/api/living-cost";
 import { useSettings } from "@/lib/api/settings";
 import { addMonths, clampMonth, monthBounds, monthOf, monthsBetween, todayJakarta } from "@/lib/month";
 import { CellEditorSheet, type CellTarget } from "./cell-editor-sheet";
@@ -20,6 +21,7 @@ import { CopyMonthSheet } from "./copy-month-sheet";
 import { DailyMonthModal } from "./daily-month-modal";
 import { FillSheet } from "./fill-sheet";
 import { PlanGrid } from "./plan-grid";
+import { SavingsPlanSheet, type SavingsTarget } from "./savings-plan-sheet";
 
 const DEFAULT_SPAN = 12;
 const MAX_SPAN = 36;
@@ -54,9 +56,12 @@ export function RencanaView() {
   const step = Math.min(MAX_SHIFT, Math.ceil(span / 2));
   // Wait for the bounds so an out-of-range URL never reaches the API.
   const q = usePlanGrid(from, to, !settings.isPending);
+  const living = useLivingCost(from, to, !settings.isPending);
+  const warnings = useMemo(() => new Map((living.data?.peringatan ?? []).map((w) => [w.bulan, w])), [living.data]);
   const fillGaji = useFillPlan();
   const [cell, setCell] = useState<CellTarget | null>(null);
   const [daily, setDaily] = useState<CellTarget | null>(null);
+  const [savings, setSavings] = useState<SavingsTarget | null>(null);
   const [fillOpen, setFillOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
 
@@ -144,9 +149,10 @@ export function RencanaView() {
           </Link>
         </StatePanel>
       ) : (
-        <PlanGrid data={q.data} onEdit={setCell} onOpenDaily={setDaily} />
+        <PlanGrid data={q.data} warnings={warnings} onEdit={setCell} onOpenDaily={setDaily} onEditSavings={setSavings} />
       )}
 
+      <SavingsPlanSheet target={savings} months={q.data?.months ?? []} onClose={() => setSavings(null)} />
       <CellEditorSheet target={cell} onClose={() => setCell(null)} />
       <DailyMonthModal
         target={daily}

@@ -18,9 +18,11 @@ import { BillsGaugeCard } from "./bills-gauge-card";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 import { DebtFreeCard } from "./debt-free-card";
 import { InsightCard } from "./insight-card";
+import { LivingCostCards, LivingWarningBanner } from "./living-cost-section";
 import { BalanceCard, ExpenseCard, IncomeCard } from "./kpi-cards";
 import { MarkPaidSheet } from "./mark-paid-sheet";
 import { SpendingDonutCard } from "./spending-donut-card";
+import { StatusRencanaCard } from "./status-rencana-card";
 
 const ProjectionChart = lazy(() => import("./projection-chart"));
 
@@ -60,6 +62,7 @@ export function DashboardView() {
       />
 
       <BalanceCheckReminder d={d} onAdjust={() => setAdjusting(true)} />
+      <LivingWarningBanner />
 
       <div className="grid gap-3 lg:grid-cols-12 lg:gap-4">
         <BalanceCard d={d} index={0} />
@@ -69,10 +72,12 @@ export function DashboardView() {
           <ProjectionChart d={d} index={3} />
         </Suspense>
         <InsightCard d={d} index={4} />
-        <BillsGaugeCard d={d} index={5} />
-        <BillsCard d={d} index={6} onPick={(b) => setSheet({ open: true, initial: { platformId: b.platformId, nominal: b.sisa } })} onMarkPaid={setMarkPaid} />
-        <SpendingDonutCard d={d} index={7} />
-        <DebtFreeCard d={d} index={8} />
+        <StatusRencanaCard d={d} index={5} />
+        <BillsGaugeCard d={d} index={6} />
+        <LivingCostCards index={7} />
+        <BillsCard d={d} index={9} onPick={(b) => setSheet({ open: true, initial: { platformId: b.platformId, nominal: b.sisa } })} onMarkPaid={setMarkPaid} />
+        <SpendingDonutCard d={d} index={10} />
+        <DebtFreeCard d={d} index={11} />
       </div>
 
       <BalanceAdjustSheet open={adjusting} onOpenChange={setAdjusting} />

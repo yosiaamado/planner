@@ -77,6 +77,16 @@ describe("login", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/catat?bulan=2026-12#top"));
   });
 
+  it("Daftar link keeps next and drops an unsafe one", () => {
+    search = "next=/gabung/K7MPQ2";
+    const { unmount } = renderWithClient(<LoginPage />);
+    expect(screen.getByRole("link", { name: "Daftar" })).toHaveAttribute("href", "/daftar?next=%2Fgabung%2FK7MPQ2");
+    unmount();
+    search = "next=//evil.example";
+    renderWithClient(<LoginPage />);
+    expect(screen.getByRole("link", { name: "Daftar" })).toHaveAttribute("href", "/daftar");
+  });
+
   it("shows a connection message when the server is unreachable", async () => {
     server.use(http.post("*/api/auth/login", () => HttpResponse.error()));
     renderWithClient(<LoginPage />);

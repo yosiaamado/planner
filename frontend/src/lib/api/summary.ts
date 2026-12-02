@@ -18,6 +18,11 @@ export type MonthRow = {
   status: MonthStatus;
   byJenis: ByJenis;
   selisihRealisasiRencana: { masuk: number; keluar: number; sisa: number } | null;
+  mutasiTabungan: number;
+  tabungan: number;
+  mutasiJoinPlan: number;
+  joinPlan: number;
+  totalAset: number;
 };
 
 export type SummaryResponse = {

@@ -16,7 +16,8 @@ describe("SummaryView", () => {
     const row = within(table).getByRole("row", { name: /Januari 2027/ });
     const label = within(row).getByText("MINUS");
     expect(label).toHaveClass("text-danger");
-    expect(within(row).getByText("-Rp1.480.000", { selector: "span" })).toHaveClass("text-danger");
+    // Saldo utama and Total aset carry the same figure while there is no savings.
+    for (const cell of within(row).getAllByText("-Rp1.480.000", { selector: "span" })) expect(cell).toHaveClass("text-danger");
     expect(row).toHaveClass("bg-danger-soft");
     expect(within(table).getByRole("row", { name: /Desember 2026/ })).not.toHaveClass("bg-danger-soft");
   });
@@ -27,6 +28,27 @@ describe("SummaryView", () => {
     expect(within(table).getByRole("row", { name: /Desember 2026/ })).toHaveTextContent("Rp15.000.000");
     expect(await screen.findByText("Paylater A")).toBeInTheDocument();
     expect(screen.getAllByText("-Rp2.650.000").length).toBeGreaterThan(0);
+  });
+
+  it("shows the Join Plan column only when some month has a Join Plan balance", async () => {
+    const withJoinPlan = (joinPlan: number) =>
+      http.get("*/api/summary", () =>
+        HttpResponse.json({
+          mode: "proyeksi", currentMonth: "2026-12", rangeStart: "2026-12", rangeEnd: "2026-12", bufferMinimum: 0,
+          rows: [{ bulan: "2026-12", masuk: 100, keluar: 40, sisa: 60, saldo: 800, status: "aman", realisasiSisa: null, selisihRealisasiRencana: null, mutasiTabungan: 0, tabungan: 0, mutasiJoinPlan: joinPlan, joinPlan, totalAset: 800 + joinPlan, sisaCicilan: 0, platforms: [] }],
+        }),
+      );
+    server.use(withJoinPlan(1_500_000));
+    const { unmount } = renderWithClient(<SummaryView />);
+    const table = await screen.findByRole("table", { name: "Ringkasan per bulan" });
+    expect(within(table).getByRole("columnheader", { name: "Join Plan" })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /Desember 2026/ })).toHaveTextContent("Rp1.500.000");
+    unmount();
+
+    server.use(withJoinPlan(0));
+    renderWithClient(<SummaryView />);
+    const plain = await screen.findByRole("table", { name: "Ringkasan per bulan" });
+    expect(within(plain).queryByRole("columnheader", { name: "Join Plan" })).not.toBeInTheDocument();
   });
 
   it("refetches with the chosen mode and range", async () => {

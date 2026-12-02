@@ -1,8 +1,9 @@
 import { http, HttpResponse } from "msw";
-import type { PlanCell, PlanGrid, PlanSummaryRow } from "@/lib/api/plans";
-import { JENIS_ORDER, type Jenis } from "@/lib/api/types";
+import type { PlanCell, PlanCellStatus, PlanGrid, PlanSummaryRow } from "@/lib/api/plans";
+import { JENIS_ORDER, type Jenis, type RencanaStatus } from "@/lib/api/types";
 import { addMonths, todayJakarta } from "@/lib/month";
 import { dailyLinkOf } from "./daily-reports";
+import { firstNegative } from "./savings";
 import { problem } from "./problem";
 import { state } from "./state";
 import type { MockCell } from "../fixtures-plans";
@@ -24,6 +25,53 @@ function find(platformId: string, bulan: string) {
   return state.planCells.find((c) => c.platformId === platformId && c.bulan === bulan);
 }
 
+
+const currentMonth = () => todayJakarta().slice(0, 7);
+const planOf = (platformId: string, bulan: string) => {
+  const c = find(platformId, bulan);
+  return c ? c.manual + c.loan : 0;
+};
+const realisasiOf = (platformId: string, bulan: string) => state.transactions.filter((t) => t.platformId === platformId && t.bulanAnggaran === bulan).reduce((a, t) => a + t.nominal, 0);
+const savingsPlanOf = (bulan: string) => state.savingsPlans.find((s) => s.bulan === bulan)?.nominal ?? 0;
+const setorOf = (bulan: string) => state.savingsEntries.filter((s) => s.tipe === "setor" && s.bulanAnggaran === bulan).reduce((a, s) => a + s.nominal, 0);
+const checkOf = (platformId: string | null, bulan: string) => state.planChecks.find((c) => c.platformId === platformId && c.bulan === bulan);
+
+function cellStatus(rencana: number, realisasi: number, platformId: string | null, bulan: string, checkable: boolean): PlanCellStatus | undefined {
+  const check = checkOf(platformId, bulan);
+  if (rencana === 0 && realisasi === 0 && !check) return undefined;
+  let status: RencanaStatus;
+  if (check) status = "lunas";
+  else if (rencana === 0) status = "tanpa_rencana";
+  else if (realisasi === 0) status = "belum";
+  else if (realisasi < rencana) status = "sebagian";
+  else if (realisasi === rencana) status = "lunas";
+  else status = "lebih";
+  return {
+    rencana,
+    realisasi,
+    sisa: status === "lunas" || status === "lebih" ? 0 : Math.max(0, rencana - realisasi),
+    lebih: Math.max(0, realisasi - rencana),
+    status,
+    checked: !!check,
+    ditandaiLunas: false,
+    checkable: checkable && (!!check || rencana > 0),
+    check: check ? { autoId: check.autoId, autoNominal: check.autoNominal } : null,
+  };
+}
+
+function platformStatus(platformId: string, months: string[], isActive: boolean) {
+  const out: Record<string, PlanCellStatus> = {};
+  for (const m of months.filter((x) => x <= currentMonth())) {
+    const s = cellStatus(planOf(platformId, m), realisasiOf(platformId, m), platformId, m, isActive && !dailyLinkOf(platformId));
+    if (s) out[m] = s;
+  }
+  return out;
+}
+
+function checkTransactionDate(bulan: string) {
+  return bulan === currentMonth() ? todayJakarta() : `${bulan}-28`;
+}
+
 function buildGrid(from: string, to: string): PlanGrid {
   const months = monthsBetween(from, to);
   const groups = JENIS_ORDER.map((jenis) => ({
@@ -40,16 +88,17 @@ function buildGrid(from: string, to: string): PlanGrid {
             total += cell.nominal;
           }
         }
-        return { platformId: p.id, name: p.name, isActive: p.isActive, total, dailyLink: dailyLinkOf(p.id), cells };
+        return { platformId: p.id, name: p.name, isActive: p.isActive, total, dailyLink: dailyLinkOf(p.id), cells, status: platformStatus(p.id, months, p.isActive) };
       })
       .filter((r) => r.isActive || r.total > 0),
   })).filter((g) => g.platforms.length > 0);
 
   const m0 = state.settings.bulanMulaiRencana;
   let saldo = state.settings.saldoAwal;
+  let tabungan = 0;
   const summary: PlanSummaryRow[] = [];
   for (const m of months.filter((x) => x < m0)) {
-    summary.push({ bulan: m, masuk: null, keluar: null, sisa: null, saldo: null, status: null });
+    summary.push({ bulan: m, masuk: null, keluar: null, sisa: null, saldo: null, status: null, realisasiSisa: null, mutasiTabungan: null, tabungan: null, mutasiJoinPlan: null, joinPlan: null, totalAset: null });
   }
   for (const m of monthsBetween(m0 < from ? m0 : from, to)) {
     let masuk = 0;
@@ -60,18 +109,45 @@ function buildGrid(from: string, to: string): PlanGrid {
       if (INCOME.includes(jenis)) masuk += c.manual + c.loan;
       else keluar += c.manual + c.loan;
     }
-    saldo += masuk - keluar;
+    const mutasi = savingsPlanOf(m);
+    saldo += masuk - keluar - mutasi;
+    tabungan += mutasi;
+    let realisasiSisa: number | null = null;
+    let selisih: { masuk: number; keluar: number; sisa: number } | null = null;
+    if (m <= currentMonth()) {
+      let rMasuk = 0;
+      let rKeluar = 0;
+      for (const t of state.transactions.filter((x) => x.bulanAnggaran === m)) {
+        if (INCOME.includes(t.jenis)) rMasuk += t.nominal;
+        else rKeluar += t.nominal;
+      }
+      realisasiSisa = rMasuk - rKeluar;
+      selisih = { masuk: rMasuk - masuk, keluar: rKeluar - keluar, sisa: realisasiSisa - (masuk - keluar) };
+    }
     if (m >= from && m >= m0) {
       summary.push({
         bulan: m, masuk, keluar, sisa: masuk - keluar, saldo,
         tabunganAmanKumulatif: 0, expectedTabungan: 0, tabunganSesuaiTarget: 0, sisaCicilanKeDepan: 0,
         status: saldo < 0 ? "minus" : saldo < state.settings.bufferMinimum ? "di_bawah_buffer" : "aman",
         byJenis: { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 },
-        selisihRealisasiRencana: null,
+        selisihRealisasiRencana: selisih,
+        realisasiSisa, mutasiTabungan: mutasi, tabungan, mutasiJoinPlan: 0, joinPlan: 0, totalAset: saldo + tabungan,
       });
     }
   }
-  return { months, groups, summary };
+  const tabunganCells: Record<string, { nominal: number }> = {};
+  const tabunganStatus: Record<string, PlanCellStatus> = {};
+  let tabunganTotal = 0;
+  for (const m of months) {
+    const nominal = savingsPlanOf(m);
+    if (nominal > 0) tabunganCells[m] = { nominal };
+    tabunganTotal += nominal;
+    if (m <= currentMonth()) {
+      const s = cellStatus(nominal, setorOf(m), null, m, true);
+      if (s) tabunganStatus[m] = s;
+    }
+  }
+  return { months, groups, tabungan: { total: tabunganTotal, cells: tabunganCells, status: tabunganStatus }, summary };
 }
 
 export const plansHandlers = [
@@ -110,6 +186,86 @@ export const plansHandlers = [
       updated += 1;
     }
     return HttpResponse.json({ updated, skipped });
+  }),
+  http.post("*/api/plans/checks", async ({ request }) => {
+    const b = (await request.json()) as { platformId: string; bulan: string };
+    const platform = state.platforms.find((p) => p.id === b.platformId);
+    if (!platform) return problem(404, "NOT_FOUND", "Data tidak ditemukan.");
+    if (dailyLinkOf(b.platformId)) return problem(409, "PLATFORM_DAILY_LINKED", "Baris Daily Budget tidak bisa dicentang. Catat lewat Daily Budget.");
+    if (!platform.isActive) return problem(422, "PLATFORM_ARCHIVED", "Platform diarsipkan.");
+    if (b.bulan > currentMonth()) return problem(422, "ADJUSTMENT_FUTURE_MONTH", "Bulan yang belum berjalan tidak bisa dicentang.");
+    const rencana = planOf(b.platformId, b.bulan);
+    if (rencana === 0) return problem(422, "NO_PLAN", "Tidak ada rencana di bulan ini.");
+    if (checkOf(b.platformId, b.bulan)) return problem(409, "PLAN_ALREADY_CHECKED", "Rencana ini sudah dicentang.");
+    const sisa = rencana - realisasiOf(b.platformId, b.bulan);
+    let autoId: string | null = null;
+    if (sisa > 0) {
+      autoId = `t-auto-${state.transactions.length + 1}`;
+      const tanggal = checkTransactionDate(b.bulan);
+      state.transactions.push({ id: autoId, tanggal, bulanAnggaran: b.bulan, platformId: platform.id, platformName: platform.name, jenis: platform.jenis, nominal: sisa, keterangan: "Realisasi rencana", createdAt: `${tanggal}T09:00:00+07:00`, updatedAt: `${tanggal}T09:00:00+07:00` });
+    }
+    state.planChecks.push({ platformId: b.platformId, bulan: b.bulan, autoId, autoNominal: autoId ? sisa : null });
+    return HttpResponse.json(cellStatus(rencana, realisasiOf(b.platformId, b.bulan), b.platformId, b.bulan, true), { status: 201 });
+  }),
+  http.delete("*/api/plans/checks", ({ request }) => {
+    const u = new URL(request.url);
+    const platformId = u.searchParams.get("platformId");
+    const bulan = u.searchParams.get("bulan");
+    if (!platformId || !bulan) return problem(400, "VALIDATION_FAILED", "Parameter tidak lengkap.");
+    const i = state.planChecks.findIndex((c) => c.platformId === platformId && c.bulan === bulan);
+    if (i < 0) return problem(404, "NOT_FOUND", "Data tidak ditemukan.");
+    const [check] = state.planChecks.splice(i, 1);
+    state.transactions = state.transactions.filter((t) => t.id !== check.autoId);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.put("*/api/savings/plan", async ({ request }) => {
+    const b = (await request.json()) as { bulan: string; nominal: number };
+    state.savingsPlans = state.savingsPlans.filter((s) => s.bulan !== b.bulan);
+    if (b.nominal > 0) state.savingsPlans.push({ bulan: b.bulan, nominal: b.nominal });
+    return HttpResponse.json({ bulan: b.bulan, nominal: b.nominal });
+  }),
+  http.post("*/api/savings/plan/fill", async ({ request }) => {
+    const b = (await request.json()) as { from: string; to: string; nominal: number; onlyEmpty: boolean };
+    let updated = 0;
+    let skipped = 0;
+    for (const m of monthsBetween(b.from, b.to)) {
+      if (b.onlyEmpty && savingsPlanOf(m) > 0) {
+        skipped += 1;
+        continue;
+      }
+      state.savingsPlans = state.savingsPlans.filter((s) => s.bulan !== m);
+      state.savingsPlans.push({ bulan: m, nominal: b.nominal });
+      updated += 1;
+    }
+    return HttpResponse.json({ updated, skipped });
+  }),
+  http.post("*/api/savings/plan-checks", async ({ request }) => {
+    const b = (await request.json()) as { bulan: string };
+    if (b.bulan > currentMonth()) return problem(422, "ADJUSTMENT_FUTURE_MONTH", "Bulan yang belum berjalan tidak bisa dicentang.");
+    const rencana = savingsPlanOf(b.bulan);
+    if (rencana === 0) return problem(422, "NO_PLAN", "Tidak ada rencana di bulan ini.");
+    if (checkOf(null, b.bulan)) return problem(409, "PLAN_ALREADY_CHECKED", "Rencana ini sudah dicentang.");
+    const sisa = rencana - setorOf(b.bulan);
+    let autoId: string | null = null;
+    if (sisa > 0) {
+      autoId = `s-auto-${state.savingsEntries.length + 1}`;
+      const tanggal = checkTransactionDate(b.bulan);
+      state.savingsEntries.push({ id: autoId, tanggal, bulanAnggaran: b.bulan, tipe: "setor", nominal: sisa, keterangan: "Setoran rencana", createdAt: `${tanggal}T09:00:00+07:00` });
+    }
+    state.planChecks.push({ platformId: null, bulan: b.bulan, autoId, autoNominal: autoId ? sisa : null });
+    return HttpResponse.json(cellStatus(rencana, setorOf(b.bulan), null, b.bulan, true), { status: 201 });
+  }),
+  http.delete("*/api/savings/plan-checks", ({ request }) => {
+    const bulan = new URL(request.url).searchParams.get("bulan");
+    const i = state.planChecks.findIndex((c) => c.platformId === null && c.bulan === bulan);
+    if (!bulan || i < 0) return problem(404, "NOT_FOUND", "Data tidak ditemukan.");
+    const check = state.planChecks[i];
+    const rest = state.savingsEntries.filter((s) => s.id !== check.autoId);
+    const negative = firstNegative(rest);
+    if (negative) return problem(409, "SAVINGS_BALANCE_NEGATIVE", `Tidak bisa dihapus: saldo tabungan akan minus pada ${negative}.`, { tanggal: negative });
+    state.planChecks.splice(i, 1);
+    state.savingsEntries = rest;
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post("*/api/plans/copy-month", async ({ request }) => {
     const b = (await request.json()) as { sourceMonth: string; targetMonth: string; overwrite: boolean };

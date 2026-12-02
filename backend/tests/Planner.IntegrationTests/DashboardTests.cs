@@ -189,4 +189,108 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
 
         await response.AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
     }
+
+    private static readonly DateTimeOffset TenthDec = new(2026, 12, 10, 9, 0, 0, TimeSpan.FromHours(7));
+
+    private async Task<(TestClient Client, Guid UserId, Guid Kredivo)> StatusSeedAsync()
+    {
+        _factory.Clock.Set(TenthDec);
+        var client = await _factory.LoggedInClientAsync();
+        (await client.PutAsync("/api/settings", new
+        {
+            saldoAwal = 5_000_000, tanggalSaldoAwal = "2026-11-30", bulanMulaiRencana = "2026-11", gajiDefault = 0,
+            tanggalBatasGaji = 25, targetTabunganPerBulan = 0, bufferMinimum = 0,
+        })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var kredivo = await client.CreatePlatformAsync("Kredivo", "cicilan_utang");
+        await client.PutCellAsync(kredivo, "2026-12", 1_200_000);
+        var userId = await client.UserIdAsync();
+        await _factory.WithDbAsync(userId, async db =>
+        {
+            db.Platforms.Single(p => p.Id == kredivo).TanggalJatuhTempo = 5;
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        return (client, userId, kredivo);
+    }
+
+    [Fact]
+    public async Task StatusRencana_OverdueListed()
+    {
+        var (client, _, _) = await StatusSeedAsync();
+
+        var body = await (await client.GetAsync("/api/dashboard")).ReadJsonAsync();
+
+        var status = body.GetProperty("statusRencana");
+        var late = status.GetProperty("terlambat")[0];
+        late.GetProperty("name").GetString().Should().Be("Kredivo");
+        late.GetProperty("jatuhTempo").GetString().Should().Be("2026-12-05");
+        late.GetProperty("sisa").GetInt64().Should().Be(1_200_000);
+        late.GetProperty("status").GetString().Should().Be("belum");
+        status.GetProperty("totalTerlambat").GetInt64().Should().Be(1_200_000);
+    }
+
+    [Fact]
+    public async Task StatusRencana_CheckedOrDailyNotOverdue()
+    {
+        var (client, userId, kredivo) = await StatusSeedAsync();
+        var harian = await client.CreatePlatformAsync("Biaya hidup", "pengeluaran_rutin");
+        await client.PutCellAsync(harian, "2026-12", 2_000_000);
+        await _factory.WithDbAsync(userId, async db =>
+        {
+            db.Platforms.Single(p => p.Id == harian).TanggalJatuhTempo = 2;
+            db.Settings.Single().DailyExpensePlatformId = harian;
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        (await client.PostAsync("/api/plans/checks", new { platformId = kredivo, bulan = "2026-12" })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var body = await (await client.GetAsync("/api/dashboard")).ReadJsonAsync();
+
+        body.GetProperty("statusRencana").GetProperty("terlambat").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task StatusRencana_NullBeforePlanStart()
+    {
+        _factory.Clock.Set(TenthDec);
+        var client = await _factory.LoggedInClientAsync();
+        (await client.PutAsync("/api/settings", new
+        {
+            saldoAwal = 0, tanggalSaldoAwal = "2026-12-01", bulanMulaiRencana = "2027-02", gajiDefault = 0,
+            tanggalBatasGaji = 25, targetTabunganPerBulan = 0, bufferMinimum = 0,
+        })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var body = await (await client.GetAsync("/api/dashboard")).ReadJsonAsync();
+
+        body.GetProperty("statusRencana").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task Tabungan_Figures()
+    {
+        var (client, _, _) = await StatusSeedAsync();
+        await client.PutAsync("/api/savings/plan", new { bulan = "2026-12", nominal = 1_000_000 });
+        await client.PostAsync("/api/savings/entries", new { tanggal = "2026-12-03", tipe = "setor", nominal = 400_000 });
+
+        var body = await (await client.GetAsync("/api/dashboard")).ReadJsonAsync();
+
+        var tabungan = body.GetProperty("tabungan");
+        tabungan.GetProperty("saldoTabungan").GetInt64().Should().Be(400_000);
+        tabungan.GetProperty("rencanaBulanIni").GetInt64().Should().Be(1_000_000);
+        tabungan.GetProperty("setorBulanIni").GetInt64().Should().Be(400_000);
+        tabungan.GetProperty("saldoUtama").GetInt64().Should().Be(body.GetProperty("saldoSekarang").GetInt64());
+        tabungan.GetProperty("totalAset").GetInt64().Should().Be(
+            tabungan.GetProperty("saldoUtama").GetInt64() + tabungan.GetProperty("saldoTabungan").GetInt64());
+    }
+
+    [Fact]
+    public async Task StatusRencana_ArchivedPlatformNotOverdue()
+    {
+        var (client, _, kredivo) = await StatusSeedAsync();
+        (await client.PostAsync($"/api/platforms/{kredivo}/archive")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var body = await (await client.GetAsync("/api/dashboard")).ReadJsonAsync();
+
+        body.GetProperty("statusRencana").GetProperty("terlambat").GetArrayLength().Should().Be(0);
+    }
 }

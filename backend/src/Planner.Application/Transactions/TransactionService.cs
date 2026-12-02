@@ -110,6 +110,13 @@ public sealed class TransactionService(
             platform.EnsureActive();
         }
 
+        var movedAway = platform.Id != previousPlatformId || request.BulanAnggaran!.Value != transaction.BulanAnggaran;
+        if (movedAway)
+        {
+            // A plan check says "this transaction settled the cell"; once it leaves the cell the check would be stale.
+            db.PlanChecks.RemoveRange(await db.PlanChecks.Where(c => c.TransactionId == id).ToListAsync(ct));
+        }
+
         transaction.Tanggal = request.Tanggal!.Value;
         transaction.BulanAnggaran = request.BulanAnggaran!.Value;
         transaction.PlatformId = platform.Id;

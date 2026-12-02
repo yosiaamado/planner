@@ -10,9 +10,10 @@ import { renderWithClient } from "@/test/render";
 import RegisterPage from "./page";
 
 const replace = vi.fn();
+let search = "";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
-  useSearchParams: () => new URLSearchParams(""),
+  useSearchParams: () => new URLSearchParams(search),
 }));
 
 async function fill(email: string, password: string) {
@@ -22,7 +23,10 @@ async function fill(email: string, password: string) {
   return user;
 }
 
-beforeEach(() => replace.mockClear());
+beforeEach(() => {
+  replace.mockClear();
+  search = "";
+});
 
 describe("daftar", () => {
   it("submits valid data and redirects to / (honeypot sent as website, name omitted when empty)", async () => {
@@ -38,6 +42,31 @@ describe("daftar", () => {
     await user.click(screen.getByRole("button", { name: "Daftar" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(body).toEqual({ email: "baru@example.com", password: "password-panjang", website: "" });
+  });
+
+  it("after register redirects to a safe next and ignores an external one", async () => {
+    search = "next=/gabung/K7MPQ2";
+    const { unmount } = renderWithClient(<RegisterPage />);
+    let user = await fill("baru@example.com", "password-panjang");
+    await user.click(screen.getByRole("button", { name: "Daftar" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/gabung/K7MPQ2"));
+    unmount();
+
+    replace.mockClear();
+    search = "next=//evil.example";
+    renderWithClient(<RegisterPage />);
+    user = await fill("baru@example.com", "password-panjang");
+    await user.click(screen.getByRole("button", { name: "Daftar" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  });
+
+  it("Masuk links keep next", async () => {
+    search = "next=/gabung/K7MPQ2";
+    renderWithClient(<RegisterPage />);
+    expect(screen.getByRole("link", { name: "Masuk" })).toHaveAttribute("href", "/login?next=%2Fgabung%2FK7MPQ2");
+    const user = await fill("terdaftar@example.com", "password-panjang");
+    await user.click(screen.getByRole("button", { name: "Daftar" }));
+    expect(await screen.findByRole("link", { name: "Masuk di sini" })).toHaveAttribute("href", "/login?next=%2Fgabung%2FK7MPQ2");
   });
 
   it("disables submit until email and password are filled and shows the length hint", async () => {

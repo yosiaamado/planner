@@ -17,7 +17,13 @@ using Planner.Infrastructure.Persistence;
 
 namespace Planner.IntegrationTests;
 
-public sealed class ApiFactory(string connectionString) : WebApplicationFactory<Program>
+public sealed class ApiFactory(
+    string connectionString,
+    int joinCodeAttemptLimit = 1000,
+    int joinCodeNetworkLimit = 100_000,
+    int invalidCodeLimit = 100_000,
+    string logLevel = "Fatal")
+    : WebApplicationFactory<Program>
 {
     public const string Origin = "https://planner.test";
     public const string DefaultPassword = "correct-horse-battery";
@@ -27,6 +33,8 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
     private static int _ipCounter;
 
     public TestClock Clock { get; } = new();
+
+    public CapturingLogSink Logs { get; } = new();
 
     public string ConnectionString { get; } = connectionString;
 
@@ -38,7 +46,10 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
             ["App:PublicOrigin"] = Origin,
             ["Startup:RunMigrations"] = "false",
             ["Auth:CookieSecure"] = "true",
-            ["Serilog:MinimumLevel:Default"] = "Fatal",
+            ["Serilog:MinimumLevel:Default"] = logLevel,
+            ["JoinPlan:CodeAttemptLimit"] = joinCodeAttemptLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["JoinPlan:CodeNetworkLimit"] = joinCodeNetworkLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["JoinPlan:InvalidCodeLimit"] = invalidCodeLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings));
         builder.ConfigureTestServices(services =>
@@ -47,6 +58,8 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
             services.AddSingleton<IAppClock>(Clock);
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, LoopbackPeerStartupFilter>();
             services.AddSingleton<Planner.Api.Endpoints.IEndpointModule, ProvisioningProbeModule>();
+            services.AddSingleton<Planner.Api.Endpoints.IEndpointModule, GabungBoomModule>();
+            services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
         });
     }
 
@@ -233,4 +246,17 @@ public sealed class ApiFixture : IAsyncLifetime
     {
         await Factory.DisposeAsync();
     }
+}
+
+public sealed class CapturingLogSink : Serilog.Core.ILogEventSink
+{
+    public System.Collections.Concurrent.ConcurrentQueue<Serilog.Events.LogEvent> Events { get; } = new();
+
+    public void Emit(Serilog.Events.LogEvent logEvent) => Events.Enqueue(logEvent);
+}
+
+public sealed class GabungBoomModule : Planner.Api.Endpoints.IEndpointModule
+{
+    public void MapEndpoints(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder app) =>
+        app.MapGet("/api/gabung/{kode}/boom", (string kode) => Task.FromException<IResult>(new InvalidOperationException("boom")));
 }

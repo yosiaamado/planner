@@ -7,7 +7,7 @@ export function BillsGaugeCard({ d, index }: { d: Dashboard; index: number }) {
   const { total, lunas } = d.tagihan;
   const pct = total > 0 ? Math.round((lunas / total) * 100) : 0;
   return (
-    <Card index={index} aria-labelledby="gauge-title" className="lg:col-span-4">
+    <Card index={index} aria-labelledby="gauge-title" className="lg:col-span-6">
       <CardHeader title="Progres tagihan" titleId="gauge-title" eyebrow={formatMonth(d.currentMonth)} action={<CardAction href="/catat" label="Buka catatan transaksi" />} />
       <div role="progressbar" aria-label="Tagihan lunas" aria-valuemin={0} aria-valuemax={total} aria-valuenow={lunas} aria-valuetext={`${lunas} dari ${total} lunas`}>
         <Gauge value={lunas} max={total}>

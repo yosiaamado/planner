@@ -14,4 +14,9 @@ describe("design-system pickers", () => {
     const offenders = tsxFiles(__dirname).filter((f) => /<select\b|type=\{?["'](month|date|datetime-local)["']/.test(readFileSync(f, "utf8")));
     expect(offenders.map((f) => path.relative(__dirname, f))).toEqual([]);
   });
+
+  it("no tsx file uses a native checkbox (use RoundCheck)", () => {
+    const offenders = tsxFiles(__dirname).filter((f) => /type=\{?["']checkbox["']/.test(readFileSync(f, "utf8")));
+    expect(offenders.map((f) => path.relative(__dirname, f))).toEqual([]);
+  });
 });

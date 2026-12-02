@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Bills;
 using Planner.Application.Calculation;
+using Planner.Application.Savings;
 using Planner.Domain.Bills;
 using Planner.Domain.Calculation;
 using Planner.Domain.Common;
@@ -10,10 +11,11 @@ using Planner.Domain.Entities;
 namespace Planner.Application.Dashboard;
 
 public sealed class DashboardService(
-    CashflowInputLoader loader, IAppClock clock, IAppDbContext db, BillService billService, RecordedBalanceCalculator balance)
+    CashflowInputLoader loader, IAppClock clock, IAppDbContext db, BillService billService, RecordedBalanceCalculator balance,
+    SavingsService savings)
     : IApplicationService
 {
-    private const int ProjectionMonthsAhead = 12;
+    public const int ProjectionMonthsAhead = 12;
 
     public async Task<DashboardResponse> GetAsync(CancellationToken ct)
     {
@@ -57,7 +59,48 @@ public sealed class DashboardService(
                 sisaCicilanKeDepan),
             new DashboardTabunganAman(proyeksiNow?.ExpectedTabungan ?? 0, proyeksi.Months[^1].TabunganAmanKumulatif),
             await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct) ?? UserSettings.DefaultTanggalBatasGaji,
-            await db.BalanceAdjustments.AsNoTracking().MaxAsync(a => (DateOnly?)a.Tanggal, ct));
+            await db.BalanceAdjustments.AsNoTracking().MaxAsync(a => (DateOnly?)a.Tanggal, ct),
+            await TabunganAsync(saldoSekarang, cur, ct),
+            await StatusRencanaAsync(input, rencanaNow, proyeksiNow, today, ct));
+    }
+
+    private async Task<DashboardTabungan> TabunganAsync(long saldoUtama, YearMonth cur, CancellationToken ct)
+    {
+        var saldoTabungan = await savings.BalanceAsync(ct);
+        var rencana = await db.SavingsPlans.AsNoTracking().Where(p => p.Bulan == cur).SumAsync(p => (long?)p.Nominal, ct) ?? 0;
+        var setor = await db.SavingsEntries.AsNoTracking()
+            .Where(e => e.Tipe == SavingsTipe.Setor && e.BulanAnggaran == cur).SumAsync(e => (long?)e.Nominal, ct) ?? 0;
+        var saldoJoinPlan = await db.JoinPlanEntries.AsNoTracking()
+            .SumAsync(e => (long?)(e.Tipe == SavingsTipe.Setor ? e.Nominal : -e.Nominal), ct) ?? 0;
+        return new DashboardTabungan(saldoUtama, saldoTabungan, saldoJoinPlan, saldoUtama + saldoTabungan + saldoJoinPlan, rencana, setor);
+    }
+
+    private async Task<DashboardStatusRencana?> StatusRencanaAsync(
+        CashflowInput input, MonthResult? rencana, MonthResult? proyeksi, DateOnly today, CancellationToken ct)
+    {
+        if (rencana is null || proyeksi is null)
+        {
+            return null;
+        }
+
+        var cur = clock.CurrentMonth;
+        var dailyExpense = await db.Settings.AsNoTracking().Select(s => s.DailyExpensePlatformId).FirstOrDefaultAsync(ct);
+        var platforms = await db.Platforms.AsNoTracking()
+            .Where(p => p.IsActive && p.TanggalJatuhTempo != null && p.Id != dailyExpense)
+            .Select(p => new { p.Id, p.Name, p.Jenis, Due = p.TanggalJatuhTempo!.Value })
+            .ToListAsync(ct);
+        var plans = input.Plans.Where(a => a.Month == cur).GroupBy(a => a.PlatformId).ToDictionary(g => g.Key, g => g.Sum(a => a.Nominal));
+        var actuals = input.Actuals.Where(a => a.Month == cur).GroupBy(a => a.PlatformId).ToDictionary(g => g.Key, g => g.Sum(a => a.Nominal));
+        var candidates = platforms
+            .Select(p => new OverdueCandidate(
+                p.Id, p.Name, p.Jenis, p.Due, plans.GetValueOrDefault(p.Id), actuals.GetValueOrDefault(p.Id), input.PaidAdjustments.Contains((p.Id, cur))))
+            .ToList();
+        var result = StatusRencanaCalculator.Compute(rencana, proyeksi, candidates, today);
+        return new DashboardStatusRencana(
+            result.Level, result.LevelDasar, result.Persen, result.Selisih, result.AsetProyeksi, result.AsetRencana,
+            result.SaldoProyeksi, result.KeluarRencana,
+            result.Terlambat.Select(o => new DashboardTerlambat(o.PlatformId, o.Name, o.Jenis, o.JatuhTempo, o.Rencana, o.Realisasi, o.Sisa, o.Status)).ToList(),
+            result.TotalTerlambat);
     }
 
     private static DashboardTotals Totals(MonthResult? month) =>

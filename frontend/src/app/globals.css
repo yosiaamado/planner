@@ -21,6 +21,8 @@
   --warning-soft: rgb(217 148 0 / 0.14);
   --success: #3a6410;
   --success-soft: rgb(101 163 13 / 0.15);
+  --check-partial: #ea580c;
+  --check-done: #15803d;
   --ring: #7c3aed;
   --overlay: rgb(10 10 20 / 0.45);
   --card-shadow: 0 1px 2px rgb(15 15 30 / 0.05), 0 8px 24px -12px rgb(15 15 30 / 0.1);
@@ -60,6 +62,8 @@
   --warning-soft: rgb(251 191 36 / 0.14);
   --success: #bef264;
   --success-soft: rgb(163 230 53 / 0.14);
+  --check-partial: #ea580c;
+  --check-done: #16a34a;
   --ring: #a78bfa;
   --overlay: rgb(0 0 0 / 0.65);
   --card-shadow: none;
@@ -100,6 +104,8 @@
     --warning-soft: rgb(251 191 36 / 0.14);
     --success: #bef264;
     --success-soft: rgb(163 230 53 / 0.14);
+    --check-partial: #ea580c;
+    --check-done: #16a34a;
     --ring: #a78bfa;
     --overlay: rgb(0 0 0 / 0.65);
     --card-shadow: none;
@@ -140,6 +146,8 @@
   --color-warning-soft: var(--warning-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-check-partial: var(--check-partial);
+  --color-check-done: var(--check-done);
   --color-glass: var(--glass);
   --color-tooltip: var(--tooltip-bg);
   --color-tooltip-fg: var(--tooltip-fg);

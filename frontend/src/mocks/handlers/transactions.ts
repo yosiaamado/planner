@@ -93,6 +93,7 @@ export const transactionsHandlers = [
     const before = state.transactions.length;
     state.transactions = state.transactions.filter((t) => t.id !== params.id);
     if (state.transactions.length === before) return problem(404, "NOT_FOUND", "Transaksi tidak ditemukan.");
+    state.planChecks = state.planChecks.filter((c) => c.autoId !== params.id);
     return new HttpResponse(null, { status: 204 });
   }),
 ];

@@ -50,6 +50,12 @@ public interface IAppDbContext
 
     DbSet<BalanceAdjustment> BalanceAdjustments { get; }
 
+    DbSet<SavingsEntry> SavingsEntries { get; }
+
+    DbSet<SavingsPlan> SavingsPlans { get; }
+
+    DbSet<PlanCheck> PlanChecks { get; }
+
     DbSet<Loan> Loans { get; }
 
     DbSet<Scenario> Scenarios { get; }
@@ -62,7 +68,21 @@ public interface IAppDbContext
 
     DbSet<DailyCategoryBudget> DailyCategoryBudgets { get; }
 
+    DbSet<JoinPlan> JoinPlans { get; }
+
+    DbSet<JoinPlanMember> JoinPlanMembers { get; }
+
+    DbSet<JoinPlanInvite> JoinPlanInvites { get; }
+
+    DbSet<JoinPlanEntry> JoinPlanEntries { get; }
+
     DatabaseFacade Database { get; }
+
+    // Serialises concurrent savings-balance changes of the current user; must run inside a DB transaction.
+    Task LockSavingsAsync(CancellationToken ct);
+
+    // Serialises every mutation of one Join Plan across all members; must run inside a DB transaction.
+    Task LockJoinPlanAsync(Guid planId, CancellationToken ct);
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

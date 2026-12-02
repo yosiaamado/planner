@@ -43,12 +43,12 @@ describe("Daily month modal", () => {
     expect(await within(dialog).findByText(/Menampilkan 2\.000 catatan terbaru/)).toBeInTheDocument();
   });
 
-  it("opens the plain cell editor for a platform that is not linked", async () => {
+  it("edits a platform that is not linked inline, without the daily modal", async () => {
     const user = userEvent.setup();
     renderWithClient(<RencanaView />);
     await user.click(await screen.findByRole("button", { name: /^Paylater A, Desember 2026/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByLabelText("Nominal rencana")).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "Rencana Paylater A, Desember 2026" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Buka di Daily Budget/ })).not.toBeInTheDocument();
   });
 

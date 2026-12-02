@@ -15,6 +15,7 @@ export const settings: Settings = {
   tanggalBatasGaji: 25,
   targetTabunganPerBulan: 3000000,
   bufferMinimum: 500000,
+  saldoAwalTabungan: 0,
   timezone: "Asia/Jakarta",
   mataUang: "IDR",
 };
@@ -85,5 +86,18 @@ export function makeDashboard(): Dashboard {
     tabunganAman: { bulanIni: 0, akhirProyeksi: 31400000 },
     tanggalBatasGaji: 25,
     penyesuaianTerakhir: null,
+    tabungan: { saldoUtama: 2100000, saldoTabungan: 0, saldoJoinPlan: 0, totalAset: 2100000, rencanaBulanIni: 0, setorBulanIni: 0 },
+    statusRencana: {
+      level: "on_track",
+      levelDasar: "on_track",
+      persen: 0,
+      selisih: 0,
+      asetProyeksi: 8540000,
+      asetRencana: 8540000,
+      saldoProyeksi: 8540000,
+      keluarRencana: 8560000,
+      terlambat: [],
+      totalTerlambat: 0,
+    },
   };
 }

@@ -4,6 +4,7 @@ import type { Mode, Month, MonthStatus } from "@/lib/api/types";
 import { addMonths } from "@/lib/month";
 import { platforms, settings } from "../fixtures";
 import { dailyLinkOf } from "./daily-reports";
+import { state } from "./state";
 
 export const CURRENT_MONTH: Month = "2026-12";
 const START: Month = "2026-12";
@@ -28,7 +29,19 @@ export function baselineMonths(): { bulan: Month; masuk: number; keluar: number;
 export function buildRows(mode: Mode): MonthRow[] {
   const base = baselineMonths();
   const realisasi = mode === "realisasi";
-  const saldos = realisasi ? base.map(() => settings.saldoAwal) : base.map((b) => b.saldo);
+  const saldoAwalTabungan = state.settings.saldoAwalTabungan;
+  const planOf = (m: Month) => state.savingsPlans.find((p) => p.bulan === m)?.nominal ?? 0;
+  const net = (m: Month, tipe: "setor" | "tarik") => state.savingsEntries.filter((e) => e.tipe === tipe && e.bulanAnggaran === m).reduce((a, e) => a + e.nominal, 0);
+  const mutasi = base.map((b) => {
+    const actual = net(b.bulan, "setor") - net(b.bulan, "tarik");
+    if (mode === "rencana") return planOf(b.bulan);
+    if (mode === "realisasi") return actual;
+    if (b.bulan < CURRENT_MONTH) return actual;
+    return b.bulan === CURRENT_MONTH ? Math.max(net(b.bulan, "setor"), planOf(b.bulan)) - net(b.bulan, "tarik") : planOf(b.bulan);
+  });
+  const cumulative = mutasi.map((_, i) => mutasi.slice(0, i + 1).reduce((a, n) => a + n, 0));
+  const withoutSavings = realisasi ? base.map(() => settings.saldoAwal) : base.map((b) => b.saldo);
+  const saldos = withoutSavings.map((s, i) => s - cumulative[i]);
   const aman: number[] = new Array(base.length);
   let suffix = Infinity;
   for (let i = base.length - 1; i >= 0; i--) {
@@ -58,6 +71,11 @@ export function buildRows(mode: Mode): MonthRow[] {
         pengeluaran_rutin: rutin > keluar ? keluar : rutin,
         cicilan_utang: Math.max(0, keluar - rutin),
       },
+      mutasiTabungan: mutasi[i],
+      tabungan: saldoAwalTabungan + cumulative[i],
+      mutasiJoinPlan: 0,
+      joinPlan: 0,
+      totalAset: withoutSavings[i] + saldoAwalTabungan,
       selisihRealisasiRencana: i === 0 ? { masuk: -b.masuk, keluar: -b.keluar, sisa: -SISA[0] } : null,
     };
   });

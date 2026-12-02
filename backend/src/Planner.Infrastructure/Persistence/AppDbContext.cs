@@ -29,6 +29,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<BalanceAdjustment> BalanceAdjustments => Set<BalanceAdjustment>();
 
+    public DbSet<SavingsEntry> SavingsEntries => Set<SavingsEntry>();
+
+    public DbSet<SavingsPlan> SavingsPlans => Set<SavingsPlan>();
+
+    public DbSet<PlanCheck> PlanChecks => Set<PlanCheck>();
+
     public DbSet<Loan> Loans => Set<Loan>();
 
     public DbSet<Scenario> Scenarios => Set<Scenario>();
@@ -40,6 +46,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
     public DbSet<DailyCategory> DailyCategories => Set<DailyCategory>();
 
     public DbSet<DailyCategoryBudget> DailyCategoryBudgets => Set<DailyCategoryBudget>();
+
+    public DbSet<JoinPlan> JoinPlans => Set<JoinPlan>();
+
+    public DbSet<JoinPlanMember> JoinPlanMembers => Set<JoinPlanMember>();
+
+    public DbSet<JoinPlanInvite> JoinPlanInvites => Set<JoinPlanInvite>();
+
+    public DbSet<JoinPlanEntry> JoinPlanEntries => Set<JoinPlanEntry>();
 
     // Guid.Empty matches no row, so a context without a user fails closed instead of returning everything.
     private Guid CurrentUserId =>
@@ -59,6 +73,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         configurationBuilder.Properties<LoanTipe>().HaveConversion<EnumSnakeCaseConverter<LoanTipe>>().HaveMaxLength(32);
         configurationBuilder.Properties<LoanStatus>().HaveConversion<EnumSnakeCaseConverter<LoanStatus>>().HaveMaxLength(32);
         configurationBuilder.Properties<DailyKind>().HaveConversion<EnumSnakeCaseConverter<DailyKind>>().HaveMaxLength(16);
+        configurationBuilder.Properties<SavingsTipe>().HaveConversion<EnumSnakeCaseConverter<SavingsTipe>>().HaveMaxLength(10);
+        configurationBuilder.Properties<JoinPlanPeran>().HaveConversion<EnumSnakeCaseConverter<JoinPlanPeran>>().HaveMaxLength(16);
+        configurationBuilder.Properties<JoinPlanMemberStatus>().HaveConversion<EnumSnakeCaseConverter<JoinPlanMemberStatus>>().HaveMaxLength(20);
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
     }
 
@@ -73,15 +90,31 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         modelBuilder.Entity<Transaction>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<BillAdjustment>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<BalanceAdjustment>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<SavingsEntry>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<SavingsPlan>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<PlanCheck>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<Loan>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<Scenario>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<LegacyMonth>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<LegacyItem>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<DailyCategory>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<DailyCategoryBudget>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<JoinPlanEntry>().HasQueryFilter(e => e.UserId == CurrentUserId);
     }
 
     DatabaseFacade IAppDbContext.Database => Database;
+
+    public Task LockSavingsAsync(CancellationToken ct)
+    {
+        var key = $"savings:{CurrentUserId}";
+        return Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+    }
+
+    public Task LockJoinPlanAsync(Guid planId, CancellationToken ct)
+    {
+        var key = $"joinplan:{planId}";
+        return Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+    }
 
     private sealed class Restore(AppDbContext context, Guid? previous) : IDisposable
     {

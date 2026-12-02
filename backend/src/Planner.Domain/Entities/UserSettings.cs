@@ -14,6 +14,8 @@ public sealed class UserSettings : IUserOwned
 
     public long SaldoAwal { get; set; }
 
+    public long SaldoAwalTabungan { get; set; }
+
     public DateOnly TanggalSaldoAwal { get; set; }
 
     public YearMonth BulanMulaiRencana { get; set; }

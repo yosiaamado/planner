@@ -153,6 +153,7 @@ public sealed class PlanTests : IClassFixture<ApiFixture>
 
         await _factory.InsertLoanWithPlanItemAsync(userId, cair, cicilan, new(2027, 1), 2_250_000);
         await client.PutCellAsync(kos, "2027-01", 999);
+        (await client.PostTransactionAsync(lama, "2026-12-05", 10)).StatusCode.Should().Be(HttpStatusCode.Created);
         await client.PostAsync($"/api/platforms/{lama}/archive");
 
         var first = await (await client.PostAsync("/api/plans/copy-month", new { sourceMonth = "2026-12", targetMonth = "2027-01", overwrite = false })).ReadJsonAsync();
@@ -179,7 +180,7 @@ public sealed class PlanTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Grid_ArchivedPlatformOnlyWhenItHasCellsInRange_AllJenisGroupsPresent()
+    public async Task Grid_ArchivedPlatformIsHidden_AllJenisGroupsPresent()
     {
         var client = await _factory.LoggedInClientAsync();
         var withCells = await client.CreatePlatformAsync("Punya sel", "pengeluaran_rutin");
@@ -193,7 +194,7 @@ public sealed class PlanTests : IClassFixture<ApiFixture>
         grid.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("jenis").GetString())
             .Should().Equal("pemasukan", "pemasukan_tambahan", "pengeluaran_rutin", "cicilan_utang");
         grid.GetProperty("groups").EnumerateArray().Single(g => g.GetProperty("jenis").GetString() == "pengeluaran_rutin")
-            .GetProperty("platforms").EnumerateArray().Select(p => p.GetProperty("name").GetString()).Should().Equal("Punya sel");
+            .GetProperty("platforms").EnumerateArray().Should().BeEmpty();
     }
 
     [Fact]

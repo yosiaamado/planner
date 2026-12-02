@@ -240,6 +240,241 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Emoji")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("emoji");
+
+                    b.Property<string>("Nama")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nama");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<long>("Target")
+                        .HasColumnType("bigint")
+                        .HasColumnName("target");
+
+                    b.Property<DateOnly?>("TargetTanggal")
+                        .HasColumnType("date")
+                        .HasColumnName("target_tanggal");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Warna")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("warna");
+
+                    b.HasKey("Id")
+                        .HasName("pk_join_plans");
+
+                    b.HasIndex("OwnerUserId")
+                        .HasDatabaseName("ix_join_plans_owner_user_id");
+
+                    b.ToTable("join_plans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_join_plans_target_positive", "target > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlanEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("BulanAnggaran")
+                        .HasColumnType("date")
+                        .HasColumnName("bulan_anggaran");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid>("JoinPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("join_plan_id");
+
+                    b.Property<string>("Keterangan")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("keterangan");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<long>("Nominal")
+                        .HasColumnType("bigint")
+                        .HasColumnName("nominal");
+
+                    b.Property<bool>("Sistem")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sistem");
+
+                    b.Property<DateOnly>("Tanggal")
+                        .HasColumnType("date")
+                        .HasColumnName("tanggal");
+
+                    b.Property<string>("Tipe")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tipe");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_join_plan_entries");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_join_plan_entries_member_id");
+
+                    b.HasIndex("JoinPlanId", "CreatedAt")
+                        .HasDatabaseName("ix_join_plan_entries_join_plan_id_created_at");
+
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_join_plan_entries_user_id_idempotency_key");
+
+                    b.HasIndex("UserId", "Tanggal")
+                        .HasDatabaseName("ix_join_plan_entries_user_id_tanggal");
+
+                    b.ToTable("join_plan_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_join_plan_entries_bulan_first_day", "extract(day from bulan_anggaran) = 1");
+
+                            t.HasCheckConstraint("ck_join_plan_entries_idempotency", "sistem or idempotency_key is not null");
+
+                            t.HasCheckConstraint("ck_join_plan_entries_nominal_positive", "nominal > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlanInvite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("JoinPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("join_plan_id");
+
+                    b.Property<string>("Kode")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character(6)")
+                        .HasColumnName("kode")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_join_plan_invites");
+
+                    b.HasIndex("JoinPlanId")
+                        .HasDatabaseName("ix_join_plan_invites_join_plan_id");
+
+                    b.HasIndex("Kode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_join_plan_invites_kode")
+                        .HasFilter("revoked_at is null");
+
+                    b.ToTable("join_plan_invites", (string)null);
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlanMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("JoinPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("join_plan_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<DateTimeOffset?>("LeftAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("left_at");
+
+                    b.Property<string>("Peran")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("peran");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_join_plan_members");
+
+                    b.HasIndex("JoinPlanId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_join_plan_members_join_plan_id_user_id")
+                        .HasFilter("status = 'aktif'");
+
+                    b.HasIndex("UserId", "Status")
+                        .HasDatabaseName("ix_join_plan_members_user_id_status");
+
+                    b.ToTable("join_plan_members", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_join_plan_members_left_at", "(status = 'aktif') = (left_at is null)");
+                        });
+                });
+
             modelBuilder.Entity("Planner.Domain.Entities.LegacyItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -477,6 +712,62 @@ namespace Planner.Infrastructure.Persistence.Migrations
                     b.ToTable("login_failures", (string)null);
                 });
 
+            modelBuilder.Entity("Planner.Domain.Entities.PlanCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Bulan")
+                        .HasColumnType("date")
+                        .HasColumnName("bulan");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("PlatformId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("platform_id");
+
+                    b.Property<Guid?>("SavingsEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("savings_entry_id");
+
+                    b.Property<Guid?>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plan_checks");
+
+                    b.HasIndex("PlatformId")
+                        .HasDatabaseName("ix_plan_checks_platform_id");
+
+                    b.HasIndex("SavingsEntryId")
+                        .HasDatabaseName("ix_plan_checks_savings_entry_id");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("ix_plan_checks_transaction_id");
+
+                    b.HasIndex("UserId", "PlatformId", "Bulan")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plan_checks_user_id_platform_id_bulan");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "PlatformId", "Bulan"), false);
+
+                    b.ToTable("plan_checks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_plan_checks_bulan_first_day", "extract(day from bulan) = 1");
+
+                            t.HasCheckConstraint("ck_plan_checks_target", "(platform_id is not null and savings_entry_id is null) or (platform_id is null and transaction_id is null)");
+                        });
+                });
+
             modelBuilder.Entity("Planner.Domain.Entities.PlanItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -610,6 +901,98 @@ namespace Planner.Infrastructure.Persistence.Migrations
                     b.ToTable("platforms", null, t =>
                         {
                             t.HasCheckConstraint("ck_platforms_jenis", "jenis in ('pemasukan','pemasukan_tambahan','pengeluaran_rutin','cicilan_utang')");
+                        });
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.SavingsEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("BulanAnggaran")
+                        .HasColumnType("date")
+                        .HasColumnName("bulan_anggaran");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Keterangan")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("keterangan");
+
+                    b.Property<long>("Nominal")
+                        .HasColumnType("bigint")
+                        .HasColumnName("nominal");
+
+                    b.Property<DateOnly>("Tanggal")
+                        .HasColumnType("date")
+                        .HasColumnName("tanggal");
+
+                    b.Property<string>("Tipe")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tipe");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_savings_entries");
+
+                    b.HasIndex("UserId", "Tanggal")
+                        .HasDatabaseName("ix_savings_entries_user_id_tanggal");
+
+                    b.ToTable("savings_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_savings_entries_bulan_first_day", "extract(day from bulan_anggaran) = 1");
+
+                            t.HasCheckConstraint("ck_savings_entries_nominal_positive", "nominal > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.SavingsPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Bulan")
+                        .HasColumnType("date")
+                        .HasColumnName("bulan");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("Nominal")
+                        .HasColumnType("bigint")
+                        .HasColumnName("nominal");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_savings_plans");
+
+                    b.HasIndex("UserId", "Bulan")
+                        .IsUnique()
+                        .HasDatabaseName("ix_savings_plans_user_id_bulan");
+
+                    b.ToTable("savings_plans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_savings_plans_bulan_first_day", "extract(day from bulan) = 1");
+
+                            t.HasCheckConstraint("ck_savings_plans_nominal_positive", "nominal > 0");
                         });
                 });
 
@@ -868,6 +1251,12 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("saldo_awal");
 
+                    b.Property<long>("SaldoAwalTabungan")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("saldo_awal_tabungan");
+
                     b.Property<short>("TanggalBatasGaji")
                         .HasColumnType("smallint")
                         .HasColumnName("tanggal_batas_gaji");
@@ -898,6 +1287,8 @@ namespace Planner.Infrastructure.Persistence.Migrations
                     b.ToTable("settings", null, t =>
                         {
                             t.HasCheckConstraint("ck_settings_bulan_mulai_first_day", "extract(day from bulan_mulai_rencana) = 1");
+
+                            t.HasCheckConstraint("ck_settings_saldo_awal_tabungan", "saldo_awal_tabungan >= 0");
 
                             t.HasCheckConstraint("ck_settings_tanggal_batas_gaji", "tanggal_batas_gaji between 1 and 28");
                         });
@@ -955,6 +1346,67 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_daily_category_budgets_users_user_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlan", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_join_plans_users_owner_user_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlanEntry", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.JoinPlan", null)
+                        .WithMany()
+                        .HasForeignKey("JoinPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_join_plan_entries_join_plans_join_plan_id");
+
+                    b.HasOne("Planner.Domain.Entities.JoinPlanMember", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_join_plan_entries_join_plan_members_member_id");
+
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_join_plan_entries_users_user_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlanInvite", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.JoinPlan", null)
+                        .WithMany()
+                        .HasForeignKey("JoinPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_join_plan_invites_join_plans_join_plan_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlanMember", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.JoinPlan", null)
+                        .WithMany()
+                        .HasForeignKey("JoinPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_join_plan_members_join_plans_join_plan_id");
+
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_join_plan_members_users_user_id");
                 });
 
             modelBuilder.Entity("Planner.Domain.Entities.LegacyItem", b =>
@@ -1015,6 +1467,34 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_loans_users_user_id");
                 });
 
+            modelBuilder.Entity("Planner.Domain.Entities.PlanCheck", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.Platform", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_plan_checks_platforms_platform_id");
+
+                    b.HasOne("Planner.Domain.Entities.SavingsEntry", null)
+                        .WithMany()
+                        .HasForeignKey("SavingsEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_plan_checks_savings_entries_savings_entry_id");
+
+                    b.HasOne("Planner.Domain.Entities.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_plan_checks_transactions_transaction_id");
+
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_checks_users_user_id");
+                });
+
             modelBuilder.Entity("Planner.Domain.Entities.PlanItem", b =>
                 {
                     b.HasOne("Planner.Domain.Entities.Loan", null)
@@ -1046,6 +1526,26 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_platforms_users_user_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.SavingsEntry", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_savings_entries_users_user_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.SavingsPlan", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_savings_plans_users_user_id");
                 });
 
             modelBuilder.Entity("Planner.Domain.Entities.Scenario", b =>

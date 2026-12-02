@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AmbientGlow } from "@/components/page/ambient-glow";
 import { PageHeader } from "@/components/ui/page-header";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -24,7 +25,9 @@ export default function RegisterPage() {
             description="Daftar gratis dan mulai catat utang, cicilan, dan arus kas Anda."
           />
         </div>
-        <RegisterForm />
+        <Suspense fallback={null}>
+          <RegisterForm />
+        </Suspense>
       </div>
     </main>
   );

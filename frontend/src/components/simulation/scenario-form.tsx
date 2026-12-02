@@ -1,5 +1,6 @@
 "use client";
 
+import { RoundCheck } from "@/components/ui/round-check";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ function CheckList({ legend, hint, items, selected, onToggle }: { legend: string
         {items.map((l) => (
           <li key={l.id}>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 text-sm">
-              <input type="checkbox" className="size-5 accent-(--accent)" checked={selected.includes(l.id)} onChange={() => onToggle(l.id)} />
+              <RoundCheck label={l.nama} checked={selected.includes(l.id)} onCheckedChange={() => onToggle(l.id)} />
               <span className="min-w-0 flex-1 truncate">{l.nama}</span>
               <span className="shrink-0 tabular-nums text-muted">{formatRupiah(l.cair)}</span>
             </label>
@@ -175,7 +176,7 @@ export function ScenarioForm({ draft, onChange, loans, platforms, months, curren
         </summary>
         <div className="space-y-6 border-t border-border p-4">
           <label className="flex min-h-11 items-start gap-3 text-sm">
-            <input type="checkbox" className="mt-0.5 size-5 accent-(--accent)" checked={draft.tanpaThr} disabled={!thr} onChange={(e) => onChange({ tanpaThr: e.target.checked })} />
+            <RoundCheck label="Tanpa THR" checked={draft.tanpaThr} disabled={!thr} onCheckedChange={(v) => onChange({ tanpaThr: v })} />
             <span>
               <span className="block font-medium">Tanpa THR</span>
               <span className="block text-xs text-muted">{thr ? `Abaikan pemasukan ${thr.name} untuk menguji risiko.` : "Belum ada platform pemasukan tambahan bernama THR."}</span>

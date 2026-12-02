@@ -8,6 +8,12 @@ public sealed record MonthAmount(Guid PlatformId, YearMonth Month, long Nominal)
 
 public sealed record BalanceAdjustmentAmount(YearMonth Month, long Nominal);
 
+public sealed record SavingsPlanAmount(YearMonth Month, long Nominal);
+
+public sealed record SavingsActualAmount(YearMonth Month, long Setor, long Tarik);
+
+public sealed record JoinPlanActualAmount(YearMonth Month, long Setor, long Tarik);
+
 public sealed record CashflowInput(
     YearMonth StartMonth,
     YearMonth CurrentMonth,
@@ -20,4 +26,10 @@ public sealed record CashflowInput(
     IReadOnlyList<MonthAmount> Plans,
     IReadOnlyList<MonthAmount> Actuals,
     IReadOnlySet<(Guid PlatformId, YearMonth Month)> PaidAdjustments,
-    IReadOnlyList<BalanceAdjustmentAmount>? BalanceAdjustments = null);
+    IReadOnlyList<BalanceAdjustmentAmount>? BalanceAdjustments = null,
+    long SaldoAwalTabungan = 0,
+    IReadOnlyList<SavingsPlanAmount>? SavingsPlans = null,
+    IReadOnlyList<SavingsActualAmount>? SavingsActuals = null,
+    IReadOnlySet<YearMonth>? SavingsPaid = null,
+    long JoinPlanAwal = 0,
+    IReadOnlyList<JoinPlanActualAmount>? JoinPlanActuals = null);

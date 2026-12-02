@@ -7,8 +7,11 @@ import { dailyReportsHandlers } from "./daily-reports";
 import { dashboardHandlers } from "./dashboard";
 import { exportHandlers } from "./export";
 import { historyHandlers } from "./history";
+import { joinPlanHandlers } from "./join-plans";
+import { livingCostHandlers } from "./living-cost";
 import { loansHandlers } from "./loans";
 import { plansHandlers } from "./plans";
+import { savingsHandlers } from "./savings";
 import { platformsHandlers } from "./platforms";
 import { settingsHandlers } from "./settings";
 import { simulationHandlers } from "./simulation";
@@ -32,4 +35,7 @@ export const handlers = [
   ...dailyHandlers,
   ...dailyReportsHandlers,
   ...balanceAdjustmentsHandlers,
+  ...savingsHandlers,
+  ...livingCostHandlers,
+  ...joinPlanHandlers,
 ];

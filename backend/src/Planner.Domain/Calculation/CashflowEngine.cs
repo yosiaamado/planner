@@ -27,6 +27,25 @@ public static class CashflowEngine
             }
         }
 
+        var savingsPlanByMonth = new Dictionary<YearMonth, long>();
+        foreach (var item in input.SavingsPlans ?? [])
+        {
+            savingsPlanByMonth[item.Month] = savingsPlanByMonth.GetValueOrDefault(item.Month) + item.Nominal;
+        }
+
+        var savingsActualByMonth = new Dictionary<YearMonth, (long Setor, long Tarik)>();
+        foreach (var item in input.SavingsActuals ?? [])
+        {
+            var (setor, tarik) = savingsActualByMonth.GetValueOrDefault(item.Month);
+            savingsActualByMonth[item.Month] = (setor + item.Setor, tarik + item.Tarik);
+        }
+
+        var joinPlanByMonth = new Dictionary<YearMonth, long>();
+        foreach (var item in input.JoinPlanActuals ?? [])
+        {
+            joinPlanByMonth[item.Month] = joinPlanByMonth.GetValueOrDefault(item.Month) + item.Setor - item.Tarik;
+        }
+
         var cicilanByMonth = new Dictionary<YearMonth, long>();
         YearMonth? lastCicilanMonth = null;
         foreach (var (month, cells) in plan)
@@ -87,10 +106,16 @@ public static class CashflowEngine
         var keluar = new long[count];
         var penyesuaian = new long[count];
         var saldo = new long[count];
+        var mutasi = new long[count];
+        var tabungan = new long[count];
+        var mutasiJoinPlan = new long[count];
+        var joinPlan = new long[count];
         var byJenis = new Dictionary<Jenis, long>[count];
         var byPlatform = new Dictionary<Guid, long>[count];
         var ids = new HashSet<Guid>();
         var running = input.SaldoAwal;
+        var tab = input.SaldoAwalTabungan;
+        var jp = input.JoinPlanAwal;
 
         for (var i = 0; i < count; i++)
         {
@@ -133,7 +158,13 @@ public static class CashflowEngine
             masuk[i] = jenisTotals[Jenis.Pemasukan] + jenisTotals[Jenis.PemasukanTambahan];
             keluar[i] = jenisTotals[Jenis.PengeluaranRutin] + jenisTotals[Jenis.CicilanUtang];
             penyesuaian[i] = adjustmentByMonth.GetValueOrDefault(month);
-            running += masuk[i] - keluar[i] + penyesuaian[i];
+            mutasi[i] = MutasiOf(input, month, savingsPlanByMonth, savingsActualByMonth);
+            mutasiJoinPlan[i] = joinPlanByMonth.GetValueOrDefault(month);
+            running += masuk[i] - keluar[i] + penyesuaian[i] - mutasi[i] - mutasiJoinPlan[i];
+            tab += mutasi[i];
+            tabungan[i] = tab;
+            jp += mutasiJoinPlan[i];
+            joinPlan[i] = jp;
             saldo[i] = running;
             byJenis[i] = jenisTotals;
             byPlatform[i] = platformTotals;
@@ -174,11 +205,47 @@ public static class CashflowEngine
                 StatusOf(saldo[i], input.BufferMinimum),
                 byJenis[i],
                 byPlatform[i],
-                penyesuaian[i]);
+                penyesuaian[i],
+                mutasi[i],
+                tabungan[i],
+                saldo[i] + tabungan[i] + joinPlan[i],
+                mutasiJoinPlan[i],
+                joinPlan[i]);
             cicilanAhead += cicilanByMonth.GetValueOrDefault(month);
         }
 
         return new CashflowResult(start, end, months);
+    }
+
+    private static long MutasiOf(
+        CashflowInput input,
+        YearMonth month,
+        Dictionary<YearMonth, long> plans,
+        Dictionary<YearMonth, (long Setor, long Tarik)> actuals)
+    {
+        var planned = plans.GetValueOrDefault(month);
+        var (setor, tarik) = actuals.GetValueOrDefault(month);
+        switch (input.Mode)
+        {
+            case CashflowMode.Rencana:
+                return planned;
+            case CashflowMode.Realisasi:
+                return setor - tarik;
+            case CashflowMode.Proyeksi:
+                if (month < input.CurrentMonth)
+                {
+                    return setor - tarik;
+                }
+
+                if (month == input.CurrentMonth)
+                {
+                    return (input.SavingsPaid?.Contains(month) == true ? setor : Math.Max(setor, planned)) - tarik;
+                }
+
+                return planned;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(input), input.Mode, "Mode tidak dikenal.");
+        }
     }
 
     private static MonthStatus StatusOf(long saldo, long buffer) =>

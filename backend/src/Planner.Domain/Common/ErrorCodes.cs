@@ -34,6 +34,18 @@ public static class ErrorCodes
     public const string BalanceAdjustmentOutOfOrder = "BALANCE_ADJUSTMENT_OUT_OF_ORDER";
     public const string BalanceAdjustmentBeforeStart = "BALANCE_ADJUSTMENT_BEFORE_START";
     public const string BalanceAdjustmentLimit = "BALANCE_ADJUSTMENT_LIMIT";
+    public const string PlanAlreadyChecked = "PLAN_ALREADY_CHECKED";
+    public const string NoPlan = "NO_PLAN";
+    public const string SavingsInsufficient = "SAVINGS_INSUFFICIENT";
+    public const string SavingsBalanceNegative = "SAVINGS_BALANCE_NEGATIVE";
+    public const string JoinPlanForbidden = "JOIN_PLAN_FORBIDDEN";
+    public const string JoinPlanInsufficient = "JOIN_PLAN_INSUFFICIENT";
+    public const string JoinPlanBalanceNegative = "JOIN_PLAN_BALANCE_NEGATIVE";
+    public const string JoinPlanEntrySystem = "JOIN_PLAN_ENTRY_SYSTEM";
+    public const string JoinPlanOwnerCannotLeave = "JOIN_PLAN_OWNER_CANNOT_LEAVE";
+    public const string JoinPlanFull = "JOIN_PLAN_FULL";
+    public const string JoinPlanInviteInvalid = "JOIN_PLAN_INVITE_INVALID";
+    public const string JoinPlanRateLimited = "JOIN_PLAN_RATE_LIMITED";
     public const string InternalError = "INTERNAL_ERROR";
 }
 
@@ -54,6 +66,8 @@ public static class ErrorCatalog
         [ErrorCodes.PlatformJenisLocked] = (409, "Jenis platform terkunci"),
         [ErrorCodes.PlanLockedByLoan] = (409, "Rencana dikelola pinjaman"),
         [ErrorCodes.AdjustmentExists] = (409, "Tagihan sudah ditandai lunas"),
+        [ErrorCodes.PlanAlreadyChecked] = (409, "Rencana sudah dicentang"),
+        [ErrorCodes.SavingsBalanceNegative] = (409, "Saldo tabungan akan minus"),
         [ErrorCodes.LoanStatusTransition] = (409, "Perubahan status pinjaman tidak diizinkan"),
         [ErrorCodes.BalanceAdjustmentOutOfOrder] = (409, "Sudah ada penyesuaian yang lebih baru"),
         [ErrorCodes.DailyCategoryNameTaken] = (409, "Nama kategori sudah dipakai"),
@@ -69,10 +83,20 @@ public static class ErrorCatalog
         [ErrorCodes.PlatformArchived] = (422, "Platform diarsipkan"),
         [ErrorCodes.PlatformJenisMismatch] = (422, "Jenis platform tidak sesuai"),
         [ErrorCodes.NoBill] = (422, "Tidak ada tagihan"),
+        [ErrorCodes.NoPlan] = (422, "Tidak ada rencana"),
+        [ErrorCodes.SavingsInsufficient] = (422, "Saldo tabungan tidak cukup"),
         [ErrorCodes.AdjustmentFutureMonth] = (422, "Bulan belum berjalan"),
         [ErrorCodes.ApplyPlatformRequired] = (422, "Platform wajib dipilih"),
         [ErrorCodes.LoginLocked] = (429, "Terlalu banyak percobaan login"),
         [ErrorCodes.RegisterRateLimited] = (429, "Terlalu banyak pendaftaran"),
+        [ErrorCodes.JoinPlanForbidden] = (403, "Hanya untuk pemilik Join Plan"),
+        [ErrorCodes.JoinPlanInsufficient] = (422, "Saldo Join Plan tidak cukup"),
+        [ErrorCodes.JoinPlanBalanceNegative] = (409, "Saldo Join Plan akan minus"),
+        [ErrorCodes.JoinPlanEntrySystem] = (409, "Catatan sistem tidak bisa dihapus"),
+        [ErrorCodes.JoinPlanOwnerCannotLeave] = (409, "Pemilik tidak bisa keluar"),
+        [ErrorCodes.JoinPlanFull] = (409, "Join Plan sudah penuh"),
+        [ErrorCodes.JoinPlanInviteInvalid] = (404, "Kode undangan tidak berlaku"),
+        [ErrorCodes.JoinPlanRateLimited] = (429, "Terlalu banyak percobaan"),
         [ErrorCodes.InternalError] = (500, "Terjadi kesalahan pada server"),
     };
 

@@ -10,20 +10,7 @@ import { Field, Input } from "@/components/ui/field";
 import { useLogin } from "@/lib/api/auth";
 import { ApiError, describeError } from "@/lib/api/errors";
 import { queryKeys } from "@/lib/api/query-keys";
-
-function safeNext(next: string | null): string {
-  if (!next) return "/";
-  try {
-    const u = new URL(next, window.location.origin);
-    if (u.origin !== window.location.origin) return "/";
-    const result = u.pathname + u.search + u.hash;
-    // Dot segments ("/.//evil") normalise to a protocol-relative "//evil": reject anything
-    // that does not start with exactly one slash followed by a non-slash character.
-    return /^\/(?![/\\])/.test(result) ? result : "/";
-  } catch {
-    return "/";
-  }
-}
+import { safeNext, withNext } from "@/lib/safe-next";
 
 export function LoginForm() {
   const router = useRouter();
@@ -87,7 +74,7 @@ export function LoginForm() {
       </form>
       <p className="mt-6 text-center text-sm text-muted">
         Belum punya akun?{" "}
-        <Link href="/daftar" className="font-medium text-accent underline-offset-2 hover:underline">Daftar</Link>
+        <Link href={withNext("/daftar", params.get("next"))} className="font-medium text-accent underline-offset-2 hover:underline">Daftar</Link>
       </p>
     </>
   );

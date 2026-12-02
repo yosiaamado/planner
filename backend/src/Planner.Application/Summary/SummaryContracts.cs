@@ -18,7 +18,12 @@ public sealed record MonthRowDto(
     MonthStatus Status,
     IReadOnlyDictionary<string, long> ByJenis,
     SelisihDto? SelisihRealisasiRencana,
-    long Penyesuaian)
+    long Penyesuaian,
+    long MutasiTabungan,
+    long Tabungan,
+    long TotalAset,
+    long MutasiJoinPlan,
+    long JoinPlan)
 {
     public static MonthRowDto From(MonthResult month, SelisihDto? selisih) => new(
         month.Month,
@@ -33,7 +38,12 @@ public sealed record MonthRowDto(
         month.Status,
         month.ByJenis.ToDictionary(kv => SnakeCase.From(kv.Key.ToString()), kv => kv.Value),
         selisih,
-        month.Penyesuaian);
+        month.Penyesuaian,
+        month.MutasiTabungan,
+        month.Tabungan,
+        month.TotalAset,
+        month.MutasiJoinPlan,
+        month.JoinPlan);
 }
 
 public sealed record SummaryResponse(

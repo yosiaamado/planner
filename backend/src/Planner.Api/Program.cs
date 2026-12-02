@@ -26,6 +26,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((context, services, logger) =>
     logger.ReadFrom.Configuration(context.Configuration).ReadFrom.Services(services).Enrich.FromLogContext()
+        .Enrich.With<MaskRequestPathEnricher>()
         .WriteTo.Console(new RenderedCompactJsonFormatter()));
 
 builder.Services.AddApplication();
@@ -34,6 +35,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddSingleton<SessionCookie>();
 builder.Services.AddSingleton<ClientIpResolver>();
+builder.Services.AddSingleton<JoinCodeRateLimiter>();
 builder.Services.AddOptions<SessionPolicyOptions>().Bind(builder.Configuration.GetSection(SessionPolicyOptions.Section));
 
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -114,10 +116,19 @@ foreach (var type in Assembly.GetExecutingAssembly().GetTypes()
 var app = builder.Build();
 
 app.UseSerilogRequestLogging(options =>
+{
     options.GetLevel = (http, _, ex) =>
         ex is not null || http.Response.StatusCode >= 500 ? LogEventLevel.Error
         : http.Response.StatusCode >= 400 ? LogEventLevel.Warning
-        : LogEventLevel.Information);
+        : LogEventLevel.Information;
+    options.GetMessageTemplateProperties = (http, _, elapsed, status) =>
+    [
+        new LogEventProperty("RequestMethod", new ScalarValue(http.Request.Method)),
+        new LogEventProperty("RequestPath", new ScalarValue(RequestLogPath.Mask(http.Request.Path.Value))),
+        new LogEventProperty("StatusCode", new ScalarValue(status)),
+        new LogEventProperty("Elapsed", new ScalarValue(elapsed)),
+    ];
+});
 app.UseExceptionHandler();
 app.Use(async (context, next) =>
 {

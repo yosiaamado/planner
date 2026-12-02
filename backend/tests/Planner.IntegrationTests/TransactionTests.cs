@@ -28,6 +28,14 @@ public sealed class TransactionTests : IClassFixture<ApiFixture>
     public void BudgetMonthRule_Gaji_UsesCutoffOf25(string tanggal, string expected) =>
         BudgetMonthRule.Default(DateOnly.Parse(tanggal), Jenis.Pemasukan, 25).ToString().Should().Be(expected);
 
+    [Theory]
+    [InlineData("2027-02-27", "2027-02")]
+    [InlineData("2027-02-28", "2027-03")]
+    [InlineData("2027-03-29", "2027-03")]
+    [InlineData("2027-03-30", "2027-04")]
+    public void BudgetMonthRule_Gaji_ClampsCutoffToShortMonth(string tanggal, string expected) =>
+        BudgetMonthRule.Default(DateOnly.Parse(tanggal), Jenis.Pemasukan, 30).ToString().Should().Be(expected);
+
     [Fact]
     public void BudgetMonthRule_OtherJenisNeverShift() =>
         new[] { Jenis.PemasukanTambahan, Jenis.PengeluaranRutin, Jenis.CicilanUtang }

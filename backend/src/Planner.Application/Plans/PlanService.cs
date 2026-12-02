@@ -13,7 +13,13 @@ using Planner.Domain.Entities;
 namespace Planner.Application.Plans;
 
 public sealed class PlanService(
-    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, CashflowInputLoader loader, MonthBoundsGuard bounds, DailyLinkResolver dailyLinks)
+    IAppDbContext db,
+    IAppClock clock,
+    ICurrentUser currentUser,
+    CashflowInputLoader loader,
+    MonthBoundsGuard bounds,
+    DailyLinkResolver dailyLinks,
+    PlanStatusReader statusReader)
     : IApplicationService
 {
     public async Task<PlanGridResponse> GridAsync(YearMonth? from, YearMonth? to, CancellationToken ct)
@@ -36,6 +42,7 @@ public sealed class PlanService(
         var items = await db.PlanItems.AsNoTracking().Where(i => i.Bulan >= start && i.Bulan <= end).ToListAsync(ct);
         var platforms = await db.Platforms.AsNoTracking().ToListAsync(ct);
         var links = await dailyLinks.GetPersistedAsync(ct);
+        var status = await statusReader.LoadAsync(start, end, ct);
 
         var cellsByPlatform = items.GroupBy(i => i.PlatformId).ToDictionary(
             g => g.Key,
@@ -45,18 +52,25 @@ public sealed class PlanService(
         foreach (var jenis in Enum.GetValues<Jenis>())
         {
             var rows = platforms
-                .Where(p => p.Jenis == jenis && (p.IsActive || cellsByPlatform.ContainsKey(p.Id)))
+                .Where(p => p.Jenis == jenis && p.IsActive)
                 .OrderBy(p => p.SortOrder).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(p =>
                 {
                     var cells = cellsByPlatform.GetValueOrDefault(p.Id) ?? [];
-                    return new PlanGridPlatformDto(p.Id, p.Name, p.IsActive, cells.Values.Sum(c => c.Nominal), cells, DailyLinkMarker.For(p.Id, links));
+                    var cellStatus = StatusMap(status, m => status.Platform(p, m));
+                    return new PlanGridPlatformDto(
+                        p.Id, p.Name, p.IsActive, cells.Values.Sum(c => c.Nominal), cells, DailyLinkMarker.For(p.Id, links), cellStatus);
                 })
                 .ToList();
             groups.Add(new PlanGridGroupDto(jenis, rows));
         }
 
-        return new PlanGridResponse(months, groups, await SummaryAsync(start, end, ct));
+        var savingsPlans = await db.SavingsPlans.AsNoTracking().Where(s => s.Bulan >= start && s.Bulan <= end).ToListAsync(ct);
+        var tabungan = new PlanGridTabunganDto(
+            savingsPlans.Sum(s => s.Nominal),
+            savingsPlans.ToDictionary(s => s.Bulan, s => new SavingsPlanCellDto(s.Nominal)),
+            StatusMap(status, status.Tabungan));
+        return new PlanGridResponse(months, groups, tabungan, await SummaryAsync(start, end, ct));
     }
 
     public async Task<PlanCellDto> PutCellAsync(PutPlanCellRequest request, CancellationToken ct)
@@ -215,13 +229,27 @@ public sealed class PlanService(
                 continue;
             }
 
-            var selisih = month <= clock.CurrentMonth && realisasi.TryGetValue(month, out var real)
-                ? new SelisihDto(real.Masuk - m.Masuk, real.Keluar - m.Keluar, real.Sisa - m.Sisa)
-                : null;
-            rows.Add(PlanSummaryRowDto.From(MonthRowDto.From(m, selisih)));
+            MonthResult? real = month <= clock.CurrentMonth && realisasi.TryGetValue(month, out var r) ? r : null;
+            var selisih = real is null ? null : new SelisihDto(real.Masuk - m.Masuk, real.Keluar - m.Keluar, real.Sisa - m.Sisa);
+            var realisasiSisa = real?.Sisa;
+            rows.Add(PlanSummaryRowDto.From(MonthRowDto.From(m, selisih), realisasiSisa));
         }
 
         return rows;
+    }
+
+    private static Dictionary<YearMonth, PlanCellStatusDto> StatusMap(PlanStatusData data, Func<YearMonth, PlanCellStatusDto?> cell)
+    {
+        var map = new Dictionary<YearMonth, PlanCellStatusDto>();
+        foreach (var month in data.Months)
+        {
+            if (cell(month) is { } value)
+            {
+                map[month] = value;
+            }
+        }
+
+        return map;
     }
 
     private static string? CleanCatatan(string? catatan) => string.IsNullOrWhiteSpace(catatan) ? null : catatan.Trim();

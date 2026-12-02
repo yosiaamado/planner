@@ -52,6 +52,36 @@ public sealed class CashflowInputLoader(IAppDbContext db, IAppClock clock, Plann
                 .ToListAsync(ct))
             .Select(a => (a.PlatformId, a.Bulan))
             .ToHashSet();
+        var checks = await db.PlanChecks.AsNoTracking().Select(c => new { c.PlatformId, c.Bulan }).ToListAsync(ct);
+        foreach (var check in checks.Where(c => c.PlatformId is { } id && id != dailyExpense))
+        {
+            paid.Add((check.PlatformId!.Value, check.Bulan));
+        }
+
+        var savingsPaid = checks.Where(c => c.PlatformId is null).Select(c => c.Bulan).ToHashSet();
+        var savingsPlans = await db.SavingsPlans.AsNoTracking().Select(p => new SavingsPlanAmount(p.Bulan, p.Nominal)).ToListAsync(ct);
+        var savingsBefore = await db.SavingsEntries.AsNoTracking()
+            .Where(e => e.BulanAnggaran < start)
+            .SumAsync(e => (long?)(e.Tipe == SavingsTipe.Setor ? e.Nominal : -e.Nominal), ct) ?? 0;
+        var savingsActuals = await db.SavingsEntries.AsNoTracking()
+            .Where(e => e.BulanAnggaran >= start)
+            .GroupBy(e => e.BulanAnggaran)
+            .Select(g => new SavingsActualAmount(
+                g.Key,
+                g.Sum(e => e.Tipe == SavingsTipe.Setor ? e.Nominal : 0),
+                g.Sum(e => e.Tipe == SavingsTipe.Tarik ? e.Nominal : 0)))
+            .ToListAsync(ct);
+        var joinPlanBefore = await db.JoinPlanEntries.AsNoTracking()
+            .Where(e => e.BulanAnggaran < start)
+            .SumAsync(e => (long?)(e.Tipe == SavingsTipe.Setor ? e.Nominal : -e.Nominal), ct) ?? 0;
+        var joinPlanActuals = await db.JoinPlanEntries.AsNoTracking()
+            .Where(e => e.BulanAnggaran >= start)
+            .GroupBy(e => e.BulanAnggaran)
+            .Select(g => new JoinPlanActualAmount(
+                g.Key,
+                g.Sum(e => e.Tipe == SavingsTipe.Setor ? e.Nominal : 0),
+                g.Sum(e => e.Tipe == SavingsTipe.Tarik ? e.Nominal : 0)))
+            .ToListAsync(ct);
 
         var input = new CashflowInput(
             start,
@@ -65,7 +95,13 @@ public sealed class CashflowInputLoader(IAppDbContext db, IAppClock clock, Plann
             plans,
             actuals,
             paid,
-            adjustments);
+            adjustments,
+            settings.SaldoAwalTabungan + savingsBefore,
+            savingsPlans,
+            savingsActuals,
+            savingsPaid,
+            joinPlanBefore,
+            joinPlanActuals);
         return (input, platforms);
     }
 }

@@ -40,7 +40,20 @@ describe("SettingsForm", () => {
       tanggalBatasGaji: 25,
       targetTabunganPerBulan: 3000000,
       bufferMinimum: 500000,
+      saldoAwalTabungan: 0,
     });
+  });
+
+  it("sends the saldo awal tabungan field", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<SettingsForm />);
+    const field = await screen.findByLabelText("Saldo awal tabungan");
+    expect(field).toHaveValue("0");
+    await user.clear(field);
+    await user.type(field, "2000000");
+    await user.click(screen.getByRole("button", { name: "Simpan pengaturan" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ saldoAwalTabungan: 2000000 });
   });
 
   it("blocks tanggal batas gaji outside 1..28 without a request", async () => {

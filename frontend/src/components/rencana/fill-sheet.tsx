@@ -1,5 +1,6 @@
 "use client";
 
+import { RoundCheck } from "@/components/ui/round-check";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -96,7 +97,7 @@ function FillForm({ groups, months, onDone }: { groups: PlanGroup[]; months: Mon
         )}
       </Field>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-        <input type="checkbox" className="size-5 accent-(--accent)" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} />
+        <RoundCheck label="Hanya isi bulan yang masih kosong" checked={onlyEmpty} onCheckedChange={setOnlyEmpty} />
         Hanya isi bulan yang masih kosong
       </label>
       <p className="text-xs text-muted">Bulan {formatMonth(from)} sampai {formatMonth(to)}. Bulan yang dikunci pinjaman membatalkan seluruh pengisian.</p>
