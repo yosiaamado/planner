@@ -36,12 +36,15 @@ export function PickerSurface({
   fieldProps,
   children,
   contentClassName,
+  escapeGuard,
 }: {
   title: string;
   display: React.ReactNode | null;
   fieldProps: PickerFieldProps;
   children: (api: { close: () => void }) => React.ReactNode;
   contentClassName?: string;
+  // Returns true when Escape was consumed by an inner view, so the picker stays open.
+  escapeGuard?: React.RefObject<(() => boolean) | null>;
 }) {
   const wide = useMediaQuery("(min-width: 640px)");
   const [open, setOpen] = useState(false);
@@ -60,6 +63,9 @@ export function PickerSurface({
   function onCloseAutoFocus(e: Event) {
     e.preventDefault();
     triggerRef.current?.focus();
+  }
+  function onEscapeKeyDown(e: KeyboardEvent) {
+    if (escapeGuard?.current?.()) e.preventDefault();
   }
   const body = open ? children({ close: () => setOpen(false) }) : null;
   const triggerProps = {
@@ -90,6 +96,7 @@ export function PickerSurface({
             collisionPadding={8}
             onOpenAutoFocus={onOpenAutoFocus}
             onCloseAutoFocus={onCloseAutoFocus}
+            onEscapeKeyDown={onEscapeKeyDown}
             className={cn("anim-overlay z-50 w-[min(20rem,calc(100vw-1rem))] rounded-2xl border border-border-strong bg-surface p-3 text-text shadow-xl", contentClassName)}
           >
             {body}
@@ -112,6 +119,7 @@ export function PickerSurface({
           aria-describedby={undefined}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
           className={cn(
             "anim-sheet fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto rounded-t-3xl border border-border-strong bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-text shadow-2xl",
             contentClassName,

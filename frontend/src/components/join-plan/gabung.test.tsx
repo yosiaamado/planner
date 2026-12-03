@@ -9,7 +9,7 @@ import { GabungView } from "./gabung-view";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 
-const INVALID = "Kode undangan tidak valid atau sudah tidak berlaku.";
+const INVALID = "Kode undangan tidak valid, sudah tidak berlaku, atau email akunmu belum diundang.";
 const preview = { nama: "Liburan Bali", emoji: "🏝️", warna: "#22C55E", pengundang: "Ani", sudahBergabung: false, joinPlanId: null };
 const problem = (status: number, code: string, detail: string) =>
   HttpResponse.json({ status, code, title: detail, detail }, { status, headers: { "Content-Type": "application/problem+json" } });

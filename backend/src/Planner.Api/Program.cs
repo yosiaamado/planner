@@ -27,7 +27,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, services, logger) =>
     logger.ReadFrom.Configuration(context.Configuration).ReadFrom.Services(services).Enrich.FromLogContext()
         .Enrich.With<MaskRequestPathEnricher>()
-        .WriteTo.Console(new RenderedCompactJsonFormatter()));
+        .WriteTo.Console(new RenderedCompactJsonFormatter()), preserveStaticLogger: true);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
@@ -36,6 +36,7 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddSingleton<SessionCookie>();
 builder.Services.AddSingleton<ClientIpResolver>();
 builder.Services.AddSingleton<JoinCodeRateLimiter>();
+builder.Services.AddSingleton<JoinEmailRateLimiter>();
 builder.Services.AddOptions<SessionPolicyOptions>().Bind(builder.Configuration.GetSection(SessionPolicyOptions.Section));
 
 builder.Services.ConfigureHttpJsonOptions(options =>

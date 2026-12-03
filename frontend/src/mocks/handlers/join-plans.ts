@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { JoinPlanDetail, JoinPlanEntry, JoinPlanInput, JoinPlanInvite, JoinPlanRiwayat } from "@/lib/api/join-plans";
+import type { JoinPlanDetail, JoinPlanEmail, JoinPlanEntry, JoinPlanInput, JoinPlanInvite, JoinPlanRiwayat } from "@/lib/api/join-plans";
 import { formatRupiah } from "@/lib/format";
 import { todayJakarta } from "@/lib/month";
 import { joinPlanInvite, makeJoinPlanDetail, makeJoinPlanMember, summaryOf } from "../fixtures-join-plans";
@@ -8,7 +8,7 @@ import { problem } from "./problem";
 type Body = Partial<JoinPlanInput> & { namaTampilan?: string | null };
 
 function fresh() {
-  return { plans: [] as JoinPlanDetail[], riwayat: [] as JoinPlanRiwayat[], invite: null as JoinPlanInvite | null };
+  return { plans: [] as JoinPlanDetail[], riwayat: [] as JoinPlanRiwayat[], invite: null as JoinPlanInvite | null, emails: [] as JoinPlanEmail[] };
 }
 
 export const joinPlanMock = fresh();
@@ -26,7 +26,8 @@ export function seedJoinPlan(over: Partial<JoinPlanDetail> = {}) {
 const find = (id: unknown) => joinPlanMock.plans.find((p) => p.id === String(id));
 const notFound = () => problem(404, "NOT_FOUND", "Data tidak ditemukan.");
 const forbidden = () => problem(403, "JOIN_PLAN_FORBIDDEN", "Hanya pemilik Join Plan yang bisa melakukan ini.");
-const invalidCode = () => problem(404, "JOIN_PLAN_INVITE_INVALID", "Kode undangan tidak valid atau sudah tidak berlaku.");
+const invalidCode = () => problem(404, "JOIN_PLAN_INVITE_INVALID", "Kode undangan tidak valid, sudah tidak berlaku, atau email akunmu belum diundang.");
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validate(b: Body, stored?: string | null) {
   const fields: Record<string, string[]> = {};
@@ -170,6 +171,26 @@ export const joinPlanHandlers = [
     const denied = ownerOnly(find(params.id));
     if (denied) return denied;
     joinPlanMock.invite = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get("*/api/join-plans/:id/emails", ({ params }) => ownerOnly(find(params.id)) ?? HttpResponse.json({ emails: joinPlanMock.emails, maks: 50 })),
+  http.post("*/api/join-plans/:id/emails", async ({ params, request }) => {
+    const denied = ownerOnly(find(params.id));
+    if (denied) return denied;
+    const email = (((await request.json()) as { email?: string }).email ?? "").trim().toLowerCase();
+    if (!email || email.length > 254 || !EMAIL_RE.test(email)) return problem(400, "VALIDATION_FAILED", "Periksa kembali isian Anda.", { errors: { email: ["Email tidak valid."] } });
+    const existing = joinPlanMock.emails.find((e) => e.email === email);
+    if (existing) return HttpResponse.json(existing);
+    if (joinPlanMock.emails.length >= 50) return problem(409, "JOIN_PLAN_EMAILS_FULL", "Maksimal 50 email undangan.");
+    const item: JoinPlanEmail = { id: `je-mail-${joinPlanMock.emails.length + 1}`, email, status: "menunggu", ditambahkan: new Date().toISOString() };
+    joinPlanMock.emails.push(item);
+    return HttpResponse.json(item, { status: 201 });
+  }),
+  http.delete("*/api/join-plans/:id/emails/:emailId", ({ params }) => {
+    const denied = ownerOnly(find(params.id));
+    if (denied) return denied;
+    if (!joinPlanMock.emails.some((e) => e.id === params.emailId)) return notFound();
+    joinPlanMock.emails = joinPlanMock.emails.filter((e) => e.id !== params.emailId);
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("*/api/gabung/:kode", ({ params }) =>

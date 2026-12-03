@@ -424,6 +424,36 @@ namespace Planner.Infrastructure.Persistence.Migrations
                     b.ToTable("join_plan_invites", (string)null);
                 });
 
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlanInvitedEmail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid>("JoinPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("join_plan_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_join_plan_invited_emails");
+
+                    b.HasIndex("JoinPlanId", "Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_join_plan_invited_emails_join_plan_id_email");
+
+                    b.ToTable("join_plan_invited_emails", (string)null);
+                });
+
             modelBuilder.Entity("Planner.Domain.Entities.JoinPlanMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -710,6 +740,59 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_login_failures_ip_created_at");
 
                     b.ToTable("login_failures", (string)null);
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("JoinPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("join_plan_id");
+
+                    b.Property<string>("Judul")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("judul");
+
+                    b.Property<string>("Pesan")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("pesan");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<string>("Tipe")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("tipe");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notifications");
+
+                    b.HasIndex("JoinPlanId")
+                        .HasDatabaseName("ix_notifications_join_plan_id");
+
+                    b.HasIndex("UserId", "ReadAt", "CreatedAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_notifications_user_id_read_at_created_at");
+
+                    b.ToTable("notifications", (string)null);
                 });
 
             modelBuilder.Entity("Planner.Domain.Entities.PlanCheck", b =>
@@ -1392,6 +1475,16 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_join_plan_invites_join_plans_join_plan_id");
                 });
 
+            modelBuilder.Entity("Planner.Domain.Entities.JoinPlanInvitedEmail", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.JoinPlan", null)
+                        .WithMany()
+                        .HasForeignKey("JoinPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_join_plan_invited_emails_join_plans_join_plan_id");
+                });
+
             modelBuilder.Entity("Planner.Domain.Entities.JoinPlanMember", b =>
                 {
                     b.HasOne("Planner.Domain.Entities.JoinPlan", null)
@@ -1465,6 +1558,22 @@ namespace Planner.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_loans_users_user_id");
+                });
+
+            modelBuilder.Entity("Planner.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("Planner.Domain.Entities.JoinPlan", null)
+                        .WithMany()
+                        .HasForeignKey("JoinPlanId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_notifications_join_plans_join_plan_id");
+
+                    b.HasOne("Planner.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notifications_users_user_id");
                 });
 
             modelBuilder.Entity("Planner.Domain.Entities.PlanCheck", b =>

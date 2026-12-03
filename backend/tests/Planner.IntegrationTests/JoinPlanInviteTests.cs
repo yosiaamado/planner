@@ -6,7 +6,7 @@ namespace Planner.IntegrationTests;
 
 public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
 {
-    private const string Generic = "Kode undangan tidak valid atau sudah tidak berlaku.";
+    private const string Generic = "Kode undangan tidak valid, sudah tidak berlaku, atau email akunmu belum diundang.";
     private readonly ApiFactory _factory;
 
     public JoinPlanInviteTests(ApiFixture fixture)
@@ -52,6 +52,7 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         var ani = await _factory.UserAsync("Ani");
         var budi = await _factory.UserAsync("Budi");
         var plan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(plan, budi.Email);
         var oldCode = await NewCodeAsync(ani.Client, plan);
         var newCode = await NewCodeAsync(ani.Client, plan);
 
@@ -102,6 +103,7 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         var ani = await _factory.UserAsync("Ani");
         var budi = await _factory.UserAsync("Budi");
         var plan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(plan, budi.Email);
         await ani.Client.EntryAsync(plan, "setor", 1_500_000);
         var code = await NewCodeAsync(ani.Client, plan);
 
@@ -121,6 +123,7 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         var ani = await _factory.UserAsync("Ani");
         var budi = await _factory.UserAsync("Budi");
         var plan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(plan, budi.Email);
         var code = await NewCodeAsync(ani.Client, plan);
 
         var first = await budi.Client.PostAsync($"/api/gabung/{code}", new { });
@@ -141,6 +144,7 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         var ani = await _factory.UserAsync("Ani");
         var budi = await _factory.UserAsync("Budi");
         var plan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(plan, budi.Email);
         var code = await NewCodeAsync(ani.Client, plan);
 
         (await budi.Client.PostAsync($"/api/gabung/{code}")).StatusCode.Should().Be(HttpStatusCode.Created);
@@ -154,16 +158,19 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         var codes = new List<string> { "ABC", "ZZZZZZ", "K7MPQ0" };
 
         var revokedPlan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(revokedPlan, budi.Email);
         var revoked = await NewCodeAsync(ani.Client, revokedPlan);
         await ani.Client.DeleteAsync($"/api/join-plans/{revokedPlan}/invite");
         codes.Add(revoked);
 
         var deletedPlan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(deletedPlan, budi.Email);
         var deleted = await NewCodeAsync(ani.Client, deletedPlan);
         await ani.Client.DeleteAsync($"/api/join-plans/{deletedPlan}");
         codes.Add(deleted);
 
         var expiredPlan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(expiredPlan, budi.Email);
         var expired = await NewCodeAsync(ani.Client, expiredPlan);
         _factory.Clock.Advance(TimeSpan.FromDays(7) + TimeSpan.FromSeconds(1));
         codes.Add(expired);
@@ -201,6 +208,7 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         }
 
         var extra = await _factory.UserAsync("Dewi");
+        await _factory.InviteEmailAsync(plan, extra.Email);
 
         await (await extra.Client.PostAsync($"/api/gabung/{code}", new { })).AssertProblemAsync(HttpStatusCode.Conflict, "JOIN_PLAN_FULL");
 
@@ -229,6 +237,7 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         }
 
         var joiners = new[] { await _factory.UserAsync("X1"), await _factory.UserAsync("X2"), await _factory.UserAsync("X3") };
+        await _factory.InviteAsync(plan, joiners);
 
         var responses = await Task.WhenAll(joiners.Select(j => j.Client.PostAsync($"/api/gabung/{code}", new { })));
 
@@ -243,11 +252,13 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         var ani = await _factory.UserAsync("Ani");
         var budi = await _factory.UserAsync("Budi");
         var plan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(plan, budi.Email);
         var code = await NewCodeAsync(ani.Client, plan);
         (await budi.Client.PostAsync($"/api/gabung/{code}", new { })).StatusCode.Should().Be(HttpStatusCode.Created);
         var budiMember = (await budi.Client.DetailAsync(plan)).GetProperty("memberIdSaya").GetGuid();
         await budi.Client.EntryAsync(plan, "setor", 2_000_000);
         (await ani.Client.DeleteAsync($"/api/join-plans/{plan}/members/{budiMember}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await _factory.InviteEmailAsync(plan, budi.Email);
 
         var rejoin = await budi.Client.PostAsync($"/api/gabung/{code}", new { });
 
@@ -265,6 +276,7 @@ public sealed class JoinPlanInviteTests : IClassFixture<ApiFixture>
         var ani = await _factory.UserAsync("Ani");
         var blank = await _factory.UserAsync("");
         var plan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(plan, blank.Email);
         var code = await NewCodeAsync(ani.Client, plan);
 
         var missing = await blank.Client.PostAsync($"/api/gabung/{code}", new { });

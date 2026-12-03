@@ -72,6 +72,28 @@ public sealed class JoinPlanEndpoints : IEndpointModule
                 return Results.NoContent();
             });
 
+        group.MapGet(
+            "/{id:guid}/emails",
+            async (Guid id, JoinPlanInviteService service, CancellationToken ct) => Results.Ok(await service.ListEmailsAsync(id, ct)));
+
+        group.MapPost(
+                "/{id:guid}/emails",
+                async (Guid id, AddJoinPlanEmailRequest request, JoinPlanInviteService service, CancellationToken ct) =>
+                {
+                    var (item, created) = await service.AddEmailAsync(id, request, ct);
+                    return created ? Results.Created($"/api/join-plans/{id}/emails", item) : Results.Ok(item);
+                })
+            .AddEndpointFilter<JoinEmailRateLimitFilter>()
+            .WithValidation<AddJoinPlanEmailRequest>();
+
+        group.MapDelete(
+            "/{id:guid}/emails/{emailId:guid}",
+            async (Guid id, Guid emailId, JoinPlanInviteService service, CancellationToken ct) =>
+            {
+                await service.RemoveEmailAsync(id, emailId, ct);
+                return Results.NoContent();
+            });
+
         group.MapPost(
             "/{id:guid}/keluar",
             async (Guid id, JoinPlanService service, CancellationToken ct) => Results.Ok(await service.LeaveAsync(id, ct)));

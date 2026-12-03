@@ -45,4 +45,38 @@ public sealed class JoinPlanBoundaryTests
 
         offenders.Should().BeEmpty();
     }
+
+    [Fact]
+    public void InvitedEmailTable_OnlyReferencedByAccessAndInviteService()
+    {
+        var offenders = SourceFiles()
+            .Where(f => File.ReadAllText(f).Contains("JoinPlanInvitedEmails"))
+            .Select(f => Path.GetFileName(f)!)
+            .Except(new[] { "JoinPlanAccess.cs", "Abstractions.cs" })
+            .ToList();
+
+        offenders.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void NotificationRows_OnlyCreatedByNotificationWriter()
+    {
+        var offenders = SourceFiles()
+            .Where(f => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(f), @"new\s+Notification\s*\{"))
+            .Select(f => Path.GetFileName(f)!)
+            .ToList();
+
+        offenders.Should().Equal("NotificationWriter.cs");
+    }
+
+    [Fact]
+    public void NotificationFilterBypass_OnlyInNotificationWriter()
+    {
+        var offenders = SourceFiles()
+            .Where(f => { var text = File.ReadAllText(f); return text.Contains("db.Notifications") && text.Contains("IgnoreQueryFilters"); })
+            .Select(f => Path.GetFileName(f)!)
+            .ToList();
+
+        offenders.Should().Equal("NotificationWriter.cs");
+    }
 }

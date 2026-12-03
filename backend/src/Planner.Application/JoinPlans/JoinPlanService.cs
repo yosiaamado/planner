@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Common;
 using Planner.Application.Export;
+using Planner.Application.Notifications;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
 using Planner.Domain.JoinPlans;
@@ -10,7 +11,8 @@ using Planner.Domain.JoinPlans;
 namespace Planner.Application.JoinPlans;
 
 public sealed class JoinPlanService(
-    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, JoinPlanAccess access, DisplayName displayName)
+    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, JoinPlanAccess access, DisplayName displayName,
+    NotificationWriter notifications)
     : IApplicationService
 {
     private const string UniqueViolationSqlState = "23505";
@@ -74,6 +76,9 @@ public sealed class JoinPlanService(
 
     public async Task<JoinPlanDetailDto> UpdateAsync(Guid id, UpdateJoinPlanRequest request, CancellationToken ct)
     {
+        await RequireActiveMemberAsync(id, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockJoinPlanAsync(id, ct);
         var ctx = await access.RequireMemberAsync(id, ct);
         JoinPlanAccess.RequireOwner(ctx);
         if (request.TargetTanggal is { } tanggal && tanggal != ctx.Plan.TargetTanggal && tanggal < clock.Today)
@@ -82,13 +87,57 @@ public sealed class JoinPlanService(
         }
 
         var plan = ctx.Plan;
-        plan.Nama = request.Nama!.Trim();
+        var nama = request.Nama!.Trim();
+        var changes = new List<string>();
+        if (nama != plan.Nama)
+        {
+            changes.Add($"nama menjadi {nama}");
+        }
+
+        if (request.Target!.Value != plan.Target)
+        {
+            changes.Add($"target {MarkdownFormat.Rupiah(request.Target.Value)}");
+        }
+
+        if (request.TargetTanggal != plan.TargetTanggal)
+        {
+            changes.Add(request.TargetTanggal is { } d ? $"tanggal target {MarkdownFormat.Date(d)}" : "tanggal target dihapus");
+        }
+
+        var oldTarget = plan.Target;
+        var oldLabel = NotificationTexts.PlanLabel(plan);
+        plan.Nama = nama;
         plan.Target = request.Target!.Value;
         plan.TargetTanggal = request.TargetTanggal;
         plan.Emoji = Blank(request.Emoji);
         plan.Warna = Blank(request.Warna);
         plan.UpdatedAt = clock.Now;
+
+        if (changes.Count > 0)
+        {
+            var members = await access.ActiveMembersTrackedAsync(ctx, ct);
+            var owner = await access.DisplayNameOfUserAsync(currentUser.UserId, ct);
+            foreach (var member in members.Where(m => m.UserId != currentUser.UserId))
+            {
+                notifications.Add(NotificationTexts.Diubah(member.UserId, plan, oldLabel, owner, changes));
+            }
+
+            if (plan.Target != oldTarget)
+            {
+                var total = await access.PlanTotalAsync(ctx, ct);
+                if (!JoinPlanMath.Tercapai(total, oldTarget) && JoinPlanMath.Tercapai(total, plan.Target))
+                {
+                    foreach (var member in members)
+                    {
+                        notifications.Add(NotificationTexts.Tercapai(member.UserId, plan));
+                    }
+                }
+            }
+        }
+
         await db.SaveChangesAsync(ct);
+        await notifications.TrimAsync(ct);
+        await tx.CommitAsync(ct);
         return await BuildDetailAsync(ctx, ct);
     }
 
@@ -101,11 +150,16 @@ public sealed class JoinPlanService(
         JoinPlanAccess.RequireOwner(ctx);
         var now = clock.Now;
         var balances = await access.BalancesByMemberAsync(ctx, ct);
+        var owner = await access.DisplayNameOfUserAsync(currentUser.UserId, ct);
         foreach (var member in await access.ActiveMembersTrackedAsync(ctx, ct))
         {
-            AddReturn(member, balances.GetValueOrDefault(member.Id), JoinPlanRules.DikembalikanDihapus);
+            var returned = AddReturn(member, balances.GetValueOrDefault(member.Id), JoinPlanRules.DikembalikanDihapus);
             member.Status = JoinPlanMemberStatus.RencanaDihapus;
             member.LeftAt = now;
+            if (member.UserId != currentUser.UserId)
+            {
+                notifications.Add(NotificationTexts.Dihapus(member.UserId, ctx.Plan, owner, returned));
+            }
         }
 
         await db.JoinPlanInvites.Where(i => i.JoinPlanId == id && i.RevokedAt == null)
@@ -113,6 +167,7 @@ public sealed class JoinPlanService(
         ctx.Plan.DeletedAt = now;
         ctx.Plan.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
+        await notifications.TrimAsync(ct);
         await tx.CommitAsync(ct);
     }
 
@@ -183,7 +238,14 @@ public sealed class JoinPlanService(
         var returned = AddReturn(ctx.Me, saldo, JoinPlanRules.DikembalikanKeluar);
         ctx.Me.Status = JoinPlanMemberStatus.Keluar;
         ctx.Me.LeftAt = clock.Now;
+        var leaver = await access.DisplayNameOfUserAsync(currentUser.UserId, ct);
+        foreach (var member in (await access.ActiveMembersTrackedAsync(ctx, ct)).Where(m => m.UserId != currentUser.UserId))
+        {
+            notifications.Add(NotificationTexts.Keluar(member.UserId, ctx.Plan, leaver));
+        }
+
         await db.SaveChangesAsync(ct);
+        await notifications.TrimAsync(ct);
         await tx.CommitAsync(ct);
         return new LeaveResultDto(returned);
     }
@@ -205,7 +267,16 @@ public sealed class JoinPlanService(
         var returned = AddReturn(target, saldo, JoinPlanRules.DikembalikanDikeluarkan);
         target.Status = JoinPlanMemberStatus.Dikeluarkan;
         target.LeftAt = clock.Now;
+        await access.RemoveInvitedEmailOfUserAsync(planId, target.UserId, ct);
+        var removedName = await access.DisplayNameOfUserAsync(target.UserId, ct);
+        notifications.Add(NotificationTexts.DikeluarkanSelf(target.UserId, ctx.Plan, returned));
+        foreach (var member in (await access.ActiveMembersTrackedAsync(ctx, ct)).Where(m => m.UserId != currentUser.UserId && m.UserId != target.UserId))
+        {
+            notifications.Add(NotificationTexts.DikeluarkanOther(member.UserId, ctx.Plan, removedName));
+        }
+
         await db.SaveChangesAsync(ct);
+        await notifications.TrimAsync(ct);
         await tx.CommitAsync(ct);
         return new LeaveResultDto(returned);
     }
@@ -257,8 +328,25 @@ public sealed class JoinPlanService(
             IdempotencyKey = key,
             CreatedAt = clock.Now,
         };
+        var totalBefore = tipe == SavingsTipe.Setor ? await access.PlanTotalAsync(ctx, ct) : 0;
         db.JoinPlanEntries.Add(entry);
+        var members = await access.ActiveMembersTrackedAsync(ctx, ct);
+        var actor = await access.DisplayNameOfUserAsync(currentUser.UserId, ct);
+        foreach (var member in members.Where(m => m.UserId != currentUser.UserId))
+        {
+            notifications.Add(NotificationTexts.Entry(member.UserId, ctx.Plan, actor, tipe, nominal));
+        }
+
+        if (tipe == SavingsTipe.Setor && !JoinPlanMath.Tercapai(totalBefore, ctx.Plan.Target) && JoinPlanMath.Tercapai(totalBefore + nominal, ctx.Plan.Target))
+        {
+            foreach (var member in members)
+            {
+                notifications.Add(NotificationTexts.Tercapai(member.UserId, ctx.Plan));
+            }
+        }
+
         await db.SaveChangesAsync(ct);
+        await notifications.TrimAsync(ct);
         await tx.CommitAsync(ct);
         return (await OwnEntryDtoAsync(entry, ctx.Me.Id, ct), true);
     }

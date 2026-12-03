@@ -74,7 +74,11 @@ public interface IAppDbContext
 
     DbSet<JoinPlanInvite> JoinPlanInvites { get; }
 
+    DbSet<JoinPlanInvitedEmail> JoinPlanInvitedEmails { get; }
+
     DbSet<JoinPlanEntry> JoinPlanEntries { get; }
+
+    DbSet<Notification> Notifications { get; }
 
     DatabaseFacade Database { get; }
 

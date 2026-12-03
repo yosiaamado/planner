@@ -10,6 +10,7 @@ import { historyHandlers } from "./history";
 import { joinPlanHandlers } from "./join-plans";
 import { livingCostHandlers } from "./living-cost";
 import { loansHandlers } from "./loans";
+import { notificationHandlers } from "./notifications";
 import { plansHandlers } from "./plans";
 import { savingsHandlers } from "./savings";
 import { platformsHandlers } from "./platforms";
@@ -38,4 +39,5 @@ export const handlers = [
   ...savingsHandlers,
   ...livingCostHandlers,
   ...joinPlanHandlers,
+  ...notificationHandlers,
 ];

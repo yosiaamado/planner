@@ -60,6 +60,62 @@ describe("DatePicker", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("header opens year grid, then month grid, then the day grid for the picked month", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<DatePicker value="2026-12-03" onValueChange={onChange} aria-label="Tanggal" />);
+    await user.click(screen.getByLabelText("Tanggal"));
+    await user.click(screen.getByRole("button", { name: "Desember 2026" }));
+    const years = screen.getByRole("group", { name: "Pilih tahun" });
+    expect(within(years).getByRole("button", { name: "2026" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Tahun berikutnya" }));
+    expect(within(years).getByRole("button", { name: "2033" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Tahun sebelumnya" }));
+    await user.click(within(years).getByRole("button", { name: "2028" }));
+    const months = screen.getByRole("group", { name: "Pilih bulan" });
+    expect(within(months).getByRole("button", { name: "Desember" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(months).getByRole("button", { name: "Maret" }));
+    expect(screen.getByRole("button", { name: "Maret 2028" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "15 Maret 2028" }));
+    expect(onChange).toHaveBeenCalledWith("2028-03-15");
+  });
+
+  it("disables years and months entirely before min", async () => {
+    const user = userEvent.setup();
+    render(<DatePicker value="2026-12-15" min="2026-12-10" onValueChange={() => {}} aria-label="Tanggal" />);
+    await user.click(screen.getByLabelText("Tanggal"));
+    await user.click(screen.getByRole("button", { name: "Desember 2026" }));
+    expect(screen.getByRole("button", { name: "2025" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "2026" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "2026" }));
+    expect(screen.getByRole("button", { name: "November" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Desember" })).toBeEnabled();
+  });
+
+  it("paging years in the month view clamps to min (no fully disabled day grid)", async () => {
+    const user = userEvent.setup();
+    render(<DatePicker value="2027-03-10" min="2026-06-15" onValueChange={() => {}} aria-label="Tanggal" />);
+    await user.click(screen.getByLabelText("Tanggal"));
+    await user.click(screen.getByRole("button", { name: "Maret 2027" }));
+    await user.click(screen.getByRole("button", { name: "2027" }));
+    await user.click(screen.getByRole("button", { name: "Tahun sebelumnya" }));
+    await user.keyboard("{Escape}");
+    // Cursor was 2026-03-10 (< min); clamped to June 2026 instead.
+    expect(screen.getByRole("button", { name: "Juni 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "15 Juni 2026" })).toBeEnabled();
+  });
+
+  it("Escape in year/month view returns to the day view without closing", async () => {
+    const user = userEvent.setup();
+    render(<DatePicker value="2026-12-03" onValueChange={() => {}} aria-label="Tanggal" />);
+    await user.click(screen.getByLabelText("Tanggal"));
+    await user.click(screen.getByRole("button", { name: "Desember 2026" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("grid")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+  });
+
   it("addDays rolls over month and year", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");

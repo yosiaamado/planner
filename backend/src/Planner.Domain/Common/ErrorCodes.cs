@@ -45,6 +45,7 @@ public static class ErrorCodes
     public const string JoinPlanOwnerCannotLeave = "JOIN_PLAN_OWNER_CANNOT_LEAVE";
     public const string JoinPlanFull = "JOIN_PLAN_FULL";
     public const string JoinPlanInviteInvalid = "JOIN_PLAN_INVITE_INVALID";
+    public const string JoinPlanEmailsFull = "JOIN_PLAN_EMAILS_FULL";
     public const string JoinPlanRateLimited = "JOIN_PLAN_RATE_LIMITED";
     public const string InternalError = "INTERNAL_ERROR";
 }
@@ -96,6 +97,7 @@ public static class ErrorCatalog
         [ErrorCodes.JoinPlanOwnerCannotLeave] = (409, "Pemilik tidak bisa keluar"),
         [ErrorCodes.JoinPlanFull] = (409, "Join Plan sudah penuh"),
         [ErrorCodes.JoinPlanInviteInvalid] = (404, "Kode undangan tidak berlaku"),
+        [ErrorCodes.JoinPlanEmailsFull] = (409, "Daftar email undangan penuh"),
         [ErrorCodes.JoinPlanRateLimited] = (429, "Terlalu banyak percobaan"),
         [ErrorCodes.InternalError] = (500, "Terjadi kesalahan pada server"),
     };

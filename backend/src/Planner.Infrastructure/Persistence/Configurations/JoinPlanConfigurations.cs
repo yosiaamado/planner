@@ -48,7 +48,20 @@ internal sealed class JoinPlanInviteConfiguration : IEntityTypeConfiguration<Joi
     }
 }
 
-internal sealed class JoinPlanEntryConfiguration : IEntityTypeConfiguration<JoinPlanEntry>
+internal sealed class JoinPlanInvitedEmailConfiguration : IEntityTypeConfiguration<JoinPlanInvitedEmail>
+{
+    public void Configure(EntityTypeBuilder<JoinPlanInvitedEmail> builder)
+    {
+        builder.ToTable("join_plan_invited_emails");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Email).HasMaxLength(254).IsRequired();
+        builder.HasIndex(e => new { e.JoinPlanId, e.Email }).IsUnique();
+        builder.HasOne<JoinPlan>().WithMany().HasForeignKey(e => e.JoinPlanId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class JoinPlanEntryConfiguration: IEntityTypeConfiguration<JoinPlanEntry>
 {
     public void Configure(EntityTypeBuilder<JoinPlanEntry> builder)
     {
@@ -68,5 +81,21 @@ internal sealed class JoinPlanEntryConfiguration : IEntityTypeConfiguration<Join
         builder.BelongsToUser();
         builder.HasOne<JoinPlan>().WithMany().HasForeignKey(e => e.JoinPlanId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<JoinPlanMember>().WithMany().HasForeignKey(e => e.MemberId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> builder)
+    {
+        builder.ToTable("notifications");
+        builder.HasKey(n => n.Id);
+        builder.Property(n => n.Id).ValueGeneratedNever();
+        builder.Property(n => n.Tipe).HasMaxLength(24);
+        builder.Property(n => n.Judul).HasMaxLength(120).IsRequired();
+        builder.Property(n => n.Pesan).HasMaxLength(400).IsRequired();
+        builder.HasIndex(n => new { n.UserId, n.ReadAt, n.CreatedAt }).IsDescending(false, false, true);
+        builder.BelongsToUser();
+        builder.HasOne<JoinPlan>().WithMany().HasForeignKey(n => n.JoinPlanId).OnDelete(DeleteBehavior.SetNull);
     }
 }

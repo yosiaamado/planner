@@ -35,6 +35,8 @@ public sealed class JoinPlanBreakerTests : IClassFixture<JoinPlanBreakerFixture>
             strangers.Add(await _factory.UserAsync($"Orang {i}"));
         }
 
+        await _factory.InviteEmailAsync(plan, strangers[4].Email);
+
         for (var i = 0; i < 3; i++)
         {
             await (await strangers[i].Client.GetAsync("/api/gabung/ZZZZZZ")).AssertProblemAsync(HttpStatusCode.NotFound, "JOIN_PLAN_INVITE_INVALID");

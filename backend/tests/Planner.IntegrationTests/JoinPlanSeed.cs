@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Planner.Domain.Entities;
 
 namespace Planner.IntegrationTests;
@@ -53,6 +54,22 @@ public static class JoinPlanSeed
             await db.SaveChangesAsync();
             return member.Id;
         });
+
+    public static async Task InviteEmailAsync(this ApiFactory factory, Guid planId, string email) =>
+        await factory.WithDbAsync(Guid.Empty, async db =>
+        {
+            var normalized = email.Trim().ToLowerInvariant();
+            if (!await db.JoinPlanInvitedEmails.AnyAsync(e => e.JoinPlanId == planId && e.Email == normalized))
+            {
+                db.JoinPlanInvitedEmails.Add(new JoinPlanInvitedEmail { JoinPlanId = planId, Email = normalized, CreatedAt = factory.Clock.Now });
+                await db.SaveChangesAsync();
+            }
+
+            return 0;
+        });
+
+    public static Task InviteAsync(this ApiFactory factory, Guid planId, params JoinPlanUser[] users) =>
+        Task.WhenAll(users.Select(u => factory.InviteEmailAsync(planId, u.Email)));
 
     public static async Task<JsonElement> DetailAsync(this TestClient client, Guid planId) =>
         await (await client.GetAsync($"/api/join-plans/{planId}")).ReadJsonAsync();

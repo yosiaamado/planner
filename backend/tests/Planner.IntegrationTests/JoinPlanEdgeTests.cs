@@ -51,11 +51,13 @@ public sealed class JoinPlanEdgeTests : IClassFixture<ApiFixture>
         var budi = await _factory.UserAsync("Budi");
         await budi.Client.SeedSaldoAsync(5_000_000);
         var plan = await ani.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(plan, budi.Email);
         var code = await CodeAsync(ani.Client, plan);
         (await budi.Client.PostAsync($"/api/gabung/{code}", new { })).StatusCode.Should().Be(HttpStatusCode.Created);
         var oldEntry = (await (await budi.Client.EntryAsync(plan, "setor", 2_000_000)).ReadJsonAsync()).GetProperty("id").GetGuid();
         var budiMember = (await ani.Client.DetailAsync(plan)).Member("Budi").GetProperty("id").GetGuid();
         (await ani.Client.DeleteAsync($"/api/join-plans/{plan}/members/{budiMember}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await _factory.InviteEmailAsync(plan, budi.Email);
 
         (await budi.Client.PostAsync($"/api/gabung/{code}", new { })).StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -135,6 +137,7 @@ public sealed class JoinPlanEdgeTests : IClassFixture<ApiFixture>
         me.GetProperty("user").GetProperty("name").GetString().Should().Be("Dewi");
 
         var plan = await padded.Client.CreatePlanAsync();
+        await _factory.InviteEmailAsync(plan, blank.Email);
         (await padded.Client.DetailAsync(plan)).GetProperty("anggota")[0].GetProperty("nama").GetString().Should().Be("Citra");
         var code = await CodeAsync(padded.Client, plan);
         var preview = await (await blank.Client.GetAsync($"/api/gabung/%20{code.ToLowerInvariant()}%20")).ReadJsonAsync();
@@ -169,6 +172,7 @@ public sealed class JoinPlanEdgeTests : IClassFixture<ApiFixture>
 
         var last = await _factory.UserAsync("Terakhir");
         var extra = await _factory.UserAsync("Kelebihan");
+        await _factory.InviteAsync(plan, last, extra);
         (await last.Client.PostAsync($"/api/gabung/{code}", new { })).StatusCode.Should().Be(HttpStatusCode.Created);
         await (await extra.Client.PostAsync($"/api/gabung/{code}", new { })).AssertProblemAsync(HttpStatusCode.Conflict, "JOIN_PLAN_FULL");
         (await ani.Client.DetailAsync(plan)).GetProperty("jumlahAnggota").GetInt32().Should().Be(20);

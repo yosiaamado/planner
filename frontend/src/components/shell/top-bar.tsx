@@ -10,6 +10,7 @@ import { LogoutButton } from "./logout-button";
 import { AppSwitcher } from "./app-switcher";
 import { isActive, navFor } from "./nav-items";
 import { MoreMenu } from "./more-menu";
+import { NotificationBell } from "./notification-bell";
 
 export function BrandMark() {
   const daily = useAppMode() === "daily";
@@ -49,6 +50,7 @@ export function TopBar() {
           <div data-testid="topbar-secondary" className="hidden items-center gap-2 sm:flex">
             <ThemeToggle />
           </div>
+          <NotificationBell />
           <CatatButton />
           <div data-testid="topbar-secondary" className="hidden sm:block">
             <LogoutButton variant="icon" />

@@ -174,6 +174,110 @@ public sealed class JoinPlanAccess(IAppDbContext db, ICurrentUser currentUser, I
             .FirstOrDefaultAsync(ct);
     }
 
+    public Task<bool> CallerInvitedAsync(Guid planId, CancellationToken ct)
+    {
+        var userId = currentUser.UserId;
+        return (from u in db.Users.AsNoTracking()
+                join e in db.JoinPlanInvitedEmails.AsNoTracking() on u.EmailNormalized equals e.Email
+                where u.Id == userId && e.JoinPlanId == planId
+                select e.Id).AnyAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<JoinPlanEmailDto>> InvitedEmailsAsync(JoinPlanContext ctx, CancellationToken ct)
+    {
+        var planId = ctx.Plan.Id;
+        var rows = await db.JoinPlanInvitedEmails.AsNoTracking()
+            .Where(e => e.JoinPlanId == planId)
+            .OrderBy(e => e.CreatedAt).ThenBy(e => e.Id)
+            .ToListAsync(ct);
+        var joined = await (from m in db.JoinPlanMembers.AsNoTracking()
+                            join u in db.Users.AsNoTracking() on m.UserId equals u.Id
+                            where m.JoinPlanId == planId && m.Status == JoinPlanMemberStatus.Aktif
+                            select u.EmailNormalized)
+            .ToListAsync(ct);
+        var joinedSet = joined.ToHashSet(StringComparer.Ordinal);
+        return rows.Select(e => ToEmailDto(e, joinedSet.Contains(e.Email))).ToList();
+    }
+
+    public async Task<JoinPlanEmailDto?> InvitedEmailAsync(JoinPlanContext ctx, string email, CancellationToken ct)
+    {
+        var planId = ctx.Plan.Id;
+        var row = await db.JoinPlanInvitedEmails.AsNoTracking().FirstOrDefaultAsync(e => e.JoinPlanId == planId && e.Email == email, ct);
+        return row is null ? null : ToEmailDto(row, await EmailJoinedAsync(planId, email, ct));
+    }
+
+    public Task<int> InvitedEmailCountAsync(JoinPlanContext ctx, CancellationToken ct)
+    {
+        var planId = ctx.Plan.Id;
+        return db.JoinPlanInvitedEmails.AsNoTracking().CountAsync(e => e.JoinPlanId == planId, ct);
+    }
+
+    public async Task<JoinPlanEmailDto> AddInvitedEmailAsync(JoinPlanContext ctx, string email, CancellationToken ct)
+    {
+        var row = new JoinPlanInvitedEmail { JoinPlanId = ctx.Plan.Id, Email = email, CreatedAt = clock.Now };
+        db.JoinPlanInvitedEmails.Add(row);
+        await db.SaveChangesAsync(ct);
+        return ToEmailDto(row, await EmailJoinedAsync(ctx.Plan.Id, email, ct));
+    }
+
+    public async Task<bool> RemoveInvitedEmailAsync(JoinPlanContext ctx, Guid emailId, CancellationToken ct)
+    {
+        var planId = ctx.Plan.Id;
+        return await db.JoinPlanInvitedEmails.Where(e => e.Id == emailId && e.JoinPlanId == planId).ExecuteDeleteAsync(ct) > 0;
+    }
+
+    public Task<int> RemoveInvitedEmailOfUserAsync(Guid planId, Guid userId, CancellationToken ct) =>
+        db.JoinPlanInvitedEmails
+            .Where(e => e.JoinPlanId == planId && db.Users.Any(u => u.Id == userId && u.EmailNormalized == e.Email))
+            .ExecuteDeleteAsync(ct);
+
+    private Task<bool> EmailJoinedAsync(Guid planId, string email, CancellationToken ct) =>
+        (from m in db.JoinPlanMembers.AsNoTracking()
+         join u in db.Users.AsNoTracking() on m.UserId equals u.Id
+         where m.JoinPlanId == planId && m.Status == JoinPlanMemberStatus.Aktif && u.EmailNormalized == email
+         select m.Id).AnyAsync(ct);
+
+    private static JoinPlanEmailDto ToEmailDto(JoinPlanInvitedEmail e, bool joined) => new(
+        e.Id,
+        e.Email,
+        joined ? JoinPlanEmailStatus.Bergabung : JoinPlanEmailStatus.Menunggu,
+        JakartaTime.ToLocal(e.CreatedAt));
+
+    public async Task<string> DisplayNameOfUserAsync(Guid userId, CancellationToken ct)
+    {
+        // Tracked read so a name set earlier in the same unit of work (DisplayName.EnsureAsync) is seen.
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        return DisplayNameOf(user?.Name);
+    }
+
+    public Task<Guid?> UserIdByEmailAsync(string normalizedEmail, CancellationToken ct) =>
+        db.Users.AsNoTracking().Where(u => u.EmailNormalized == normalizedEmail).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(ct);
+
+    public async Task<bool> IsActiveMemberAsync(Guid planId, Guid userId, CancellationToken ct) =>
+        await db.JoinPlanMembers.AsNoTracking().AnyAsync(m => m.JoinPlanId == planId && m.UserId == userId && m.Status == JoinPlanMemberStatus.Aktif, ct);
+
+    public async Task<List<Guid>> ActiveMemberUserIdsAsync(Guid planId, CancellationToken ct) =>
+        await db.JoinPlanMembers.AsNoTracking()
+            .Where(m => m.JoinPlanId == planId && m.Status == JoinPlanMemberStatus.Aktif)
+            .Select(m => m.UserId)
+            .ToListAsync(ct);
+
+    public async Task<long> PlanTotalAsync(JoinPlanContext ctx, CancellationToken ct) =>
+        (await BalancesByMemberAsync(ctx, ct)).Values.Sum();
+
+    public async Task<IReadOnlyList<(JoinPlan Plan, string Owner)>> PlansListingEmailAsync(string normalizedEmail, CancellationToken ct)
+    {
+        var rows = await (from e in db.JoinPlanInvitedEmails.AsNoTracking()
+                          join p in db.JoinPlans.AsNoTracking() on e.JoinPlanId equals p.Id
+                          join o in db.Users.AsNoTracking() on p.OwnerUserId equals o.Id
+                          where e.Email == normalizedEmail && p.DeletedAt == null
+                          orderby p.CreatedAt descending
+                          select new { Plan = p, o.Name })
+            .Take(Notifications.NotificationWriter.MaxPerUser)
+            .ToListAsync(ct);
+        return rows.Select(r => (r.Plan, DisplayNameOf(r.Name))).ToList();
+    }
+
     public Task<bool> KodeTakenAsync(string kode, CancellationToken ct) =>
         db.JoinPlanInvites.AnyAsync(i => i.Kode == kode && i.RevokedAt == null, ct);
 

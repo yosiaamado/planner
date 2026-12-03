@@ -66,6 +66,8 @@ export type JoinPlanDetail = JoinPlanSummary & {
 };
 
 export type JoinPlanInput = { nama: string; target: number; targetTanggal?: DateStr | null; emoji?: string | null; warna?: string | null };
+export type JoinPlanEmail = { id: string; email: string; status: "menunggu" | "bergabung"; ditambahkan: string };
+export type JoinPlanEmails = { emails: JoinPlanEmail[]; maks: number };
 export type JoinPlanInvite = { kode: string; path: string; kedaluwarsa: string; dibuat: string };
 
 export function useJoinPlans() {
@@ -160,5 +162,25 @@ export function useRevokeJoinPlanInvite(id: string) {
   return useMutation({
     mutationFn: () => apiFetch<void>(`/api/join-plans/${id}/invite`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.joinPlanInvite(id) }),
+  });
+}
+
+export function useJoinPlanEmails(id: string) {
+  return useQuery({ queryKey: queryKeys.joinPlanEmails(id), queryFn: () => apiFetch<JoinPlanEmails>(`/api/join-plans/${id}/emails`) });
+}
+
+export function useAddJoinPlanEmail(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (email: string) => apiFetch<JoinPlanEmail>(`/api/join-plans/${id}/emails`, { method: "POST", json: { email } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.joinPlanEmails(id) }),
+  });
+}
+
+export function useRemoveJoinPlanEmail(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (emailId: string) => apiFetch<void>(`/api/join-plans/${id}/emails/${emailId}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.joinPlanEmails(id) }),
   });
 }

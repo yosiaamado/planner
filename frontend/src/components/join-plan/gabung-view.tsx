@@ -14,7 +14,7 @@ import { useMe } from "@/lib/api/auth";
 import { ApiError, describeError } from "@/lib/api/errors";
 import { useGabungPreview, useJoinByCode } from "@/lib/api/gabung";
 
-const INVALID = "Kode undangan tidak valid atau sudah tidak berlaku.";
+const INVALID = "Kode undangan tidak valid, sudah tidak berlaku, atau email akunmu belum diundang.";
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const linkClass = "inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg hover:brightness-110";
 

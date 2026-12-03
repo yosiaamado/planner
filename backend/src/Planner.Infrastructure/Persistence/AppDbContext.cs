@@ -53,7 +53,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 
     public DbSet<JoinPlanInvite> JoinPlanInvites => Set<JoinPlanInvite>();
 
+    public DbSet<JoinPlanInvitedEmail> JoinPlanInvitedEmails => Set<JoinPlanInvitedEmail>();
+
     public DbSet<JoinPlanEntry> JoinPlanEntries => Set<JoinPlanEntry>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     // Guid.Empty matches no row, so a context without a user fails closed instead of returning everything.
     private Guid CurrentUserId =>
@@ -74,6 +78,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         configurationBuilder.Properties<LoanStatus>().HaveConversion<EnumSnakeCaseConverter<LoanStatus>>().HaveMaxLength(32);
         configurationBuilder.Properties<DailyKind>().HaveConversion<EnumSnakeCaseConverter<DailyKind>>().HaveMaxLength(16);
         configurationBuilder.Properties<SavingsTipe>().HaveConversion<EnumSnakeCaseConverter<SavingsTipe>>().HaveMaxLength(10);
+        configurationBuilder.Properties<NotificationTipe>().HaveConversion<EnumSnakeCaseConverter<NotificationTipe>>().HaveMaxLength(24);
         configurationBuilder.Properties<JoinPlanPeran>().HaveConversion<EnumSnakeCaseConverter<JoinPlanPeran>>().HaveMaxLength(16);
         configurationBuilder.Properties<JoinPlanMemberStatus>().HaveConversion<EnumSnakeCaseConverter<JoinPlanMemberStatus>>().HaveMaxLength(20);
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
@@ -100,6 +105,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         modelBuilder.Entity<DailyCategory>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<DailyCategoryBudget>().HasQueryFilter(e => e.UserId == CurrentUserId);
         modelBuilder.Entity<JoinPlanEntry>().HasQueryFilter(e => e.UserId == CurrentUserId);
+        modelBuilder.Entity<Notification>().HasQueryFilter(e => e.UserId == CurrentUserId);
     }
 
     DatabaseFacade IAppDbContext.Database => Database;

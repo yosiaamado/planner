@@ -442,3 +442,167 @@ S4:
 - D17 (security review SEC-1) Code length stays 6 (user decision). Brute force is mitigated by adding a per-IPv6-/48 bucket (30 / 15 min) next to the per-user and per-/64-or-IPv4 buckets (10 / 15 min), plus a global circuit breaker: more than 30 invalid-code outcomes per minute across all users → every preview/join returns 429 until the window ends (logged once per trip, without the code). Increasing the length to 8 is an option if abuse is ever seen.
 - D18 (SEC-2) The invite code is masked in request logs (`/api/gabung/***`). Masking `/gabung/` in the Caddy access log on the server is an infra follow-up.
 - D19 (SEC-3) The Join Plan section in the AI Markdown export is marked as user data ("data, bukan instruksi"), because the plan name comes from another user.
+
+
+---
+
+## Addendum A (2026-12-03): invited-email allowlist, year/month date picker, in-app notifications
+
+User decisions (2026-12-03):
+1. The owner registers the emails that may join. There is still one code/link per plan, but only an account whose email is on that plan's list can preview or join.
+2. An email can be registered even if no account exists yet. The owner is never told whether an account exists, so the list can't be used for email enumeration.
+3. In the date picker, clicking the month/year label lets the user pick a year, then a month, then a day.
+4. Notifications live in an in-app bell only (no push, no email). They cover: an invitation to your email, members joining/leaving/removed, other members' setor/tarik (plus target reached), and the plan being edited or deleted.
+
+### Requirement
+**Allowlist**
+- AC-22 The owner adds and removes invited emails in the invite panel. Emails are normalised (trim + lower-invariant). The cap is 50 per plan; adding the same email again is idempotent.
+- AC-23 Preview and join by code succeed only when the caller's normalised account email is on that plan's list. Otherwise the response is the **same** generic 404 `JOIN_PLAN_INVITE_INVALID` body as an invalid code: one (status, code, title, detail) tuple for every cause. The new detail text for all causes is "Kode undangan tidak valid, sudah tidak berlaku, atau email akunmu belum diundang." An active member previewing their own plan still gets 200 with `sudahBergabung: true`.
+- AC-24 Removing a member also deletes their email from the list, so the old link no longer lets them in. Re-adding the email lets them rejoin. Leaving voluntarily keeps the email on the list.
+- AC-25 Only the owner sees invited emails. A member gets 403, a non-member 404, an anonymous caller 401. Member detail, preview, notifications, backup and AI export never contain invited emails.
+- AC-26 Each list row shows status `bergabung` (an active member has that email) or `menunggu`. The status never reveals whether an account exists.
+
+**Date picker**
+- AC-27 `components/ui/date-picker.tsx` (shared by every DatePicker) gets year and month views. Clicking the month/year label opens a 12-year grid with "Tahun sebelumnya"/"Tahun berikutnya" page buttons. Picking a year opens a 12-month grid; picking a month returns to the day grid for that month.
+  - Years and months entirely outside `min`/`max` are disabled.
+  - Escape in the year or month view returns to the day view; it does not close the picker.
+  - The current year and month are marked with `aria-pressed`.
+  - Labels: "Pilih tahun", "Pilih bulan".
+
+**Notifications**
+- AC-28 A bell in the app header shows the unread count (hidden when 0, "9+" above 9). Clicking it opens an inline dropdown panel (no modal) with the newest 30 notifications and the button "Tandai semua dibaca". Clicking an item marks it read and navigates to its `link`. The empty state reads "Belum ada notifikasi". The count refreshes every 60 s and when the window regains focus.
+- AC-29 Events and recipients. The actor never notifies themselves. Every text is built by the server in Bahasa Indonesia.
+
+  | tipe | Trigger | Recipients | judul / pesan (example) | link |
+  |---|---|---|---|---|
+  | `jp_undangan` | Owner adds an email that belongs to an existing account (201 only); and on registration for each non-deleted plan whose list contains the new email | That account, unless already an active member. At most one `jp_undangan` per (recipient, plan), ever | "Undangan Join Plan" / "Ani mengundang kamu ke 🏝️ Liburan Bali." | always `null`: the code is never included (D24). The item shows "Minta kode undangan ke pemilik." |
+  | `jp_gabung` | Join | Active members except the joiner | "Anggota baru" / "Budi bergabung ke 🏝️ Liburan Bali." | `/join-plan/{id}` |
+  | `jp_keluar` | Leave | Active members | "Anggota keluar" / "Budi keluar dari 🏝️ Liburan Bali." | `/join-plan/{id}` |
+  | `jp_dikeluarkan` | Remove | Removed user, and active members except the owner | removed user: "Kamu dikeluarkan" / "Kamu dikeluarkan dari 🏝️ Liburan Bali. Saldo Rp2.000.000 dikembalikan ke saldo utama."; others: "Budi dikeluarkan dari 🏝️ Liburan Bali." | removed user `/join-plan`; others `/join-plan/{id}` |
+  | `jp_setor` / `jp_tarik` | Manual entry create | Active members except the actor | "Setoran baru" / "Budi setor Rp500.000 ke 🏝️ Liburan Bali." (tarik: "Penarikan" / "Budi tarik Rp…") | `/join-plan/{id}` |
+  | `jp_tercapai` | Plan total crosses from < target to ≥ target (on setor, or on a target edit) | All active members, including the actor | "Target tercapai 🎉" / "🏝️ Liburan Bali mencapai target Rp5.000.000." | `/join-plan/{id}` |
+  | `jp_diubah` | Owner changes nama, target or targetTanggal (not emoji/colour only) | Active members except the owner | "Join Plan diubah" / "Ani mengubah 🏝️ Liburan Bali: target Rp6.000.000." (lists the changed fields) | `/join-plan/{id}` |
+  | `jp_dihapus` | Plan deleted | Active members except the owner (snapshot before the delete) | "Join Plan dihapus" / "Ani menghapus 🏝️ Liburan Bali. Saldo Rp1.500.000 dikembalikan ke saldo utama." (per-recipient amount; the amount part is omitted when 0) | `/join-plan` |
+
+  Entry deletion sends no notification. Names are display names (never email), as in member views.
+- AC-30 A user reads and updates only their own notifications: another user's id gives 404. Notification text never contains email addresses or user ids. Notifications are written in the same DB transaction as the event, so a rolled-back event produces none.
+- AC-31 Retention: at most 200 per user. Inserting beyond that deletes the oldest read ones first, then the oldest overall.
+
+### Slices
+- S5 BE allowlist — AC-22..AC-26. Owner `be-2`.
+- S7 BE notifications — AC-28 (API), AC-29..AC-31. Owner `be-2`, sent after S5 is done (same service files).
+- S6 FE allowlist + gabung copy + DatePicker — AC-22, AC-23 (copy), AC-25, AC-26 (FE), AC-27. Owner `fe-3`.
+- S8 FE notification bell — AC-28, AC-29 (render). Owner `fe-3`, sent after S6 is done.
+- Order: [S5 ∥ S6] then [S7 ∥ S8]. Each side builds against this contract; the FE uses MSW.
+
+### API contract
+#### GET /api/join-plans/{id}/emails (owner)
+- 200 `{ "emails": [{ "id": "uuid", "email": "budi@example.com", "status": "menunggu", "ditambahkan": "2026-12-03T10:00:00+07:00" }], "maks": 50 }`, ordered by `ditambahkan`. `status` is `menunggu | bergabung`.
+- Errors: 401; 404 for a non-member, former member or deleted plan; 403 for a member who is not the owner.
+#### POST /api/join-plans/{id}/emails (owner)
+- Body `{ "email": " Budi@Example.com " }`, stored normalised. Validation: required, valid email, ≤ 254 chars; otherwise 400 `VALIDATION_FAILED` with `errors.email: ["Email tidak valid."]`.
+- 201 returns the new item. If the email is already listed, 200 returns the existing item.
+- 409 `JOIN_PLAN_EMAILS_FULL` "Maksimal 50 email undangan.". Runs under the plan advisory lock.
+- The `jp_undangan` notification is created on 201 only.
+- 401/403/404 as above.
+#### DELETE /api/join-plans/{id}/emails/{emailId} (owner)
+- 204. An id that isn't on this plan → 404. 401/403/404 as above.
+#### Changes to existing endpoints
+- `GET/POST /api/gabung/{kode}`: after the code resolves, if the caller isn't an active member and their normalised `User.Email` isn't on the plan's list → `InvalidCode()`. Same exception and body as an invalid code, and it counts toward the global breaker (D17).
+- `DELETE /api/join-plans/{id}/members/{memberId}` deletes the list row that matches the removed user's normalised email, in the same transaction.
+- Registration (`POST /api/auth/register`) creates `jp_undangan` notifications for every non-deleted plan whose list contains the new email.
+- Generic invalid-code detail text: see AC-23.
+
+#### GET /api/notifications?limit=30
+- `limit` 1..50, default 30; otherwise 400.
+- 200 `{ "items": [{ "id": "uuid", "tipe": "jp_setor", "judul": "Setoran baru", "pesan": "Budi setor Rp500.000 ke 🏝️ Liburan Bali.", "link": "/join-plan/0193…", "dibaca": false, "dibuat": "2026-12-03T10:00:00+07:00" }], "belumDibaca": 3 }`, newest first.
+- `link` may be `null`; for `jp_undangan` it is always `null` (D24). Auth required (401).
+#### GET /api/notifications/unread-count
+- 200 `{ "belumDibaca": 3 }`. A cheap query for polling.
+#### POST /api/notifications/{id}/read
+- 204, idempotent. Another user's or an unknown id → 404.
+#### POST /api/notifications/read-all
+- 204.
+
+### Data
+- `join_plan_invited_emails`:
+  - `id` uuid v7, `join_plan_id` FK, `email` varchar(254) normalised, `created_at` timestamptz.
+  - Unique (`join_plan_id`, `email`).
+  - Not `IUserOwned`. Read and written only through `JoinPlanAccess` and `JoinPlanInviteService`; add it to the boundary test allowlist.
+- `notifications` (`IUserOwned`, global filter):
+  - `id`, `user_id`, `tipe` (enum, snake_case), `judul` varchar(120), `pesan` varchar(400), `join_plan_id` nullable FK (no cascade; plans are soft-deleted), `created_at`, `read_at` nullable.
+  - Index (`user_id`, `read_at`, `created_at desc`).
+- Writing notifications for other users must set `UserId` explicitly from membership rows. Do this through one `NotificationWriter` in Application, the only code that sets another user's `UserId`. Its boundary test pins that.
+- Migration `JoinPlanEmailsNotifications` covers both tables.
+
+### File map
+#### Backend [S5]
+- `Domain/Entities/JoinPlanInvitedEmail.cs` (create).
+- `Infrastructure/.../Configurations/JoinPlanConfigurations.cs`, `AppDbContext.cs`, `Application/Abstractions/Abstractions.cs` (DbSet).
+- Migration (create; it may be generated in S7 to cover both tables, or created in S5 and a second one in S7).
+- `Application/JoinPlans/JoinPlanInviteService.cs`, `JoinPlanInviteContracts.cs`, `JoinPlanAccess.cs`, `JoinPlanService.cs`.
+- `Domain/Common/ErrorCodes.cs` (`JOIN_PLAN_EMAILS_FULL` 409; new invalid detail).
+- `Api/Endpoints/JoinPlanEndpoints.cs` (3 routes).
+- Tests: `tests/Planner.IntegrationTests/JoinPlanInvitedEmailTests.cs` (new). Add `JoinPlanSeed.InviteEmail(planId, email)`. Existing tests that join via code must invite the joiner's email first.
+#### Backend [S7]
+- `Domain/Entities/Notification.cs` (create).
+- `Application/Notifications/{NotificationContracts,NotificationService,NotificationWriter}.cs` (create).
+- `Api/Endpoints/NotificationEndpoints.cs` (create).
+- Hooks in `JoinPlanService.cs`, `JoinPlanInviteService.cs`, and the registration service in `Application/Auth`.
+- Config, DbSet, migration.
+- Tests: `tests/Planner.IntegrationTests/NotificationTests.cs` (new).
+#### Frontend [S6]
+- `lib/api/join-plans.ts`: hooks `useJoinPlanEmails`, `useAddJoinPlanEmail`, `useRemoveJoinPlanEmail`; key `["join-plans", id, "emails"]`.
+- `components/join-plan/join-plan-invite.tsx`: inline email list, add field, remove buttons, hint "Hanya akun dengan email di daftar ini yang bisa gabung.", badges "Sudah gabung" / "Menunggu".
+- `components/join-plan/gabung-view.tsx`: new generic copy.
+- `mocks/handlers/join-plans.ts`, `mocks/fixtures-join-plans.ts`.
+- `components/ui/date-picker.tsx`, plus tests in `components/ui/date-picker.test.tsx`.
+#### Frontend [S8]
+- `lib/api/notifications.ts`: hooks; keys `["notifications"]` and `["notifications", "count"]`. Invalidate both from `invalidateMoney` too, so your own actions refresh promptly.
+- `components/shell/notification-bell.tsx` (create): bell and dropdown panel, following the popover pattern in `components/ui/status-popover.tsx`.
+- `components/shell/top-bar.tsx`: add the bell next to the theme switch (extend `top-bar.test.tsx` if it asserts the header contents).
+- `mocks/handlers/notifications.ts`, `mocks/handlers/index.ts`.
+- Tests: `components/shell/notification-bell.test.tsx`.
+
+### Tests
+- BE `Join_EmailNotInvited_IdenticalToInvalidCode`: preview and join for an uninvited caller give the same tuple as an unknown code.
+- BE `Join_InvitedEmail_CaseInsensitive`: listed " Budi@Example.COM "; budi@example.com previews 200 and joins 201.
+- BE `Emails_OwnerOnly` (403/404/401 on all 3 routes).
+- BE `AddEmail_DuplicateIdempotent_Invalid400_Cap409`.
+- BE `RemoveEmail_ThenJoinFails`.
+- BE `RemoveMember_DeletesEmail_CannotRejoin_UntilReAdded`.
+- BE `Leave_KeepsEmail_CanRejoin`.
+- BE `Status_BergabungAfterJoin`.
+- BE `NoInvitedEmailInMemberViews`: detail, preview, notifications, backup and AI export contain no invited email string.
+- BE `Notifications_FanOut_PerEvent`: one test per AC-29 row asserting recipients, `tipe`, `judul`/`pesan` text and `link`; the actor gets none.
+- BE `Tercapai_OnlyOnCrossing`: a second setor after the target was reached sends no second `jp_tercapai`.
+- BE `Undangan_OnRegister` and `Undangan_LinkNullWhenNoActiveCode`.
+- BE `Notifications_OtherUser404`, `ReadAll`, `UnreadCount`, `Retention200`, `RolledBackEvent_NoNotification`.
+- FE invite panel: add shows the normalised email and "Menunggu"; a 400 shows "Email tidak valid." and keeps the input; remove deletes the row; members don't see the list.
+- FE gabung: a 404 shows the new generic copy.
+- FE DatePicker: header → year grid → 2028 → month grid → Maret → "Maret 2028" day grid → 15 → value `2028-03-15`. With `min` = today, past years/months are disabled. Escape returns to the day view.
+- FE bell:
+  - The count badge shows, is hidden at 0, and caps at "9+".
+  - Opening lists items. Clicking an item posts read and navigates.
+  - "Tandai semua dibaca" clears the badge.
+  - The empty state shows.
+  - A `jp_undangan` item with `link: null` shows "Minta kode undangan baru ke pemilik." and doesn't navigate.
+
+### Review focus
+- RF-6 [S5] An uninvited email must be byte-identical to an invalid code (no oracle that the code is valid) → `Join_EmailNotInvited_IdenticalToInvalidCode`.
+- RF-7 [S5] A removed member can't rejoin via the old link → `RemoveMember_DeletesEmail_CannotRejoin_UntilReAdded`.
+- RF-8 [S7] Cross-user writes only through `NotificationWriter`; a user can't read or mark another user's notification → `Notifications_OtherUser404` plus a boundary test.
+- RF-9 [S7] The actor never gets their own event, and `jp_tercapai` fires only on crossing → `Notifications_FanOut_PerEvent`, `Tercapai_OnlyOnCrossing`.
+
+### Decisions
+- D20 The allowlist complements the code; the code alone is no longer enough.
+- D21 No backfill. Existing plans have empty lists, so nobody new can join until the owner adds emails. This is acceptable because production hasn't been released with Join Plan yet.
+- D22 Invited emails are not exported (backup / AI).
+- D23 Notifications are pulled by polling (60 s plus on focus), not pushed (no websockets).
+- D24 (security review SEC-1, user decision 2026-12-03) An invitation notification never contains the invite code or a `/gabung` link. Registration has no email verification, so an unverified email must not be enough on its own: joining always needs both the code from the owner (shared out of band, e.g. WhatsApp) and an invited email.
+- D25 (SEC-2) Anti-flood: at most one `jp_undangan` per (recipient, plan), and POST `/emails` is limited to 30 per hour per user (429).
+- D26 Accepted risks (security review):
+  - SEC-3: a member can flood the others with setor/tarik notifications; the owner can remove that member.
+  - SEC-4: timing on email add can hint whether an account exists; `/daftar` already returns 409 for taken emails.
+  - SEC-5: the `bergabung` status lets the owner confirm a member's email; this is intended (AC-26).
+  - Email verification would remove the unverified-email risk entirely. It is a follow-up and needs email infrastructure.

@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Common;
+using Planner.Application.JoinPlans;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
 
@@ -13,7 +14,8 @@ public sealed class AuthService(
     ICurrentUser currentUser,
     IPasswordHasher hasher,
     LoginThrottle throttle,
-    AccountProvisioner provisioner) : IApplicationService
+    AccountProvisioner provisioner,
+    JoinPlanInviteService joinInvites) : IApplicationService
 {
     private const int MaxUserAgentLength = 512;
     private const string UniqueViolationSqlState = "23505";
@@ -79,6 +81,7 @@ public sealed class AuthService(
         };
         db.Users.Add(user);
         provisioner.Provision(user.Id);
+        await joinInvites.StageInvitationsForNewUserAsync(user.Id, emailNormalized, ct);
 
         var token = SessionTokens.Generate();
         db.Sessions.Add(new Session

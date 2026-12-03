@@ -22,7 +22,8 @@ public sealed class ApiFactory(
     int joinCodeAttemptLimit = 1000,
     int joinCodeNetworkLimit = 100_000,
     int invalidCodeLimit = 100_000,
-    string logLevel = "Fatal")
+    string logLevel = "Fatal",
+    int joinEmailAddLimit = 100_000)
     : WebApplicationFactory<Program>
 {
     public const string Origin = "https://planner.test";
@@ -49,6 +50,7 @@ public sealed class ApiFactory(
             ["Serilog:MinimumLevel:Default"] = logLevel,
             ["JoinPlan:CodeAttemptLimit"] = joinCodeAttemptLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["JoinPlan:CodeNetworkLimit"] = joinCodeNetworkLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["JoinPlan:EmailAddLimit"] = joinEmailAddLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["JoinPlan:InvalidCodeLimit"] = invalidCodeLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings));

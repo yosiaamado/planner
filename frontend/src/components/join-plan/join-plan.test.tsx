@@ -291,12 +291,47 @@ describe("Join Plan detail", () => {
     expect(await screen.findByText("Belum ada kode undangan aktif.")).toBeInTheDocument();
   });
 
+  it("owner adds an email (normalised, Menunggu), sees 400 error keeping input, removes the row", async () => {
+    seedJoinPlan();
+    joinPlanMock.emails.push({ id: "em-0", email: "citra@example.com", status: "bergabung", ditambahkan: "2026-12-03T10:00:00+07:00" });
+    const user = userEvent.setup();
+    renderWithClient(<JoinPlanDetailView id="jp-1" />);
+    expect(await screen.findByText("Hanya akun dengan email di daftar ini yang bisa gabung.")).toBeInTheDocument();
+    expect(await screen.findByText("citra@example.com")).toBeInTheDocument();
+    expect(screen.getByText("Sudah gabung")).toBeInTheDocument();
+    const input = screen.getByLabelText("Tambah email");
+    await user.type(input, "bad");
+    await user.click(screen.getByRole("button", { name: "Tambah email" }));
+    expect(await screen.findByText("Email tidak valid.")).toBeInTheDocument();
+    expect(input).toHaveValue("bad");
+    await user.clear(input);
+    await user.type(input, " Budi@Example.com ");
+    await user.click(screen.getByRole("button", { name: "Tambah email" }));
+    expect(await screen.findByText("budi@example.com")).toBeInTheDocument();
+    expect(screen.getByText("Menunggu")).toBeInTheDocument();
+    expect(input).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Hapus budi@example.com" }));
+    await waitFor(() => expect(screen.queryByText("budi@example.com")).not.toBeInTheDocument());
+    expect(screen.getByText("citra@example.com")).toBeInTheDocument();
+  });
+
+  it("owner sees a 409 full-list message above the button", async () => {
+    seedJoinPlan();
+    server.use(http.post("*/api/join-plans/:id/emails", () => problem(409, "JOIN_PLAN_EMAILS_FULL", "Maksimal 50 email undangan.")));
+    const user = userEvent.setup();
+    renderWithClient(<JoinPlanDetailView id="jp-1" />);
+    await user.type(await screen.findByLabelText("Tambah email"), "x@example.com");
+    await user.click(screen.getByRole("button", { name: "Tambah email" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Maksimal 50 email undangan.");
+  });
+
   it("member sees no invite panel, no Keluarkan, sees 'Keluar dari Join Plan'", async () => {
     asMember();
     const user = userEvent.setup();
     renderWithClient(<JoinPlanDetailView id="jp-1" />);
     expect(await screen.findByRole("heading", { name: "Anggota" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Undang anggota" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Email yang diundang")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Keluarkan/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ubah" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Keluar dari Join Plan" }));
