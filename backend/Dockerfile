@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context = repo root:  docker build -f backend/Dockerfile .
 # seed/ sengaja TIDAK disalin: data asli tidak boleh masuk image; di-mount saat perintah seed.
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:de4fe90a98845d75910b9769662465c84de1a934665c431279d1382b2bddc02b AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:2794448a07118a6eaf00f29ab5d2bf44928517ce5ff86505a63a69230374f599 AS build
 WORKDIR /src
 
 # Restore layer: hanya manifest, jadi ter-cache sampai ada package/project yang berubah.
