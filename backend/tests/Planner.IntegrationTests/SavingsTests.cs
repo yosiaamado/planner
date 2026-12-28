@@ -227,6 +227,22 @@ public sealed class SavingsTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task SavingsPlanCheck_NextMonth_OpensOnPayday_DatedToday()
+    {
+        var client = await SeedAsync();
+        await client.PutAsync("/api/savings/plan", new { bulan = "2027-01", nominal = 1_000_000 });
+        (await TabunganCellAsync(client, "2027-01")).Should().BeNull();
+
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.FromHours(7)));
+        (await TabunganCellAsync(client, "2027-01"))!.Value.GetProperty("checkable").GetBoolean().Should().BeTrue();
+        (await client.PostAsync("/api/savings/plan-checks", new { bulan = "2027-01" })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var entry = (await LedgerAsync(client)).GetProperty("entries").EnumerateArray().Should().ContainSingle().Subject;
+        entry.GetProperty("tanggal").GetString().Should().Be("2026-12-28");
+        entry.GetProperty("bulanAnggaran").GetString().Should().Be("2027-01");
+    }
+
+    [Fact]
     public async Task SavingsPlanCheck_UncheckWouldGoNegative_Returns409()
     {
         var client = await SeedAsync();

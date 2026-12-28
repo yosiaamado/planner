@@ -9,7 +9,7 @@ namespace Planner.Application.Plans;
 
 public sealed class PlanStatusReader(IAppDbContext db, IAppClock clock, DailyLinkResolver dailyLinks) : IApplicationService
 {
-    // Status exists for months that have started, plus next month so a gaji cell can be checked on payday.
+    // Status exists for months that have started, plus next month, which opens on payday (PlanCheckDate).
     public async Task<PlanStatusData> LoadAsync(YearMonth from, YearMonth to, CancellationToken ct)
     {
         var horizon = clock.CurrentMonth.AddMonths(1);
@@ -121,7 +121,7 @@ public sealed class PlanStatusData(
 
     public PlanCellStatusDto? Tabungan(YearMonth bulan)
     {
-        if (bulan > YearMonth.From(today))
+        if (!PlanCheckDate.IsCheckWindowOpen(bulan, today, Jenis.PengeluaranRutin, null, tanggalBatasGaji))
         {
             return null;
         }

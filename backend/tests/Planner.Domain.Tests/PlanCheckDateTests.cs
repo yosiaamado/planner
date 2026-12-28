@@ -15,8 +15,24 @@ public class PlanCheckDateTests
     [InlineData("2027-02", "2027-03-10", 15, "2027-02-15")]
     [InlineData("2027-02", "2027-03-10", null, "2027-02-28")]
     [InlineData("2028-02", "2028-03-10", null, "2028-02-29")]
+    [InlineData("2027-01", "2026-12-28", 5, "2026-12-28")]
     public void For_FollowsDueDayRule(string bulan, string today, int? due, string expected) =>
         For(bulan, today, Jenis.PengeluaranRutin, due).Should().Be(DateOnly.Parse(expected));
+
+    [Theory]
+    [InlineData("2027-01", "2026-12-24", Jenis.CicilanUtang, 5, 25, false)]
+    [InlineData("2027-01", "2026-12-25", Jenis.CicilanUtang, 5, 25, true)]
+    [InlineData("2027-01", "2026-12-25", Jenis.PengeluaranRutin, 28, 25, true)]
+    [InlineData("2027-01", "2026-12-25", Jenis.Pemasukan, 28, 25, false)]
+    [InlineData("2027-01", "2026-12-28", Jenis.Pemasukan, 28, 25, true)]
+    [InlineData("2027-01", "2026-12-27", Jenis.CicilanUtang, 5, 28, false)]
+    [InlineData("2027-01", "2026-12-28", Jenis.CicilanUtang, 5, 28, true)]
+    [InlineData("2027-01", "2026-12-28", Jenis.PengeluaranRutin, null, 28, true)]
+    [InlineData("2027-02", "2026-12-31", Jenis.CicilanUtang, 5, 25, false)]
+    [InlineData("2027-03", "2027-02-28", Jenis.CicilanUtang, 5, 31, true)]
+    [InlineData("2026-12", "2026-12-01", Jenis.CicilanUtang, 5, 25, true)]
+    public void IsCheckWindowOpen_NextMonthOpensOnPayday(string bulan, string today, Jenis jenis, int? due, int batas, bool open) =>
+        PlanCheckDate.IsCheckWindowOpen(YearMonth.Parse(bulan), DateOnly.Parse(today), jenis, due, batas).Should().Be(open);
 
     [Fact]
     public void Pemasukan_UsesSettingsPaydayInPreviousMonth() =>

@@ -82,7 +82,7 @@ Existing response plus:
   | 404 | NOT_FOUND | platform not found / other user | "Data tidak ditemukan." |
   | 409 | PLATFORM_DAILY_LINKED | platform is daily expense or income platform | "Baris Daily Budget tidak bisa dicentang. Catat lewat Daily Budget." |
   | 422 | PLATFORM_ARCHIVED | platform inactive | (existing `EnsureActive` message) |
-  | 422 | ADJUSTMENT_FUTURE_MONTH | bulan > current month | "Bulan yang belum berjalan tidak bisa dicentang." |
+  | 422 | ADJUSTMENT_FUTURE_MONTH | bulan > current month, except next month once today ≥ payday (`TanggalBatasGaji`; gaji rows: own due day first) — expenses and savings are then dated today | "Bulan yang belum berjalan tidak bisa dicentang." |
   | 422 | NO_PLAN (new) | rencana = 0 | "Tidak ada rencana di bulan ini." |
   | 409 | ADJUSTMENT_EXISTS | `tandai_lunas` exists for platform+bulan | "Tagihan ini sudah ditandai lunas." |
   | 409 | PLAN_ALREADY_CHECKED (new) | check exists (incl. unique-index race → map `DbUpdateException` 23505) | "Rencana ini sudah dicentang." |

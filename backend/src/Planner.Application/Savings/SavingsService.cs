@@ -173,7 +173,10 @@ public sealed class SavingsService(
     {
         var bulan = request.Bulan!.Value;
         (await bounds.BeginAsync(ct)).Month("bulan", bulan).ThrowIfInvalid();
-        if (bulan > clock.CurrentMonth)
+        // Jenis is a non-Pemasukan stand-in: savings follow the same check window and date as expenses.
+        var batasGaji = await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)
+            ?? UserSettings.DefaultTanggalBatasGaji;
+        if (!PlanCheckDate.IsCheckWindowOpen(bulan, clock.Today, Jenis.PengeluaranRutin, null, batasGaji))
         {
             throw new DomainException(ErrorCodes.AdjustmentFutureMonth, "Bulan yang belum berjalan tidak bisa dicentang.");
         }
@@ -202,8 +205,7 @@ public sealed class SavingsService(
                 var entry = new SavingsEntry
                 {
                     UserId = currentUser.UserId,
-                    // Jenis is a non-Pemasukan stand-in: the payday rule and batas do not apply to savings.
-                    Tanggal = PlanCheckDate.For(bulan, clock.Today, Jenis.PengeluaranRutin, null, UserSettings.DefaultTanggalBatasGaji),
+                    Tanggal = PlanCheckDate.For(bulan, clock.Today, Jenis.PengeluaranRutin, null, batasGaji),
                     BulanAnggaran = bulan,
                     Tipe = SavingsTipe.Setor,
                     Nominal = sisa,

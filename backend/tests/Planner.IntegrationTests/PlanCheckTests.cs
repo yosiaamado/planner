@@ -175,7 +175,7 @@ public sealed class PlanCheckTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Grid_NextMonthGajiCheckable_OnlyFromPayday()
+    public async Task Grid_NextMonthCheckable_OnlyFromPayday()
     {
         var s = await SeedAsync();
         await s.Client.PutCellAsync(s.Gaji, "2027-01", 8_000_000);
@@ -183,10 +183,26 @@ public sealed class PlanCheckTests : IClassFixture<ApiFixture>
 
         _factory.Clock.Set(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.FromHours(7)));
         (await CellAsync(s.Client, s.Gaji, "2027-01")).Should().BeNull();
+        (await CellAsync(s.Client, s.Kredivo, "2027-01")).Should().BeNull();
 
         _factory.Clock.Set(new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.FromHours(7)));
         (await CellAsync(s.Client, s.Gaji, "2027-01"))!.Value.GetProperty("checkable").GetBoolean().Should().BeTrue();
-        (await CellAsync(s.Client, s.Kredivo, "2027-01")).Should().BeNull();
+        (await CellAsync(s.Client, s.Kredivo, "2027-01"))!.Value.GetProperty("checkable").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CheckExpense_NextMonthPaidFromSalary_DatedToday()
+    {
+        var s = await SeedAsync();
+        await s.Client.PutCellAsync(s.Kredivo, "2027-01", 1_000_000);
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.FromHours(7)));
+
+        (await CheckAsync(s.Client, s.Kredivo, "2027-01")).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var transaction = (await TransactionsAsync(s, s.Kredivo)).Should().ContainSingle().Subject;
+        transaction.Tanggal.Should().Be(new DateOnly(2026, 12, 28));
+        transaction.BulanAnggaran.Should().Be(new YearMonth(2027, 1));
+        (await CellAsync(s.Client, s.Kredivo, "2027-01"))!.Value.GetProperty("checked").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
