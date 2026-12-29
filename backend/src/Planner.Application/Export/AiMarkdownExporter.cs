@@ -28,7 +28,8 @@ public sealed class AiMarkdownExporter(
     BillService billService,
     HistoryService historyService,
     DailyLinkResolver dailyLinks,
-    JoinPlanAccess joinPlans) : IApplicationService
+    JoinPlanAccess joinPlans,
+    BudgetCycle cycle) : IApplicationService
 {
     private const int MaxPlanMonths = 36;
     private const int MaxTransactionMonths = 24;
@@ -44,7 +45,7 @@ public sealed class AiMarkdownExporter(
         var window = await ResolveWindowAsync(from, to, txFrom, txTo, ct);
         var persisted = await dailyLinks.GetPersistedAsync(ct);
         var today = clock.Today;
-        var current = clock.CurrentMonth;
+        var current = await cycle.CurrentMonthAsync(ct);
 
         var sb = new StringBuilder();
         AppendHeader(sb, today, current);
@@ -70,7 +71,7 @@ public sealed class AiMarkdownExporter(
 
     private async Task<Window> ResolveWindowAsync(string? from, string? to, string? txFrom, string? txTo, CancellationToken ct)
     {
-        var current = clock.CurrentMonth;
+        var current = await cycle.CurrentMonthAsync(ct);
         var errors = new Dictionary<string, string[]>();
         var window = new Window(
             Parse(from, "from", errors) ?? current,

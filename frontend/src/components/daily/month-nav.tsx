@@ -8,7 +8,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { useSettings } from "@/lib/api/settings";
 import type { Month } from "@/lib/api/types";
-import { addMonths, clampMonth, monthBounds, todayJakarta } from "@/lib/month";
+import { addMonths, clampMonth, monthBounds } from "@/lib/month";
+import { useCurrentMonth } from "@/lib/use-current-month";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -27,7 +28,7 @@ export function useBulanParam() {
   const pathname = usePathname();
   const params = useSearchParams();
   const settings = useSettings();
-  const current = todayJakarta().slice(0, 7);
+  const { month: current, ready } = useCurrentMonth();
   const bounds = settings.data ? monthBounds(settings.data.bulanMulaiRencana) : undefined;
   const raw = params.get("bulan");
   const bulan = parseBulanParam(raw, current, bounds);
@@ -42,7 +43,8 @@ export function useBulanParam() {
   function setBulan(m: Month) {
     router.replace(m === current ? pathname : `${pathname}?bulan=${m}`, { scroll: false });
   }
-  return { bulan, current, setBulan };
+  // Without an explicit month the default depends on settings; wait so the wrong month is never fetched.
+  return { bulan, current, setBulan, ready: ready || raw !== null };
 }
 
 export function MonthNav({ bulan, current, onChange }: { bulan: Month; current: Month; onChange: (m: Month) => void }) {

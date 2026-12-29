@@ -24,11 +24,12 @@ export function niceDailyAxis(max: number): { top: number; ticks: number[] } {
 export function SpendBars({ overview }: { overview: DailyOverview }) {
   const reduced = useReducedMotion();
   const [hover, setHover] = useState<string | null>(null);
+  const running = overview.perDay.some((d) => d.tanggal === overview.today);
   const data: Point[] = overview.perDay.map((d) => ({ tanggal: d.tanggal, label: String(Number(d.tanggal.slice(8))), expense: d.expense }));
   const withSpend = data.filter((d) => d.expense > 0);
   const peak = withSpend.reduce<Point | null>((m, p) => (!m || p.expense > m.expense ? p : m), null);
-  const spotlight = hover ?? (overview.today.startsWith(overview.bulan) ? overview.today : peak?.tanggal ?? null);
-  const elapsed = overview.today.startsWith(overview.bulan) ? Number(overview.today.slice(8)) : overview.today > overview.bulan ? overview.daysInMonth : 0;
+  const spotlight = hover ?? (running ? overview.today : peak?.tanggal ?? null);
+  const elapsed = Math.min(overview.daysInMonth, overview.perDay.filter((d) => d.tanggal <= overview.today).length);
   const spentSoFar = overview.perDay.reduce((sum, d) => (d.tanggal <= overview.today ? sum + d.expense : sum), 0);
   const average = elapsed > 0 ? Math.round(spentSoFar / elapsed) : 0;
   const axis = niceDailyAxis(Math.max(0, ...data.map((d) => d.expense)));

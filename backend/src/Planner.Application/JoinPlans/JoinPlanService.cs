@@ -12,7 +12,7 @@ namespace Planner.Application.JoinPlans;
 
 public sealed class JoinPlanService(
     IAppDbContext db, IAppClock clock, ICurrentUser currentUser, JoinPlanAccess access, DisplayName displayName,
-    NotificationWriter notifications)
+    NotificationWriter notifications, BudgetCycle cycle)
     : IApplicationService
 {
     private const string UniqueViolationSqlState = "23505";
@@ -153,7 +153,7 @@ public sealed class JoinPlanService(
         var owner = await access.DisplayNameOfUserAsync(currentUser.UserId, ct);
         foreach (var member in await access.ActiveMembersTrackedAsync(ctx, ct))
         {
-            var returned = AddReturn(member, balances.GetValueOrDefault(member.Id), JoinPlanRules.DikembalikanDihapus);
+            var returned = await AddReturnAsync(member, balances.GetValueOrDefault(member.Id), JoinPlanRules.DikembalikanDihapus, ct);
             member.Status = JoinPlanMemberStatus.RencanaDihapus;
             member.LeftAt = now;
             if (member.UserId != currentUser.UserId)
@@ -235,7 +235,7 @@ public sealed class JoinPlanService(
         }
 
         var saldo = (await access.BalancesByMemberAsync(ctx, ct)).GetValueOrDefault(ctx.Me.Id);
-        var returned = AddReturn(ctx.Me, saldo, JoinPlanRules.DikembalikanKeluar);
+        var returned = await AddReturnAsync(ctx.Me, saldo, JoinPlanRules.DikembalikanKeluar, ct);
         ctx.Me.Status = JoinPlanMemberStatus.Keluar;
         ctx.Me.LeftAt = clock.Now;
         var leaver = await access.DisplayNameOfUserAsync(currentUser.UserId, ct);
@@ -264,7 +264,7 @@ public sealed class JoinPlanService(
         }
 
         var saldo = (await access.BalancesByMemberAsync(ctx, ct)).GetValueOrDefault(target.Id);
-        var returned = AddReturn(target, saldo, JoinPlanRules.DikembalikanDikeluarkan);
+        var returned = await AddReturnAsync(target, saldo, JoinPlanRules.DikembalikanDikeluarkan, ct);
         target.Status = JoinPlanMemberStatus.Dikeluarkan;
         target.LeftAt = clock.Now;
         await access.RemoveInvitedEmailOfUserAsync(planId, target.UserId, ct);
@@ -320,7 +320,7 @@ public sealed class JoinPlanService(
             JoinPlanId = planId,
             MemberId = ctx.Me.Id,
             Tanggal = today,
-            BulanAnggaran = YearMonth.From(today),
+            BulanAnggaran = await cycle.MonthOfAsync(today, ct),
             Tipe = tipe,
             Nominal = nominal,
             Keterangan = string.IsNullOrWhiteSpace(request.Keterangan) ? null : request.Keterangan.Trim(),
@@ -447,7 +447,7 @@ public sealed class JoinPlanService(
     }
 
     // Returns the amount handed back to the member's saldo utama (0 when there is nothing to return).
-    private long AddReturn(JoinPlanMember member, long saldo, string keterangan)
+    private async Task<long> AddReturnAsync(JoinPlanMember member, long saldo, string keterangan, CancellationToken ct)
     {
         if (saldo <= 0)
         {
@@ -461,7 +461,7 @@ public sealed class JoinPlanService(
             JoinPlanId = member.JoinPlanId,
             MemberId = member.Id,
             Tanggal = today,
-            BulanAnggaran = YearMonth.From(today),
+            BulanAnggaran = await cycle.CurrentMonthOfUserAsync(member.UserId, ct),
             Tipe = SavingsTipe.Tarik,
             Nominal = saldo,
             Keterangan = keterangan,

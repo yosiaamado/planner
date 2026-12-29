@@ -13,7 +13,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 let writeText: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-12-10T05:00:00Z"));
+  vi.setSystemTime("2026-12");
   vi.mocked(toast.success).mockClear();
   vi.mocked(toast.error).mockClear();
   writeText = vi.fn().mockResolvedValue(undefined);
@@ -29,12 +29,11 @@ function stubClipboard(value: unknown) {
 
 describe("ExportMarkdownCard", () => {
   it("defaults to the next 12 plan months and the last 3 transaction months", () => {
-    expect(defaultMarkdownRanges(new Date("2026-12-10T05:00:00Z"))).toEqual({
+    expect(defaultMarkdownRanges("2026-12")).toEqual({
       plan: { from: "2026-12", to: "2027-11" },
       tx: { from: "2026-10", to: "2026-12" },
     });
-    // 31 Jan 20:00 UTC is already 1 Feb in Jakarta.
-    expect(defaultMarkdownRanges(new Date("2027-01-31T20:00:00Z")).tx).toEqual({ from: "2026-12", to: "2027-02" });
+    expect(defaultMarkdownRanges("2027-02").tx).toEqual({ from: "2026-12", to: "2027-02" });
   });
 
   it("downloads through the ai-context.md endpoint with both default ranges", () => {

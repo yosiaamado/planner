@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import type { PlanCell, PlanCellStatus, PlanGrid, PlanSummaryRow } from "@/lib/api/plans";
 import { JENIS_ORDER, type Jenis, type RencanaStatus } from "@/lib/api/types";
+import { budgetMonthOf } from "@/lib/budget-month";
 import { addMonths, todayJakarta } from "@/lib/month";
 import { dailyLinkOf } from "./daily-reports";
 import { firstNegative } from "./savings";
@@ -26,7 +27,7 @@ function find(platformId: string, bulan: string) {
 }
 
 
-const currentMonth = () => todayJakarta().slice(0, 7);
+const currentMonth = () => budgetMonthOf(todayJakarta(), state.settings.tanggalBatasGaji);
 const planOf = (platformId: string, bulan: string) => {
   const c = find(platformId, bulan);
   return c ? c.manual + c.loan : 0;
@@ -159,7 +160,7 @@ function buildGrid(from: string, to: string): PlanGrid {
 export const plansHandlers = [
   http.get("*/api/plans/grid", ({ request }) => {
     const u = new URL(request.url);
-    const from = u.searchParams.get("from") ?? todayJakarta().slice(0, 7);
+    const from = u.searchParams.get("from") ?? currentMonth();
     const to = u.searchParams.get("to") ?? addMonths(from, 12);
     return HttpResponse.json(buildGrid(from, to));
   }),

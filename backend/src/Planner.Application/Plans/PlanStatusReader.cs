@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
+using Planner.Application.Common;
 using Planner.Application.Daily;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
@@ -7,7 +8,7 @@ using Planner.Domain.Plans;
 
 namespace Planner.Application.Plans;
 
-public sealed class PlanStatusReader(IAppDbContext db, IAppClock clock, DailyLinkResolver dailyLinks) : IApplicationService
+public sealed class PlanStatusReader(IAppDbContext db, IAppClock clock, DailyLinkResolver dailyLinks, BudgetCycle cycle) : IApplicationService
 {
     // Which months get a status depends on the row's jenis: see PlanCheckDate.IsCheckWindowOpen.
     public async Task<PlanStatusData> LoadAsync(YearMonth from, YearMonth to, CancellationToken ct)
@@ -56,8 +57,7 @@ public sealed class PlanStatusReader(IAppDbContext db, IAppClock clock, DailyLin
             .Select(g => new { g.Key, Sum = g.Sum(e => e.Nominal) })
             .ToDictionaryAsync(x => x.Key, x => x.Sum, ct);
         var (dailyExpense, dailyIncome) = await dailyLinks.GetPersistedAsync(ct);
-        var batasGaji = await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)
-            ?? UserSettings.DefaultTanggalBatasGaji;
+        var batasGaji = await cycle.CutoffAsync(ct);
 
         return new PlanStatusData(
             clock.Today,

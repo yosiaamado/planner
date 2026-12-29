@@ -92,15 +92,16 @@ function invalidateDaily(qc: QueryClient) {
   return Promise.all(INVALIDATED.map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
-export function useDailyOverview(bulan: Month) {
-  return useQuery({ queryKey: dailyKeys.overview(bulan), queryFn: () => apiFetch<DailyOverview>(`/api/daily/overview?bulan=${bulan}`) });
+export function useDailyOverview(bulan: Month, enabled = true) {
+  return useQuery({ enabled, queryKey: dailyKeys.overview(bulan), queryFn: () => apiFetch<DailyOverview>(`/api/daily/overview?bulan=${bulan}`) });
 }
 
-export function useDailyEntries(bulan: Month, filters: { kind?: DailyKind; categoryId?: string } = {}) {
+export function useDailyEntries(bulan: Month, filters: { kind?: DailyKind; categoryId?: string } = {}, enabled = true) {
   const params = new URLSearchParams({ bulan });
   if (filters.kind) params.set("kind", filters.kind);
   if (filters.categoryId) params.set("categoryId", filters.categoryId);
   return useQuery({
+    enabled,
     queryKey: dailyKeys.entries(bulan, filters.kind, filters.categoryId),
     queryFn: () => apiFetch<DailyEntriesResponse>(`/api/daily/entries?${params}`),
   });

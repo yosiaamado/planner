@@ -32,6 +32,8 @@ export type Dashboard = {
   tagihan: { total: number; lunas: number };
   peringatan: { level: "minus" | "buffer"; bulan: Month; saldo: number }[];
   tagihanBelumLunas: BillItem[];
+  /** Bills of the previous budget month that are still open. */
+  tunggakan: BillItem[];
   proyeksi: { bulan: Month; saldo: number }[];
   bufferMinimum: number;
   bebasUtang: { bulanTerakhir: Month | null; sisaCicilanBulanIni: number; sisaCicilanSetelahBulanIni: number };

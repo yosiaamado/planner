@@ -1,14 +1,13 @@
 import { http, HttpResponse } from "msw";
 import type { BalanceAdjustment, BalanceAdjustmentInput } from "@/lib/api/balance-adjustments";
-import { addMonths } from "@/lib/month";
+import { budgetMonthOf } from "@/lib/budget-month";
 import { problem } from "./problem";
 import { state } from "./state";
 
 const BASE_TERCATAT = 11_800_000;
 
 function budgetMonth(tanggal: string, batas = state.settings.tanggalBatasGaji) {
-  const month = tanggal.slice(0, 7);
-  return Number(tanggal.slice(8, 10)) >= batas ? addMonths(month, 1) : month;
+  return budgetMonthOf(tanggal, batas);
 }
 
 function latest() {

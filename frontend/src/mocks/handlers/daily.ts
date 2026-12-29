@@ -2,9 +2,11 @@ import { http, HttpResponse, type RequestHandler } from "msw";
 import type {
   DailyBudgets, DailyCategory, DailyCategoryInput, DailyCategorySpend, DailyEntry, DailyEntryInput, DailyKind, DailyOverview,
 } from "@/lib/api/daily";
-import { daysInMonth, todayJakarta } from "@/lib/month";
+import { budgetMonthOf, budgetPeriod } from "@/lib/budget-month";
+import { addDays, todayJakarta } from "@/lib/month";
 import { DAILY_BUDGET, dailyLinks, makeDailyCategories, makeDailyEntries } from "../fixtures-daily";
 import { problem } from "./problem";
+import { state } from "./state";
 
 function fresh() {
   const categories = makeDailyCategories();
@@ -24,7 +26,7 @@ function withCount(c: DailyCategory): DailyCategory {
 function toEntry(body: DailyEntryInput, category: DailyCategory, id: string, createdAt: string): DailyEntry {
   const now = new Date().toISOString();
   return {
-    id, kind: category.kind, tanggal: body.tanggal, bulan: body.tanggal.slice(0, 7), nominal: body.nominal, catatan: body.catatan || null,
+    id, kind: category.kind, tanggal: body.tanggal, bulan: budgetMonthOf(body.tanggal, state.settings.tanggalBatasGaji), nominal: body.nominal, catatan: body.catatan || null,
     categoryId: category.id, categoryName: category.name, categoryIcon: category.icon, categoryWarna: category.warna,
     platformId: category.kind === "expense" ? dailyLinks.expense!.platformId : dailyLinks.income!.platformId,
     createdAt, updatedAt: now,
@@ -43,13 +45,17 @@ function validate(body: DailyEntryInput): Response | DailyCategory {
 
 function overview(bulan: string): DailyOverview {
   const today = todayJakarta();
-  const current = today.slice(0, 7);
-  const days = daysInMonth(bulan);
+  const batas = state.settings.tanggalBatasGaji;
+  const current = budgetMonthOf(today, batas);
+  const { mulai, selesai } = budgetPeriod(bulan, batas);
+  const dates: string[] = [];
+  for (let d = mulai; d <= selesai; d = addDays(d, 1)) dates.push(d);
+  const days = dates.length;
   const inMonth = dailyMock.entries.filter((e) => e.bulan === bulan);
   const expenses = inMonth.filter((e) => e.kind === "expense");
   const spent = expenses.reduce((s, e) => s + e.nominal, 0);
   const spentToday = bulan === current ? expenses.filter((e) => e.tanggal === today).reduce((s, e) => s + e.nominal, 0) : 0;
-  const remainingDays = bulan === current ? days - Number(today.slice(8, 10)) + 1 : bulan > current ? days : 0;
+  const remainingDays = bulan === current ? dates.filter((d) => d >= today).length : bulan > current ? days : 0;
   const sisaBulanIni = DAILY_BUDGET - spent;
   const isCurrent = bulan === current;
   const jatahHariIni = isCurrent ? Math.floor(Math.max(0, DAILY_BUDGET - (spent - spentToday)) / remainingDays) : null;
@@ -76,8 +82,7 @@ function overview(bulan: string): DailyOverview {
     sisaHariIni: jatahHariIni === null ? null : jatahHariIni - spentToday,
     overBudget: spent > DAILY_BUDGET,
     income: { rencana: 0, realisasi: inMonth.filter((e) => e.kind === "income").reduce((s, e) => s + e.nominal, 0) },
-    perDay: Array.from({ length: days }, (_, i) => {
-      const tanggal = `${bulan}-${String(i + 1).padStart(2, "0")}`;
+    perDay: dates.map((tanggal) => {
       const of = inMonth.filter((e) => e.tanggal === tanggal);
       return {
         tanggal,
@@ -96,7 +101,7 @@ function badMonth(bulan: string | null) {
 
 export const dailyHandlers: RequestHandler[] = [
   http.get("*/api/daily/overview", ({ request }) => {
-    const bulan = new URL(request.url).searchParams.get("bulan") ?? todayJakarta().slice(0, 7);
+    const bulan = new URL(request.url).searchParams.get("bulan") ?? budgetMonthOf(todayJakarta(), state.settings.tanggalBatasGaji);
     if (badMonth(bulan)) return problem(400, "VALIDATION_FAILED", "Bulan tidak valid.", { errors: { bulan: ["Bulan tidak valid."] } });
     return HttpResponse.json(overview(bulan));
   }),

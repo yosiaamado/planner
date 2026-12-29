@@ -1,4 +1,6 @@
 import type { DailyCategory, DailyEntry, DailyLinks } from "@/lib/api/daily";
+import { budgetMonthOf } from "@/lib/budget-month";
+import { settings } from "./fixtures";
 import { addDays, todayJakarta } from "@/lib/month";
 
 export const DAILY_BUDGET = 2_400_000;
@@ -32,7 +34,7 @@ export function makeDailyEntries(categories: DailyCategory[]): DailyEntry[] {
     const c = cat(categoryId);
     const tanggal = addDays(today, -daysAgo);
     return {
-      id: `d-${++n}`, kind: c.kind, tanggal, bulan: tanggal.slice(0, 7), nominal, catatan,
+      id: `d-${++n}`, kind: c.kind, tanggal, bulan: budgetMonthOf(tanggal, settings.tanggalBatasGaji), nominal, catatan,
       categoryId, categoryName: c.name, categoryIcon: c.icon, categoryWarna: c.warna,
       platformId: c.kind === "expense" ? "p-biaya" : "p-lain",
       createdAt: `${tanggal}T${time}:00+07:00`, updatedAt: `${tanggal}T${time}:00+07:00`,

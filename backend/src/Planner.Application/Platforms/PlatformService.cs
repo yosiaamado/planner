@@ -6,7 +6,7 @@ using Planner.Domain.Entities;
 
 namespace Planner.Application.Platforms;
 
-public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentUser currentUser) : IApplicationService
+public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentUser currentUser, BudgetCycle cycle) : IApplicationService
 {
     private const int RecentDays = 90;
 
@@ -87,7 +87,7 @@ public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentU
         if (archived)
         {
             await db.EnsureNotDailyLinkedAsync(id, "diarsipkan", ct);
-            var current = clock.CurrentMonth;
+            var current = await cycle.CurrentMonthAsync(ct);
             if (await db.PlanItems.AnyAsync(i => i.PlatformId == id && i.Bulan >= current && i.LoanId != null, ct))
             {
                 throw new DomainException(

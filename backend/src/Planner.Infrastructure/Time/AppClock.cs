@@ -8,6 +8,4 @@ public sealed class AppClock : IAppClock
     public DateTimeOffset Now => JakartaTime.ToLocal(DateTimeOffset.UtcNow);
 
     public DateOnly Today => DateOnly.FromDateTime(Now.DateTime);
-
-    public YearMonth CurrentMonth => YearMonth.From(Today);
 }

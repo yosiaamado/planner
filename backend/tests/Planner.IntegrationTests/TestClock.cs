@@ -23,8 +23,6 @@ public sealed class TestClock : IAppClock
 
     public DateOnly Today => DateOnly.FromDateTime(Now.DateTime);
 
-    public YearMonth CurrentMonth => YearMonth.From(Today);
-
     public void Set(DateTimeOffset value)
     {
         lock (_gate)

@@ -80,6 +80,7 @@ export function makeDashboard(): Dashboard {
     tagihan: { total: bills.length, lunas: 0 },
     peringatan: [{ level: "minus", bulan: "2027-01", saldo: -1480000 }],
     tagihanBelumLunas: bills,
+    tunggakan: [],
     proyeksi: months.map((bulan, i) => ({ bulan, saldo: saldo[i] })),
     bufferMinimum: 500000,
     bebasUtang: { bulanTerakhir: "2027-12", sisaCicilanBulanIni: 5410000, sisaCicilanSetelahBulanIni: 48250000 },

@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Planner.Domain.Common;
 
 namespace Planner.IntegrationTests;
 
@@ -41,15 +43,15 @@ public sealed class DailyOverviewTests : IClassFixture<ApiFixture>
 
         o.GetProperty("bulan").GetString().Should().Be("2026-12");
         o.GetProperty("today").GetString().Should().Be("2026-12-10");
-        o.GetProperty("daysInMonth").GetInt32().Should().Be(31);
-        o.GetProperty("remainingDays").GetInt32().Should().Be(22);
+        o.GetProperty("daysInMonth").GetInt32().Should().Be(30);
+        o.GetProperty("remainingDays").GetInt32().Should().Be(15);
         o.GetProperty("budget").GetInt64().Should().Be(2_400_000);
         o.GetProperty("spent").GetInt64().Should().Be(945_000);
         o.GetProperty("spentToday").GetInt64().Should().Be(45_000);
         o.GetProperty("sisaBulanIni").GetInt64().Should().Be(1_455_000);
-        o.GetProperty("sisaPerHari").GetInt64().Should().Be(66_136);
-        o.GetProperty("jatahHariIni").GetInt64().Should().Be(68_181);
-        o.GetProperty("sisaHariIni").GetInt64().Should().Be(23_181);
+        o.GetProperty("sisaPerHari").GetInt64().Should().Be(97_000);
+        o.GetProperty("jatahHariIni").GetInt64().Should().Be(100_000);
+        o.GetProperty("sisaHariIni").GetInt64().Should().Be(55_000);
         o.GetProperty("overBudget").GetBoolean().Should().BeFalse();
         o.GetProperty("income").GetProperty("rencana").GetInt64().Should().Be(0);
         o.GetProperty("income").GetProperty("realisasi").GetInt64().Should().Be(150_000);
@@ -61,10 +63,11 @@ public sealed class DailyOverviewTests : IClassFixture<ApiFixture>
         links.GetProperty("income").GetProperty("name").GetString().Should().Be("Pemasukan lain");
 
         var perDay = o.GetProperty("perDay").EnumerateArray().ToList();
-        perDay.Should().HaveCount(31);
-        perDay[9].GetProperty("tanggal").GetString().Should().Be("2026-12-10");
-        perDay[9].GetProperty("expense").GetInt64().Should().Be(45_000);
-        perDay[7].GetProperty("income").GetInt64().Should().Be(150_000);
+        perDay.Should().HaveCount(30);
+        perDay[15].GetProperty("tanggal").GetString().Should().Be("2026-12-10");
+        perDay[15].GetProperty("expense").GetInt64().Should().Be(45_000);
+        perDay[13].GetProperty("income").GetInt64().Should().Be(150_000);
+        perDay[0].GetProperty("tanggal").GetString().Should().Be("2026-11-25");
         perDay[0].GetProperty("expense").GetInt64().Should().Be(0);
 
         o.GetProperty("perCategory").EnumerateArray().Select(c => c.GetProperty("name").GetString()).Should().Equal("Makan", "Transport", "Belanja");
@@ -110,17 +113,17 @@ public sealed class DailyOverviewTests : IClassFixture<ApiFixture>
         over.GetProperty("jatahHariIni").GetInt64().Should().Be(0);
         over.GetProperty("sisaHariIni").GetInt64().Should().Be(0);
 
-        _factory.Clock.Set(new DateTimeOffset(2026, 12, 31, 9, 0, 0, TimeSpan.FromHours(7)));
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.FromHours(7)));
         var last = await client.OverviewAsync();
         last.GetProperty("remainingDays").GetInt32().Should().Be(1);
     }
 
     [Fact]
-    public async Task LastDayOfMonth_RemainingDays1_SisaPerHariEqualsSisa()
+    public async Task LastDayBeforePayday_RemainingDays1_SisaPerHariEqualsSisa()
     {
         var seed = await SeedAsync();
         await seed.Client.AddEntryAsync("2026-12-04", 400_000, await seed.Client.CategoryIdAsync("Makan"));
-        _factory.Clock.Set(new DateTimeOffset(2026, 12, 31, 9, 0, 0, TimeSpan.FromHours(7)));
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.FromHours(7)));
 
         var o = await seed.Client.OverviewAsync();
 
@@ -128,6 +131,42 @@ public sealed class DailyOverviewTests : IClassFixture<ApiFixture>
         o.GetProperty("sisaPerHari").GetInt64().Should().Be(2_000_000);
         o.GetProperty("jatahHariIni").GetInt64().Should().Be(2_000_000);
         o.GetProperty("sisaHariIni").GetInt64().Should().Be(2_000_000);
+    }
+
+    [Fact]
+    public async Task FromPayday_CurrentMonthIsNext_AndEntriesFollow()
+    {
+        var seed = await SeedAsync();
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.FromHours(7)));
+        await seed.Client.AddEntryAsync("2026-12-29", 40_000, await seed.Client.CategoryIdAsync("Makan"));
+
+        var o = await seed.Client.OverviewAsync();
+
+        o.GetProperty("bulan").GetString().Should().Be("2027-01");
+        o.GetProperty("spentToday").GetInt64().Should().Be(40_000);
+        o.GetProperty("remainingDays").GetInt32().Should().Be(27);
+        o.GetProperty("perDay")[0].GetProperty("tanggal").GetString().Should().Be("2026-12-25");
+    }
+
+    [Fact]
+    public async Task EntryRecordedUnderCalendarMonths_StaysInItsMonthWhenEdited_AndStaysVisible()
+    {
+        var seed = await SeedAsync();
+        var makan = await seed.Client.CategoryIdAsync("Makan");
+        var entry = (await (await seed.Client.PostEntryAsync("2026-12-28", 50_000, makan)).ReadJsonAsync()).GetProperty("id").GetGuid();
+        await _factory.WithDbAsync(seed.UserId, async db =>
+        {
+            var row = await db.Transactions.SingleAsync(t => t.Id == entry);
+            row.BulanAnggaran = new YearMonth(2026, 12);
+            return await db.SaveChangesAsync();
+        });
+
+        var body = new { tanggal = "2026-12-28", nominal = 60_000, categoryId = makan, catatan = "diubah" };
+        (await (await seed.Client.PutAsync($"/api/daily/entries/{entry}", body)).ReadJsonAsync()).GetProperty("bulan").GetString().Should().Be("2026-12");
+
+        var perDay = (await seed.Client.OverviewAsync("2026-12")).GetProperty("perDay").EnumerateArray().ToList();
+        perDay[^1].GetProperty("tanggal").GetString().Should().Be("2026-12-28");
+        perDay.Sum(d => d.GetProperty("expense").GetInt64()).Should().Be(60_000);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
+using Planner.Application.Common;
 using Planner.Application.Loans;
 using Planner.Application.Platforms;
 using Planner.Domain.Common;
@@ -7,7 +8,7 @@ using Planner.Domain.Entities;
 
 namespace Planner.Application.Daily;
 
-public sealed class DailyLinkService(IAppDbContext db, IAppClock clock, DailyLinkResolver resolver, ILoanAutoStatus autoStatus)
+public sealed class DailyLinkService(IAppDbContext db, IAppClock clock, DailyLinkResolver resolver, ILoanAutoStatus autoStatus, BudgetCycle cycle)
     : IApplicationService
 {
     public async Task<DailyLinksDto> GetAsync(CancellationToken ct) => ToDto(await resolver.GetAsync(ct));
@@ -40,7 +41,7 @@ public sealed class DailyLinkService(IAppDbContext db, IAppClock clock, DailyLin
         var settings = await db.Settings.FirstOrDefaultAsync(ct);
         if (settings is null)
         {
-            settings = new UserSettings { UserId = expense.UserId, TanggalSaldoAwal = clock.Today, BulanMulaiRencana = clock.CurrentMonth };
+            settings = new UserSettings { UserId = expense.UserId, TanggalSaldoAwal = clock.Today, BulanMulaiRencana = await cycle.CurrentMonthAsync(ct) };
             db.Settings.Add(settings);
         }
 

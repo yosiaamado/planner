@@ -552,7 +552,7 @@ public sealed class SeedImporter(
             }
 
             var bulan = seed.BulanAnggaran is null
-                ? Planner.Application.Transactions.BudgetMonthRule.Default(tanggal, platform.Jenis, batasGaji)
+                ? Planner.Domain.LivingCost.PaydayPeriod.MonthOf(tanggal, batasGaji)
                 : ParseBoundedMonth(seed.BulanAnggaran, "transactions[].bulan_anggaran");
             CheckBounds(bulan, "transactions[].bulan_anggaran");
             Transaction? transaction = null;
@@ -638,7 +638,7 @@ public sealed class SeedImporter(
             }
 
             var bulan = seed.BulanAnggaran is null
-                ? Planner.Application.Transactions.BudgetMonthRule.ForBalanceAdjustment(tanggal, batasGaji)
+                ? Planner.Domain.LivingCost.PaydayPeriod.MonthOf(tanggal, batasGaji)
                 : ParseBoundedMonth(seed.BulanAnggaran, "balance_adjustments[].bulan_anggaran");
             CheckBounds(bulan, "balance_adjustments[].bulan_anggaran");
             var createdAt = now;

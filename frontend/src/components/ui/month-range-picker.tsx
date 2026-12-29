@@ -16,10 +16,12 @@ export type MonthRangePickerProps = Omit<PickerFieldProps, "placeholder"> & {
   max?: Month;
   maxSpan?: number;
   presets?: MonthRangePreset[];
+  /** Where presets start; defaults to the calendar month. */
+  current?: Month;
   title?: string;
 };
 
-export function MonthRangePicker({ value, onValueChange, min, max, maxSpan = 36, presets, title = "Pilih rentang bulan", ...fieldProps }: MonthRangePickerProps) {
+export function MonthRangePicker({ value, onValueChange, min, max, maxSpan = 36, presets, current, title = "Pilih rentang bulan", ...fieldProps }: MonthRangePickerProps) {
   const span = monthsBetween(value.from, value.to);
   return (
     <PickerSurface title={title} display={`${formatMonthShort(value.from)} – ${formatMonthShort(value.to)} (${span} bulan)`} fieldProps={fieldProps}>
@@ -30,6 +32,7 @@ export function MonthRangePicker({ value, onValueChange, min, max, maxSpan = 36,
           max={max}
           maxSpan={maxSpan}
           presets={presets}
+          current={current ?? monthOf(todayJakarta())}
           onCommit={(v) => {
             onValueChange(v);
             close();
@@ -46,6 +49,7 @@ function Panel({
   max,
   maxSpan,
   presets,
+  current,
   onCommit,
 }: {
   value: MonthRange;
@@ -53,12 +57,12 @@ function Panel({
   max?: Month;
   maxSpan: number;
   presets?: MonthRangePreset[];
+  current: Month;
   onCommit: (v: MonthRange) => void;
 }) {
   const [cursor, setCursor] = useState<Month>(() => clampMonth(value.from, min, max));
   const [anchor, setAnchor] = useState<Month | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const current = monthOf(todayJakarta());
 
   function pick(m: Month) {
     if (!anchor) {

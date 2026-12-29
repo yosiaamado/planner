@@ -16,8 +16,8 @@ import { describeError } from "@/lib/api/errors";
 import { describePlanError, useFillPlan, usePlanGrid } from "@/lib/api/plans";
 import { useLivingCost } from "@/lib/api/living-cost";
 import { useSettings } from "@/lib/api/settings";
-import { defaultBudgetMonth } from "@/lib/budget-month";
-import { addMonths, clampMonth, monthBounds, monthOf, monthsBetween, todayJakarta } from "@/lib/month";
+import { addMonths, clampMonth, monthBounds, monthsBetween } from "@/lib/month";
+import { useCurrentMonth } from "@/lib/use-current-month";
 import { CellEditorSheet, type CellTarget } from "./cell-editor-sheet";
 import { CopyMonthSheet } from "./copy-month-sheet";
 import { DailyMonthModal } from "./daily-month-modal";
@@ -50,10 +50,11 @@ export function RencanaView() {
   const router = useRouter();
   const params = useSearchParams();
   const settings = useSettings();
+  const { month: current } = useCurrentMonth();
   const bounds = settings.data ? monthBounds(settings.data.bulanMulaiRencana) : undefined;
   const rawFrom = params.get("from");
   const rawTo = params.get("to");
-  const { from, to } = parseRange(rawFrom, rawTo, monthOf(todayJakarta()), bounds);
+  const { from, to } = parseRange(rawFrom, rawTo, current, bounds);
   const span = monthsBetween(from, to);
   const step = Math.min(MAX_SHIFT, Math.ceil(span / 2));
   // Wait for the bounds so an out-of-range URL never reaches the API.
@@ -66,7 +67,7 @@ export function RencanaView() {
   const [savings, setSavings] = useState<SavingsTarget | null>(null);
   const [fillOpen, setFillOpen] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
-  const adjustMonth = settings.data ? defaultBudgetMonth(todayJakarta(), "pemasukan", settings.data.tanggalBatasGaji) : null;
+  const adjustMonth = settings.data ? current : null;
   const [copyOpen, setCopyOpen] = useState(false);
 
   useEffect(() => {
@@ -106,6 +107,7 @@ export function RencanaView() {
               aria-label="Pilih rentang bulan"
               className="min-w-0 flex-1 tabular-nums sm:w-64 sm:flex-none"
               value={{ from, to }}
+              current={current}
               onValueChange={go}
               min={bounds?.min}
               max={bounds?.max}

@@ -18,7 +18,8 @@ import { usePlatforms } from "@/lib/api/platforms";
 import { useDeleteTransaction, useTransactions, type Transaction } from "@/lib/api/transactions";
 import { JENIS_LABEL, type Jenis } from "@/lib/api/types";
 import { formatRupiah } from "@/lib/format";
-import { addMonths, formatDateShort, formatMonth, todayJakarta } from "@/lib/month";
+import { addMonths, formatDateShort, formatMonth } from "@/lib/month";
+import { useCurrentMonth } from "@/lib/use-current-month";
 import { cn } from "@/lib/utils";
 import { TransactionFilterBar, type TransactionFilterValue } from "./transaction-filters";
 import { TransactionFormSheet } from "./transaction-form-sheet";
@@ -96,12 +97,13 @@ export function TransactionList() {
     commit({ bulan: "", platformId: "", jenis: "", q: "" });
   }
 
+  const { month: currentMonth } = useCurrentMonth();
   const months = useMemo(() => {
-    const base = todayJakarta().slice(0, 7);
+    const base = currentMonth;
     const list = Array.from({ length: 16 }, (_, i) => addMonths(base, i - 12));
     if (filters.bulan && !list.includes(filters.bulan)) list.push(filters.bulan);
     return list.sort().reverse();
-  }, [filters.bulan]);
+  }, [filters.bulan, currentMonth]);
 
   const activeCount = [filters.bulan, filters.platformId, filters.jenis, filters.q].filter(Boolean).length;
   const data = q.data;

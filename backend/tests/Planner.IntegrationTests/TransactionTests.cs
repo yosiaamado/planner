@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Net;
-using Planner.Application.Transactions;
+using Planner.Domain.LivingCost;
 using Planner.Domain.Common;
 
 namespace Planner.IntegrationTests;
@@ -25,21 +25,16 @@ public sealed class TransactionTests : IClassFixture<ApiFixture>
     [InlineData("2026-12-28", "2027-01")]
     [InlineData("2026-12-25", "2027-01")]
     [InlineData("2026-12-24", "2026-12")]
-    public void BudgetMonthRule_Gaji_UsesCutoffOf25(string tanggal, string expected) =>
-        BudgetMonthRule.Default(DateOnly.Parse(tanggal), Jenis.Pemasukan, 25).ToString().Should().Be(expected);
+    public void BudgetMonth_UsesCutoffOf25(string tanggal, string expected) =>
+        PaydayPeriod.MonthOf(DateOnly.Parse(tanggal), 25).ToString().Should().Be(expected);
 
     [Theory]
     [InlineData("2027-02-27", "2027-02")]
     [InlineData("2027-02-28", "2027-03")]
     [InlineData("2027-03-29", "2027-03")]
     [InlineData("2027-03-30", "2027-04")]
-    public void BudgetMonthRule_Gaji_ClampsCutoffToShortMonth(string tanggal, string expected) =>
-        BudgetMonthRule.Default(DateOnly.Parse(tanggal), Jenis.Pemasukan, 30).ToString().Should().Be(expected);
-
-    [Fact]
-    public void BudgetMonthRule_OtherJenisNeverShift() =>
-        new[] { Jenis.PemasukanTambahan, Jenis.PengeluaranRutin, Jenis.CicilanUtang }
-            .Select(j => BudgetMonthRule.Default(new DateOnly(2026, 12, 31), j, 1).ToString()).Should().AllBe("2026-12");
+    public void BudgetMonth_ClampsCutoffToShortMonth(string tanggal, string expected) =>
+        PaydayPeriod.MonthOf(DateOnly.Parse(tanggal), 30).ToString().Should().Be(expected);
 
     [Fact]
     public async Task DefaultBudgetMonth_Gaji28Dec_IsJan2027()
@@ -60,12 +55,13 @@ public sealed class TransactionTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task DefaultBudgetMonth_PaylaterA28Dec_IsDec2026()
+    public async Task DefaultBudgetMonth_BillFollowsPaydayToo()
     {
         var client = await _factory.LoggedInClientAsync();
         var paylater = await client.CreatePlatformAsync("Paylater A", "cicilan_utang");
 
-        (await BudgetMonthAsync(await client.PostTransactionAsync(paylater, "2026-12-28", 1000))).Should().Be("2026-12");
+        (await BudgetMonthAsync(await client.PostTransactionAsync(paylater, "2026-12-24", 1000))).Should().Be("2026-12");
+        (await BudgetMonthAsync(await client.PostTransactionAsync(paylater, "2026-12-28", 1000))).Should().Be("2027-01");
     }
 
     [Fact]

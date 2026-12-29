@@ -141,7 +141,7 @@ function Form({ settings }: { settings: Settings }) {
         <Field label="Bulan mulai rencana" error={errors.bulanMulaiRencana}>
           {(p) => <MonthPicker {...p} value={bulanMulai || null} onValueChange={setBulanMulai} />}
         </Field>
-        <Field label="Tanggal batas gaji" error={errors.tanggalBatasGaji} hint="Gaji pada atau setelah tanggal ini masuk anggaran bulan berikutnya.">
+        <Field label="Tanggal batas gaji" error={errors.tanggalBatasGaji} hint="Bulan anggaran dimulai di tanggal ini. Contoh: kalau diisi 28, tanggal 28 Desember sudah dihitung sebagai Januari di semua halaman.">
           {(p) => <Input {...p} inputMode="numeric" autoComplete="off" value={batas} onChange={(e) => setBatas(e.target.value.replace(/\D/g, "").slice(0, 2))} />}
         </Field>
         <Field label="Gaji default" error={errors.gajiDefault}>

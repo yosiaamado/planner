@@ -7,7 +7,9 @@ import { Card } from "@/components/ui/card";
 import { MonthRangePicker, type MonthRange, type MonthRangePreset } from "@/components/ui/month-range-picker";
 import { describeError } from "@/lib/api/errors";
 import { aiMarkdownUrl, fetchAiMarkdown, type AiMarkdownParams } from "@/lib/api/daily-reports";
-import { addMonths, monthOf, todayJakarta } from "@/lib/month";
+import type { Month } from "@/lib/api/types";
+import { addMonths } from "@/lib/month";
+import { useCurrentMonth } from "@/lib/use-current-month";
 import { cn } from "@/lib/utils";
 
 // Same limits as GET /api/export/ai-context.md.
@@ -20,8 +22,7 @@ const PLAN_PRESETS: MonthRangePreset[] = [
   { label: "24 bulan", months: 24 },
 ];
 
-export function defaultMarkdownRanges(now: Date = new Date()): { plan: MonthRange; tx: MonthRange } {
-  const current = monthOf(todayJakarta(now));
+export function defaultMarkdownRanges(current: Month): { plan: MonthRange; tx: MonthRange } {
   return {
     plan: { from: current, to: addMonths(current, 11) },
     tx: { from: addMonths(current, -2), to: current },
@@ -58,8 +59,12 @@ export function ExportMarkdownCard() {
     () => true,
   );
   const [state, setState] = useState<"idle" | "copying" | "copied">("idle");
-  const [plan, setPlan] = useState<MonthRange>(() => defaultMarkdownRanges().plan);
-  const [tx, setTx] = useState<MonthRange>(() => defaultMarkdownRanges().tx);
+  const { month: current } = useCurrentMonth();
+  const defaults = defaultMarkdownRanges(current);
+  const [pickedPlan, setPlan] = useState<MonthRange | null>(null);
+  const [pickedTx, setTx] = useState<MonthRange | null>(null);
+  const plan = pickedPlan ?? defaults.plan;
+  const tx = pickedTx ?? defaults.tx;
   const params: AiMarkdownParams = { from: plan.from, to: plan.to, txFrom: tx.from, txTo: tx.to };
 
   async function onCopy() {
@@ -97,6 +102,7 @@ export function ExportMarkdownCard() {
             title="Rentang rencana"
             className="w-full tabular-nums"
             value={plan}
+            current={current}
             onValueChange={setPlan}
             maxSpan={MAX_PLAN_MONTHS}
             presets={PLAN_PRESETS}
@@ -112,6 +118,7 @@ export function ExportMarkdownCard() {
             title="Rentang transaksi"
             className="w-full tabular-nums"
             value={tx}
+            current={current}
             onValueChange={setTx}
             maxSpan={MAX_TX_MONTHS}
           />

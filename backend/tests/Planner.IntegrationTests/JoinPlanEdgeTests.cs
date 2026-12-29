@@ -22,18 +22,18 @@ public sealed class JoinPlanEdgeTests : IClassFixture<ApiFixture>
         summary.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("bulan").GetString() == bulan);
 
     [Fact]
-    public async Task EntriesAcrossMonthBoundary_AreBucketedByWibDate()
+    public async Task EntriesAcrossPayday_AreBucketedByWibDate()
     {
         var ani = await _factory.UserAsync("Ani");
         await ani.Client.SeedSaldoAsync(10_000_000);
         var plan = await ani.Client.CreatePlanAsync();
-        _factory.Clock.Set(new DateTimeOffset(2026, 12, 31, 23, 30, 0, TimeSpan.FromHours(7)));
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 24, 23, 30, 0, TimeSpan.FromHours(7)));
         var setor = await ani.Client.EntryAsync(plan, "setor", 1_000_000);
-        _factory.Clock.Set(new DateTimeOffset(2027, 1, 1, 0, 30, 0, TimeSpan.FromHours(7)));
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 25, 0, 30, 0, TimeSpan.FromHours(7)));
         var tarik = await ani.Client.EntryAsync(plan, "tarik", 400_000);
 
-        (await setor.ReadJsonAsync()).GetProperty("tanggal").GetString().Should().Be("2026-12-31");
-        (await tarik.ReadJsonAsync()).GetProperty("tanggal").GetString().Should().Be("2027-01-01");
+        (await setor.ReadJsonAsync()).GetProperty("tanggal").GetString().Should().Be("2026-12-24");
+        (await tarik.ReadJsonAsync()).GetProperty("tanggal").GetString().Should().Be("2026-12-25");
         var summary = await (await ani.Client.GetAsync("/api/summary")).ReadJsonAsync();
         var dec = Row(summary, "2026-12");
         dec.GetProperty("mutasiJoinPlan").GetInt64().Should().Be(1_000_000);

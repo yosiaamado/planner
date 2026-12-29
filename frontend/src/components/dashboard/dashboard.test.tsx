@@ -64,6 +64,24 @@ describe("DashboardView", () => {
     expect(within(dialog).getByLabelText("Platform")).toHaveTextContent("Paylater A");
   });
 
+  it("keeps last month's open bills visible after payday and records the payment in their own month", async () => {
+    const user = userEvent.setup();
+    const d = makeDashboard();
+    d.today = "2026-12-29";
+    d.currentMonth = "2027-01";
+    d.tanggalBatasGaji = 28;
+    d.tunggakan = [d.tagihanBelumLunas[2]];
+    d.tagihanBelumLunas = d.tagihanBelumLunas.map((b) => ({ ...b, bulan: "2027-01" }));
+    server.use(http.get("*/api/dashboard", () => HttpResponse.json(d)));
+    renderWithClient(<DashboardView />);
+
+    expect(await screen.findByText("Januari 2027 (28 Des – 27 Jan)")).toBeInTheDocument();
+    const late = screen.getByRole("region", { name: "Belum lunas dari Desember 2026" });
+    await user.click(within(late).getByRole("button", { name: /Catat pembayaran Paylater A, Desember 2026/ }));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByLabelText("Bulan anggaran")).toHaveTextContent("Desember 2026"));
+  });
+
   it("shows the bills gauge as 'x dari y lunas' with a progressbar", async () => {
     renderWithClient(<DashboardView />);
     expect(await screen.findByText("0 dari 8 lunas")).toBeInTheDocument();

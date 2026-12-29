@@ -16,12 +16,14 @@ namespace Planner.Application.LivingCost;
 
 public sealed class LivingCostService(
     IAppDbContext db, IAppClock clock, MonthBoundsGuard bounds, DailyLinkResolver dailyLinks, CashflowInputLoader loader,
-    RecordedBalanceCalculator balance, BillService billService)
+    RecordedBalanceCalculator balance, BillService billService, BudgetCycle cycle)
     : IApplicationService
 {
     public async Task<LivingCostResponse> GetAsync(YearMonth? from, YearMonth? to, CancellationToken ct)
     {
-        var cur = clock.CurrentMonth;
+        var today = clock.Today;
+        var batas = await cycle.CutoffAsync(ct);
+        var cur = PaydayPeriod.MonthOf(today, batas);
         var start = from ?? cur;
         var end = to ?? cur.AddMonths(DashboardService.ProjectionMonthsAhead);
         if (end < start)
@@ -41,19 +43,15 @@ public sealed class LivingCostService(
             return LivingCostResponse.NotConfigured;
         }
 
-        var today = clock.Today;
-        var batas = await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)
-            ?? UserSettings.DefaultTanggalBatasGaji;
-        var bulan = PaydayPeriod.MonthOf(today, batas);
-        var mulai = PaydayPeriod.For(bulan, batas).Mulai;
+        var mulai = PaydayPeriod.For(cur, batas).Mulai;
 
-        var firstHistory = bulan.AddMonths(-LivingCostCalculator.EstimasiPeriods);
+        var firstHistory = cur.AddMonths(-LivingCostCalculator.EstimasiPeriods);
         var planByMonth = await db.PlanItems.AsNoTracking()
-            .Where(i => i.PlatformId == dailyId && i.Bulan >= firstHistory && i.Bulan <= bulan)
+            .Where(i => i.PlatformId == dailyId && i.Bulan >= firstHistory && i.Bulan <= cur)
             .GroupBy(i => i.Bulan)
             .Select(g => new { g.Key, Sum = g.Sum(i => i.Nominal) })
             .ToDictionaryAsync(x => x.Key, x => x.Sum, ct);
-        var rencana = planByMonth.GetValueOrDefault(bulan);
+        var rencana = planByMonth.GetValueOrDefault(cur);
 
         var terpakai = await db.Transactions.AsNoTracking()
             .Where(t => t.PlatformId == dailyId && t.Tanggal >= mulai && t.Tanggal <= today)
@@ -71,7 +69,7 @@ public sealed class LivingCostService(
             .ToList();
         var firstTransaction = await db.Transactions.AsNoTracking()
             .Where(t => t.PlatformId == dailyId).MinAsync(t => (DateOnly?)t.Tanggal, ct);
-        var estimasi = LivingCostCalculator.Estimasi(bulan, batas, rencana, firstTransaction, spends, planByMonth);
+        var estimasi = LivingCostCalculator.Estimasi(cur, batas, rencana, firstTransaction, spends, planByMonth);
 
         return new LivingCostResponse(
             dailyId,
@@ -91,7 +89,7 @@ public sealed class LivingCostService(
     }
 
     private async Task<long> UnpaidBillsAsync(YearMonth cur, Guid dailyId, CancellationToken ct) =>
-        (await billService.GetMonthAsync(cur, ct)).Items
+        (await billService.GetMonthAsync(cur, ct)).Items.Concat(await billService.GetArrearsAsync(cur, ct))
             .Where(b => b.PlatformId != dailyId && b.Status is BillStatus.BelumBayar or BillStatus.Sebagian)
             .Sum(b => b.Sisa);
 

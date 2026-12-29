@@ -11,10 +11,8 @@ public sealed class ScenarioInputDtoValidator : AbstractValidator<ScenarioInputD
     private const int MaxLoans = 3;
     private const int MaxJadwalRows = 60;
 
-    public ScenarioInputDtoValidator(IAppClock clock)
+    public ScenarioInputDtoValidator()
     {
-        var current = clock.CurrentMonth;
-
         RuleFor(x => x.Nama).MaximumLength(80).WithMessage("Nama skenario maksimal 80 karakter.");
         RuleFor(x => x.ExcludeLoanIds).Must(l => l is null || l.Count <= MaxListItems).WithMessage("Terlalu banyak item.");
         RuleFor(x => x.IncludeLoanIds).Must(l => l is null || l.Count <= MaxListItems).WithMessage("Terlalu banyak item.");
@@ -26,9 +24,7 @@ public sealed class ScenarioInputDtoValidator : AbstractValidator<ScenarioInputD
         RuleForEach(x => x.Overrides).ChildRules(o =>
         {
             o.RuleFor(v => v.PlatformId).NotNull().WithMessage("Platform wajib diisi.");
-            o.RuleFor(v => v.Bulan).Cascade(CascadeMode.Stop)
-                .NotNull().WithMessage("Bulan wajib diisi.")
-                .Must(b => b!.Value >= current).WithMessage("Bulan tidak boleh sebelum bulan berjalan.");
+            o.RuleFor(v => v.Bulan).NotNull().WithMessage("Bulan wajib diisi.");
             o.RuleFor(v => v.Nominal).Cascade(CascadeMode.Stop)
                 .NotNull().WithMessage("Nominal wajib diisi.")
                 .InclusiveBetween(0, MaxAmount).WithMessage("Nominal harus antara 0 dan 1.000.000.000.000.");
@@ -39,8 +35,8 @@ public sealed class ScenarioInputDtoValidator : AbstractValidator<ScenarioInputD
         RuleFor(x => x.Overrides).Must((x, o) => !(o ?? []).Any(v => v.PlatformId is { } id && (x.ExcludePlatformIds ?? []).Contains(id)))
             .WithMessage("Platform tidak boleh ada di excludePlatformIds dan overrides sekaligus.");
 
-        RuleForEach(x => x.ExtraIncome).ChildRules(ExtraLine(current));
-        RuleForEach(x => x.ExtraExpense).ChildRules(ExtraLine(current));
+        RuleForEach(x => x.ExtraIncome).ChildRules(ExtraLine());
+        RuleForEach(x => x.ExtraExpense).ChildRules(ExtraLine());
         RuleFor(x => x.ExtraIncome).Must(l => l is null || l.Count <= MaxListItems).WithMessage("Terlalu banyak item.");
         RuleFor(x => x.ExtraExpense).Must(l => l is null || l.Count <= MaxListItems).WithMessage("Terlalu banyak item.");
 
@@ -49,21 +45,17 @@ public sealed class ScenarioInputDtoValidator : AbstractValidator<ScenarioInputD
         {
             l.RuleFor(v => v.Tipe).NotNull().WithMessage("Tipe pinjaman wajib diisi.");
             l.RuleFor(v => v.Nama).NotEmpty().MaximumLength(80).WithMessage("Nama pinjaman wajib diisi (maks 80 karakter).");
-            l.RuleFor(v => v.BulanCair).Cascade(CascadeMode.Stop)
-                .NotNull().WithMessage("Bulan cair wajib diisi.")
-                .Must(b => b!.Value >= current).WithMessage("Bulan cair tidak boleh sebelum bulan berjalan.");
+            l.RuleFor(v => v.BulanCair).NotNull().WithMessage("Bulan cair wajib diisi.");
 
             l.When(v => v.Tipe == LoanTipe.Institusi, () => InstitusiRules(l));
             l.When(v => v.Tipe == LoanTipe.Pribadi, () => PribadiRules(l));
         });
     }
 
-    private static Action<InlineValidator<ScenarioExtraLineDto>> ExtraLine(YearMonth current) => e =>
+    private static Action<InlineValidator<ScenarioExtraLineDto>> ExtraLine() => e =>
     {
         e.RuleFor(v => v.Label).NotEmpty().MaximumLength(80).WithMessage("Label wajib diisi (maks 80 karakter).");
-        e.RuleFor(v => v.Bulan).Cascade(CascadeMode.Stop)
-            .NotNull().WithMessage("Bulan wajib diisi.")
-            .Must(b => b!.Value >= current).WithMessage("Bulan tidak boleh sebelum bulan berjalan.");
+        e.RuleFor(v => v.Bulan).NotNull().WithMessage("Bulan wajib diisi.");
         e.RuleFor(v => v.Nominal).Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("Nominal wajib diisi.")
             .InclusiveBetween(0, MaxAmount).WithMessage("Nominal harus antara 0 dan 1.000.000.000.000.");
@@ -132,12 +124,12 @@ public sealed class ScenarioInputDtoValidator : AbstractValidator<ScenarioInputD
 
 public sealed class RunSimulationRequestValidator : AbstractValidator<RunSimulationRequest>
 {
-    public RunSimulationRequestValidator(IAppClock clock)
+    public RunSimulationRequestValidator()
     {
         RuleFor(x => x.Scenarios).Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("Skenario wajib diisi.")
             .Must(s => s!.Count is >= 1 and <= 4).WithMessage("Jumlah skenario harus 1 sampai 4.");
-        RuleForEach(x => x.Scenarios).NotNull().SetValidator(new ScenarioInputDtoValidator(clock));
+        RuleForEach(x => x.Scenarios).NotNull().SetValidator(new ScenarioInputDtoValidator());
     }
 }
 
@@ -147,10 +139,10 @@ public sealed class MinimalPrincipalRequestValidator : AbstractValidator<Minimal
     private const long MaxStep = 1_000_000_000;
     private const long MaxCandidates = 10_000;
 
-    public MinimalPrincipalRequestValidator(IAppClock clock)
+    public MinimalPrincipalRequestValidator()
     {
         RuleFor(x => x.Scenario).NotNull().WithMessage("Skenario wajib diisi.");
-        RuleFor(x => x.Scenario!).SetValidator(new ScenarioInputDtoValidator(clock)).When(x => x.Scenario is not null);
+        RuleFor(x => x.Scenario!).SetValidator(new ScenarioInputDtoValidator()).When(x => x.Scenario is not null);
         RuleFor(x => x.LoanIndex).Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("loanIndex wajib diisi.")
             .Must((r, i) => r.Scenario?.Loans is { } loans && i!.Value >= 0 && i.Value < loans.Count)
@@ -192,10 +184,10 @@ public sealed class BreakEvenRequestValidator : AbstractValidator<BreakEvenReque
 
 public sealed class ApplySimulationRequestValidator : AbstractValidator<ApplySimulationRequest>
 {
-    public ApplySimulationRequestValidator(IAppClock clock)
+    public ApplySimulationRequestValidator()
     {
         RuleFor(x => x.Scenario).NotNull().WithMessage("Skenario wajib diisi.");
-        RuleFor(x => x.Scenario!).SetValidator(new ScenarioInputDtoValidator(clock)).When(x => x.Scenario is not null);
+        RuleFor(x => x.Scenario!).SetValidator(new ScenarioInputDtoValidator()).When(x => x.Scenario is not null);
         RuleFor(x => x.LoanIndexes).Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("loanIndexes wajib diisi.")
             .Must(i => i!.Count is >= 1 and <= 3).WithMessage("loanIndexes harus berisi 1 sampai 3 indeks.")

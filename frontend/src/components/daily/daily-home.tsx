@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatePanel } from "@/components/ui/state-panel";
 import { useDailyEntries, useDailyOverview, type DailyKind } from "@/lib/api/daily";
+import { useSettings } from "@/lib/api/settings";
+import { budgetPeriod } from "@/lib/budget-month";
 import { formatMonth } from "@/lib/format";
 import { todayJakarta } from "@/lib/month";
 import { DayList } from "./day-list";
@@ -14,11 +16,14 @@ import { MonthNav, useBulanParam } from "./month-nav";
 import { SisaHeader } from "./sisa-header";
 
 export function DailyHome() {
-  const { bulan, current, setBulan } = useBulanParam();
+  const { bulan, current, setBulan, ready } = useBulanParam();
   const isCurrent = bulan === current;
+  const batas = useSettings().data?.tanggalBatasGaji;
+  // The 1st belongs to this budget month unless payday is the 1st itself.
+  const firstDayOf = (m: string) => (batas === 1 ? budgetPeriod(m, batas).mulai : `${m}-01`);
 
-  const overview = useDailyOverview(bulan);
-  const entries = useDailyEntries(bulan);
+  const overview = useDailyOverview(bulan, ready);
+  const entries = useDailyEntries(bulan, {}, ready);
 
   const [sheet, setSheet] = useState<{ open: boolean; kind: DailyKind }>({ open: false, kind: "expense" });
   const openAdd = (kind: DailyKind) => setSheet({ open: true, kind });
@@ -96,7 +101,7 @@ export function DailyHome() {
         open={sheet.open}
         onOpenChange={(open) => setSheet((s) => ({ ...s, open }))}
         defaultKind={sheet.kind}
-        defaultTanggal={isCurrent ? undefined : `${bulan}-01`}
+        defaultTanggal={isCurrent ? undefined : firstDayOf(bulan)}
       />
     </div>
   );

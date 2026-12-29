@@ -17,12 +17,12 @@ public sealed record ScenarioDto(
 
 public sealed class UpsertScenarioRequestValidator : AbstractValidator<UpsertScenarioRequest>
 {
-    public UpsertScenarioRequestValidator(IAppClock clock)
+    public UpsertScenarioRequestValidator()
     {
         RuleFor(x => x.Nama).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Nama skenario wajib diisi.")
             .MaximumLength(80).WithMessage("Nama skenario maksimal 80 karakter.");
         RuleFor(x => x.Input).NotNull().WithMessage("Input skenario wajib diisi.");
-        RuleFor(x => x.Input!).SetValidator(new ScenarioInputDtoValidator(clock)).When(x => x.Input is not null);
+        RuleFor(x => x.Input!).SetValidator(new ScenarioInputDtoValidator()).When(x => x.Input is not null);
     }
 }

@@ -1,8 +1,22 @@
-import { addMonths, monthOf } from "./month";
-import type { DateStr, Jenis, Month } from "./api/types";
+import { addDays, addMonths, monthLabelShort, monthOf } from "./month";
+import type { DateStr, Month } from "./api/types";
 
-export function defaultBudgetMonth(tanggal: DateStr, jenis: Jenis, tanggalBatasGaji: number): Month {
+/** Budget months start on payday (`tanggalBatasGaji`), so late December already counts as January. Mirrors PaydayPeriod.MonthOf. */
+export function budgetMonthOf(tanggal: DateStr, tanggalBatasGaji: number): Month {
   const month = monthOf(tanggal);
-  const day = Number(tanggal.slice(8, 10));
-  return jenis === "pemasukan" && day >= tanggalBatasGaji ? addMonths(month, 1) : month;
+  return Number(tanggal.slice(8, 10)) >= tanggalBatasGaji ? addMonths(month, 1) : month;
+}
+
+export function budgetPeriod(bulan: Month, tanggalBatasGaji: number): { mulai: DateStr; selesai: DateStr } {
+  const day = String(tanggalBatasGaji).padStart(2, "0");
+  return { mulai: `${addMonths(bulan, -1)}-${day}`, selesai: addDays(`${bulan}-${day}`, -1) };
+}
+
+function dayAndMonth(d: DateStr): string {
+  return `${Number(d.slice(8, 10))} ${monthLabelShort(monthOf(d))}`;
+}
+
+export function formatBudgetPeriod(bulan: Month, tanggalBatasGaji: number): string {
+  const { mulai, selesai } = budgetPeriod(bulan, tanggalBatasGaji);
+  return `${dayAndMonth(mulai)} – ${dayAndMonth(selesai)}`;
 }

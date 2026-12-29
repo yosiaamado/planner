@@ -9,7 +9,7 @@ using Planner.Domain.Entities;
 namespace Planner.Application.Daily;
 
 public sealed class DailyEntryService(
-    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, DailyLinkResolver links, ILoanAutoStatus autoStatus, MonthBoundsGuard bounds)
+    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, DailyLinkResolver links, ILoanAutoStatus autoStatus, MonthBoundsGuard bounds, BudgetCycle cycle)
     : IApplicationService
 {
     public async Task<DailyEntriesDto> ListAsync(YearMonth? bulan, string? kind, Guid? categoryId, CancellationToken ct)
@@ -51,7 +51,8 @@ public sealed class DailyEntryService(
     public async Task<DailyEntryDto> CreateAsync(DailyEntryRequest request, CancellationToken ct)
     {
         var tanggal = request.Tanggal!.Value;
-        (await bounds.BeginAsync(ct)).Month("tanggal", YearMonth.From(tanggal)).ThrowIfInvalid();
+        var bulan = await cycle.MonthOfAsync(tanggal, ct);
+        (await bounds.BeginAsync(ct)).Month("tanggal", bulan).ThrowIfInvalid();
         var category = await RequireCategoryAsync(request.CategoryId!.Value, ct);
         EnsureNotArchived(category);
 
@@ -62,7 +63,7 @@ public sealed class DailyEntryService(
         {
             UserId = currentUser.UserId,
             Tanggal = tanggal,
-            BulanAnggaran = YearMonth.From(tanggal),
+            BulanAnggaran = bulan,
             PlatformId = platform.Id,
             Nominal = request.Nominal!.Value,
             Keterangan = Clean(request.Catatan),
@@ -83,7 +84,9 @@ public sealed class DailyEntryService(
     {
         var transaction = await RequireEntryAsync(id, ct);
         var tanggal = request.Tanggal!.Value;
-        (await bounds.BeginAsync(ct)).Month("tanggal", YearMonth.From(tanggal)).ThrowIfInvalid();
+        // Same date, same budget month: editing a note must not move an entry recorded under an earlier payday setting.
+        var bulan = tanggal == transaction.Tanggal ? transaction.BulanAnggaran : await cycle.MonthOfAsync(tanggal, ct);
+        (await bounds.BeginAsync(ct)).Month("tanggal", bulan).ThrowIfInvalid();
         var category = await RequireCategoryAsync(request.CategoryId!.Value, ct);
         if (category.Id != transaction.DailyCategoryId)
         {
@@ -98,7 +101,7 @@ public sealed class DailyEntryService(
 
         var previousPlatformId = transaction.PlatformId;
         transaction.Tanggal = tanggal;
-        transaction.BulanAnggaran = YearMonth.From(tanggal);
+        transaction.BulanAnggaran = bulan;
         transaction.PlatformId = platform.Id;
         transaction.Nominal = request.Nominal!.Value;
         transaction.Keterangan = Clean(request.Catatan);

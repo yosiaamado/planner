@@ -10,17 +10,27 @@ using Planner.Domain.Entities;
 
 namespace Planner.Application.Bills;
 
-public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser currentUser, ILoanAutoStatus autoStatus, DailyLinkResolver dailyLinks)
+public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser currentUser, ILoanAutoStatus autoStatus, DailyLinkResolver dailyLinks, BudgetCycle cycle)
     : IApplicationService
 {
     public async Task<BillsResponse> GetMonthAsync(YearMonth? bulan, CancellationToken ct)
     {
-        var month = bulan ?? clock.CurrentMonth;
+        var month = bulan ?? await cycle.CurrentMonthAsync(ct);
         var items = await LoadItemsAsync(month, null, ct);
         var withPlan = items.Where(i => i.Rencana > 0).ToList();
         var paid = withPlan.Count(i => i.Status is BillStatus.Lunas or BillStatus.LebihBayar);
         return new BillsResponse(
             month, items, new BillSummaryDto(withPlan.Count, paid, paid == withPlan.Count ? "lunas" : "belum_lunas"));
+    }
+
+    /// <summary>Bills of the month before <paramref name="current"/> that are still open, so a new payday never hides them.</summary>
+    public async Task<IReadOnlyList<BillItemDto>> GetArrearsAsync(YearMonth current, CancellationToken ct)
+    {
+        var previous = current.AddMonths(-1);
+        var start = await db.Settings.AsNoTracking().Select(s => (YearMonth?)s.BulanMulaiRencana).FirstOrDefaultAsync(ct);
+        return start is null || previous < start
+            ? []
+            : (await LoadItemsAsync(previous, null, ct)).Where(b => b.Status is BillStatus.BelumBayar or BillStatus.Sebagian).ToList();
     }
 
     public async Task<BillItemDto?> GetItemAsync(Guid platformId, YearMonth bulan, CancellationToken ct) =>
@@ -40,7 +50,7 @@ public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser 
             throw new DomainException(ErrorCodes.PlatformJenisMismatch, "Hanya platform tagihan yang bisa ditandai lunas.");
         }
 
-        if (bulan > clock.CurrentMonth)
+        if (bulan > await cycle.CurrentMonthAsync(ct))
         {
             throw new DomainException(ErrorCodes.AdjustmentFutureMonth, "Bulan yang belum berjalan tidak bisa ditandai lunas.");
         }

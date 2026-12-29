@@ -16,7 +16,7 @@ public class StatusRencanaBoundaryTests
         StatusRencanaCalculator.Compute(Month(10_000_000, 20_000_000, 20_000_000), Month(10_000_000, 20_000_000 + selisih, saldoProyeksi), candidates, Today);
 
     private static OverdueCandidate Overdue(long rencana, long realisasi = 0, string name = "Kredivo") =>
-        new(Guid.NewGuid(), name, Jenis.CicilanUtang, 5, rencana, realisasi, false);
+        new(Guid.NewGuid(), name, Jenis.CicilanUtang, Dec, 5, rencana, realisasi, false);
 
     // Level uses the persen rounded to 1 decimal (AwayFromZero), so values just inside/outside a boundary round onto it.
     [Theory]

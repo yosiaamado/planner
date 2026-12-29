@@ -7,6 +7,7 @@ using Planner.Application.Export;
 using Planner.Application.Transactions;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
+using Planner.Domain.LivingCost;
 
 namespace Planner.Application.BalanceAdjustments;
 
@@ -117,7 +118,7 @@ public sealed class BalanceAdjustmentService(
         var tercatat = await balance.AtAsync(tanggal.Value, ct);
         return new BalanceAdjustmentPreviewDto(
             tanggal.Value,
-            BudgetMonthRule.ForBalanceAdjustment(tanggal.Value, batasGaji),
+            PaydayPeriod.MonthOf(tanggal.Value, batasGaji),
             tercatat,
             saldoNyata,
             saldoNyata - tercatat,
@@ -143,7 +144,7 @@ public sealed class BalanceAdjustmentService(
             SaldoNyata = saldoNyata,
             SaldoTercatat = tercatat,
             Selisih = saldoNyata - tercatat,
-            BulanAnggaran = BudgetMonthRule.ForBalanceAdjustment(tanggal, batasGaji),
+            BulanAnggaran = PaydayPeriod.MonthOf(tanggal, batasGaji),
             Catatan = string.IsNullOrWhiteSpace(request.Catatan) ? null : request.Catatan.Trim(),
             CreatedAt = clock.Now,
         };

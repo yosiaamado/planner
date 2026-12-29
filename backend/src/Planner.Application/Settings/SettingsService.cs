@@ -4,6 +4,7 @@ using Planner.Application.Common;
 using Planner.Application.Savings;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
+using Planner.Domain.LivingCost;
 
 namespace Planner.Application.Settings;
 
@@ -18,11 +19,12 @@ public sealed class SettingsService(IAppDbContext db, IAppClock clock, ICurrentU
     public async Task<SettingsDto> UpdateAsync(UpdateSettingsRequest request, CancellationToken ct)
     {
         var start = request.BulanMulaiRencana!.Value;
-        if (!MonthBounds.IsAllowed(start, clock.CurrentMonth))
+        var current = PaydayPeriod.MonthOf(clock.Today, request.TanggalBatasGaji!.Value);
+        if (!MonthBounds.IsAllowed(start, current))
         {
             throw QueryParsing.Invalid(
                 "bulanMulaiRencana",
-                $"Bulan mulai rencana harus antara {MonthBounds.Min(clock.CurrentMonth)} dan {MonthBounds.Max(clock.CurrentMonth)}.");
+                $"Bulan mulai rencana harus antara {MonthBounds.Min(current)} dan {MonthBounds.Max(current)}.");
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -68,7 +70,7 @@ public sealed class SettingsService(IAppDbContext db, IAppClock clock, ICurrentU
     {
         UserId = userId,
         TanggalSaldoAwal = clock.Today,
-        BulanMulaiRencana = clock.CurrentMonth,
+        BulanMulaiRencana = PaydayPeriod.MonthOf(clock.Today, UserSettings.DefaultTanggalBatasGaji),
     };
 
     private static SettingsDto ToDto(UserSettings s) => new(

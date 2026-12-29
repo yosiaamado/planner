@@ -12,6 +12,7 @@ import { TransactionFormSheet, type TransactionFormInitial } from "@/components/
 import type { BillItem } from "@/lib/api/bills";
 import { useDashboard } from "@/lib/api/dashboard";
 import { describeError } from "@/lib/api/errors";
+import { formatBudgetPeriod } from "@/lib/budget-month";
 import { formatDateShort, formatMonth } from "@/lib/month";
 import { BillsCard } from "./bills-card";
 import { BillsGaugeCard } from "./bills-gauge-card";
@@ -48,7 +49,7 @@ export function DashboardView() {
   return (
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
-        eyebrow={formatMonth(d.currentMonth)}
+        eyebrow={`${formatMonth(d.currentMonth)} (${formatBudgetPeriod(d.currentMonth, d.tanggalBatasGaji)})`}
         title="Ringkasan"
         actions={
           <>
@@ -75,7 +76,7 @@ export function DashboardView() {
         <StatusRencanaCard d={d} index={5} />
         <BillsGaugeCard d={d} index={6} />
         <LivingCostCards index={7} />
-        <BillsCard d={d} index={9} onPick={(b) => setSheet({ open: true, initial: { platformId: b.platformId, nominal: b.sisa } })} onMarkPaid={setMarkPaid} />
+        <BillsCard d={d} index={9} onPick={(b) => setSheet({ open: true, initial: { platformId: b.platformId, nominal: b.sisa, bulanAnggaran: b.bulan } })} onMarkPaid={setMarkPaid} />
         <SpendingDonutCard d={d} index={10} />
         <DebtFreeCard d={d} index={11} />
       </div>
@@ -83,7 +84,7 @@ export function DashboardView() {
       <BalanceAdjustSheet open={adjusting} onOpenChange={setAdjusting} />
       <MarkPaidSheet bill={markPaid} onClose={() => setMarkPaid(null)} />
       <TransactionFormSheet
-        key={sheet.initial?.platformId ?? "none"}
+        key={sheet.initial ? `${sheet.initial.platformId}-${sheet.initial.bulanAnggaran}` : "none"}
         open={sheet.open}
         onOpenChange={(open) => setSheet((s) => ({ ...s, open }))}
         initial={sheet.initial}

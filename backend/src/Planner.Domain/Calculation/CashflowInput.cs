@@ -36,4 +36,5 @@ public sealed record CashflowInput(
     IReadOnlySet<YearMonth>? SavingsPaid = null,
     long JoinPlanAwal = 0,
     IReadOnlyList<JoinPlanActualAmount>? JoinPlanActuals = null,
-    IReadOnlyDictionary<YearMonth, BalanceAnchor>? PlanAnchors = null);
+    IReadOnlyDictionary<YearMonth, BalanceAnchor>? PlanAnchors = null,
+    Guid? DailyExpenseId = null);

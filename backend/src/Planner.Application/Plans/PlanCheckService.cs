@@ -18,7 +18,8 @@ public sealed class PlanCheckService(
     MonthBoundsGuard bounds,
     ILoanAutoStatus autoStatus,
     DailyLinkResolver dailyLinks,
-    PlanStatusReader statusReader) : IApplicationService
+    PlanStatusReader statusReader,
+    BudgetCycle cycle) : IApplicationService
 {
     public const string Keterangan = "Realisasi rencana";
     private const string UniqueViolationSqlState = "23505";
@@ -40,8 +41,7 @@ public sealed class PlanCheckService(
         }
 
         platform.EnsureActive();
-        var batasGaji = await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)
-            ?? UserSettings.DefaultTanggalBatasGaji;
+        var batasGaji = await cycle.CutoffAsync(ct);
         var tanggal = PlanCheckDate.For(bulan, clock.Today, platform.Jenis, platform.TanggalJatuhTempo, batasGaji);
         if (!PlanCheckDate.IsCheckWindowOpen(bulan, clock.Today, platform.Jenis, platform.TanggalJatuhTempo, batasGaji))
         {

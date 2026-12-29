@@ -13,7 +13,7 @@ public enum StatusRencanaLevel
 }
 
 public sealed record OverdueCandidate(
-    Guid PlatformId, string Name, Jenis Jenis, int TanggalJatuhTempo, long Rencana, long Realisasi, bool Paid);
+    Guid PlatformId, string Name, Jenis Jenis, YearMonth Bulan, int TanggalJatuhTempo, long Rencana, long Realisasi, bool Paid);
 
 public sealed record OverdueItem(
     Guid PlatformId, string Name, Jenis Jenis, DateOnly JatuhTempo, long Rencana, long Realisasi, long Sisa, RencanaStatus Status);
@@ -42,7 +42,6 @@ public static class StatusRencanaCalculator
         var persen = Math.Clamp(Math.Round(selisih * 100m / basis, 1, MidpointRounding.AwayFromZero), -MaxPersen, MaxPersen);
         var dasar = persen >= 10 ? 0 : persen >= -5 ? 1 : persen >= -20 ? 2 : 3;
 
-        var daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
         var overdue = new List<OverdueItem>();
         foreach (var c in candidates)
         {
@@ -51,8 +50,8 @@ public static class StatusRencanaCalculator
                 continue;
             }
 
-            var due = Math.Min(c.TanggalJatuhTempo, daysInMonth);
-            if (due >= today.Day)
+            var due = new DateOnly(c.Bulan.Year, c.Bulan.Month, Math.Min(c.TanggalJatuhTempo, DateTime.DaysInMonth(c.Bulan.Year, c.Bulan.Month)));
+            if (due >= today)
             {
                 continue;
             }
@@ -61,7 +60,7 @@ public static class StatusRencanaCalculator
             if (evaluation is { Status: RencanaStatus.Belum or RencanaStatus.Sebagian })
             {
                 overdue.Add(new OverdueItem(
-                    c.PlatformId, c.Name, c.Jenis, new DateOnly(today.Year, today.Month, due), c.Rencana, c.Realisasi, evaluation.Sisa, evaluation.Status));
+                    c.PlatformId, c.Name, c.Jenis, due, c.Rencana, c.Realisasi, evaluation.Sisa, evaluation.Status));
             }
         }
 

@@ -3,6 +3,7 @@ using Planner.Application.Common;
 using Planner.Application.Daily;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
+using Planner.Domain.LivingCost;
 
 namespace Planner.Application.Auth;
 
@@ -36,7 +37,7 @@ public sealed class AccountProvisioner(IAppDbContext db, IAppClock clock) : IApp
         {
             UserId = userId,
             TanggalSaldoAwal = clock.Today,
-            BulanMulaiRencana = clock.CurrentMonth,
+            BulanMulaiRencana = PaydayPeriod.MonthOf(clock.Today, UserSettings.DefaultTanggalBatasGaji),
         });
         db.DailyCategories.AddRange(DailyCategoryDefaults.BuildSeed(userId, now));
     }

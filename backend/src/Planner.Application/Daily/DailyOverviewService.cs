@@ -2,11 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Common;
 using Planner.Domain.Common;
+using Planner.Domain.LivingCost;
 
 namespace Planner.Application.Daily;
 
 public sealed class DailyOverviewService(
-    IAppDbContext db, IAppClock clock, DailyLinkResolver resolver, DailyCategoryDefaults defaults, MonthBoundsGuard bounds)
+    IAppDbContext db, IAppClock clock, DailyLinkResolver resolver, DailyCategoryDefaults defaults, MonthBoundsGuard bounds, BudgetCycle cycle)
     : IApplicationService
 {
     private const string UncategorizedIcon = "circle-ellipsis";
@@ -14,18 +15,20 @@ public sealed class DailyOverviewService(
 
     public async Task<DailyOverviewDto> GetAsync(YearMonth? bulan, CancellationToken ct)
     {
-        var month = bulan ?? clock.CurrentMonth;
+        var batasGaji = await cycle.CutoffAsync(ct);
+        var today = clock.Today;
+        var current = PaydayPeriod.MonthOf(today, batasGaji);
+        var month = bulan ?? current;
         (await bounds.BeginAsync(ct)).NotAfterWindow("bulan", month).ThrowIfInvalid();
         await defaults.EnsureAsync(ct);
 
         var resolved = await resolver.GetAsync(ct);
         var expenseId = resolved.Expense?.PlatformId;
         var incomeId = resolved.Income?.PlatformId;
-        var today = clock.Today;
-        var current = clock.CurrentMonth;
         var isCurrent = month == current;
-        var daysInMonth = DateTime.DaysInMonth(month.Year, month.Month);
-        var remainingDays = isCurrent ? daysInMonth - today.Day + 1 : month > current ? daysInMonth : 0;
+        var (mulai, selesai) = PaydayPeriod.For(month, batasGaji);
+        var daysInMonth = selesai.DayNumber - mulai.DayNumber + 1;
+        var remainingDays = isCurrent ? selesai.DayNumber - today.DayNumber + 1 : month > current ? daysInMonth : 0;
 
         var budget = await PlanTotalAsync(expenseId, month, ct);
         var incomeRencana = await PlanTotalAsync(incomeId, month, ct);
@@ -43,9 +46,13 @@ public sealed class DailyOverviewService(
         long? jatahHariIni = isCurrent ? Math.Max(0, budget - (spent - spentToday)) / remainingDays : null;
         long? sisaHariIni = jatahHariIni - spentToday;
 
-        var perDay = Enumerable.Range(1, daysInMonth).Select(day =>
+        // Entries recorded before months followed payday can sit in the last calendar days after the period; keep them visible.
+        var lastDay = monthRows.Select(t => t.Tanggal)
+            .Where(d => d > selesai && YearMonth.From(d) == month)
+            .DefaultIfEmpty(selesai).Max();
+        var perDay = Enumerable.Range(0, lastDay.DayNumber - mulai.DayNumber + 1).Select(offset =>
         {
-            var date = new DateOnly(month.Year, month.Month, day);
+            var date = mulai.AddDays(offset);
             return new DailyPerDayDto(
                 date,
                 expenseRows.Where(t => t.Tanggal == date).Sum(t => t.Nominal),

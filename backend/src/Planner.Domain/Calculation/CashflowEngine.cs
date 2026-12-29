@@ -163,7 +163,7 @@ public static class CashflowEngine
             {
                 var planned = planCells?.GetValueOrDefault(platformId) ?? 0;
                 var actual = realCells?.GetValueOrDefault(platformId) ?? 0;
-                var value = ValueOf(input, month, platformId, planned, actual);
+                var value = ValueOf(input, month, platformId, jenisById[platformId], planned, actual);
                 if (value == 0)
                 {
                     continue;
@@ -277,7 +277,7 @@ public static class CashflowEngine
     private static MonthStatus StatusOf(long saldo, long buffer) =>
         saldo < 0 ? MonthStatus.Minus : saldo < buffer ? MonthStatus.DiBawahBuffer : MonthStatus.Aman;
 
-    private static long ValueOf(CashflowInput input, YearMonth month, Guid platformId, long planned, long actual)
+    private static long ValueOf(CashflowInput input, YearMonth month, Guid platformId, Jenis jenis, long planned, long actual)
     {
         switch (input.Mode)
         {
@@ -286,12 +286,14 @@ public static class CashflowEngine
             case CashflowMode.Realisasi:
                 return actual;
             case CashflowMode.Proyeksi:
-                if (month < input.CurrentMonth)
+                // Bills left open when payday starts a new month are still owed; an unspent daily budget is not.
+                var arrears = month == input.CurrentMonth.AddMonths(-1) && !jenis.IsIncome() && platformId != input.DailyExpenseId;
+                if (month < input.CurrentMonth && !arrears)
                 {
                     return actual;
                 }
 
-                if (month == input.CurrentMonth)
+                if (month <= input.CurrentMonth)
                 {
                     return input.PaidAdjustments.Contains((platformId, month)) ? actual : Math.Max(actual, planned);
                 }

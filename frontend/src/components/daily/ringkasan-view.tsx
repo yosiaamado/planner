@@ -37,8 +37,8 @@ function Figures({ o }: { o: DailyOverview }) {
 }
 
 export function RingkasanView() {
-  const { bulan, current, setBulan } = useBulanParam();
-  const q = useDailyOverview(bulan);
+  const { bulan, current, setBulan, ready } = useBulanParam();
+  const q = useDailyOverview(bulan, ready);
   const o = q.data;
   const empty = o ? o.spent === 0 && o.income.realisasi === 0 : false;
 

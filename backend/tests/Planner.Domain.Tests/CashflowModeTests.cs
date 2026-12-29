@@ -37,11 +37,29 @@ public class CashflowModeTests
     }
 
     [Fact]
-    public void Proyeksi_PastMonth_UsesActualOnly()
+    public void Proyeksi_PreviousMonth_KeepsUnpaidBillsButNotMissingIncomeOrDailyBudget()
+    {
+        var kos = Seed.Id("Kos");
+        var input = Seed.Input(CashflowMode.Proyeksi, current: new YearMonth(2027, 1));
+        var planned = input.Plans.Where(p => p.Month == Dec && p.PlatformId == kos).Sum(p => p.Nominal);
+
+        var open = Month(CashflowEngine.Compute(input), Dec);
+        var paid = Month(CashflowEngine.Compute(input with { PaidAdjustments = new HashSet<(Guid, YearMonth)> { (kos, Dec) } }), Dec);
+        var daily = Month(CashflowEngine.Compute(input with { DailyExpenseId = kos }), Dec);
+
+        planned.Should().BePositive();
+        open.Masuk.Should().Be(0);
+        open.Keluar.Should().Be(ExampleData.Dec2026.Keluar);
+        paid.Keluar.Should().Be(ExampleData.Dec2026.Keluar - planned);
+        daily.Keluar.Should().Be(ExampleData.Dec2026.Keluar - planned);
+    }
+
+    [Fact]
+    public void Proyeksi_OlderMonth_UsesActualOnly()
     {
         var input = Seed.Input(
             CashflowMode.Proyeksi,
-            current: new YearMonth(2027, 1),
+            current: new YearMonth(2027, 2),
             actuals: [new MonthAmount(Seed.Id("Kos"), Dec, 2_000_000)]);
 
         var dec = Month(CashflowEngine.Compute(input), Dec);

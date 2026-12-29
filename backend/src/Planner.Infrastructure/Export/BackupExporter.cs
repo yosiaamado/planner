@@ -9,7 +9,7 @@ using Planner.Domain.Entities;
 
 namespace Planner.Infrastructure.Export;
 
-public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUser currentUser, Planner.Application.JoinPlans.JoinPlanAccess joinPlans)
+public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUser currentUser, Planner.Application.JoinPlans.JoinPlanAccess joinPlans, Planner.Application.Common.BudgetCycle cycle)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -22,7 +22,7 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
     {
         var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == currentUser.UserId, ct);
         var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct)
-            ?? new UserSettings { TanggalSaldoAwal = clock.Today, BulanMulaiRencana = clock.CurrentMonth };
+            ?? new UserSettings { TanggalSaldoAwal = clock.Today, BulanMulaiRencana = await cycle.CurrentMonthAsync(ct) };
         var platforms = await db.Platforms.AsNoTracking().OrderBy(p => p.SortOrder).ThenBy(p => p.Name).ToListAsync(ct);
         var nameById = platforms.ToDictionary(p => p.Id, p => p.Name);
 

@@ -15,7 +15,7 @@ import { usePlatforms, type Platform } from "@/lib/api/platforms";
 import { useSettings, type Settings } from "@/lib/api/settings";
 import { useSaveTransaction, type Transaction, type TransactionResult } from "@/lib/api/transactions";
 import { JENIS_LABEL, JENIS_ORDER, type DateStr, type Month } from "@/lib/api/types";
-import { defaultBudgetMonth } from "@/lib/budget-month";
+import { budgetMonthOf } from "@/lib/budget-month";
 import { formatMonth, formatRupiah } from "@/lib/format";
 import { addMonths, monthOf, todayJakarta } from "@/lib/month";
 import { formatNominalInput, parseNominal } from "@/lib/nominal-input";
@@ -100,9 +100,8 @@ function FormBody({
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const platform = platforms.find((p) => p.id === platformId);
-  const bulan = bulanOverride ?? (platform ? defaultBudgetMonth(tanggal, platform.jenis, settings.tanggalBatasGaji) : monthOf(tanggal));
-  const autoBulan = platform ? defaultBudgetMonth(tanggal, platform.jenis, settings.tanggalBatasGaji) : null;
+  const autoBulan = budgetMonthOf(tanggal, settings.tanggalBatasGaji);
+  const bulan = bulanOverride ?? autoBulan;
 
   const recent = useMemo(
     () => [...platforms].filter((p) => p.recentUseCount > 0).sort((a, b) => b.recentUseCount - a.recentUseCount).slice(0, 5),
@@ -112,11 +111,11 @@ function FormBody({
   const missingPlatform = transaction && !platforms.some((p) => p.id === transaction.platformId) ? transaction : null;
 
   const monthOptions = useMemo(() => {
-    const base = monthOf(todayJakarta());
+    const base = budgetMonthOf(todayJakarta(), settings.tanggalBatasGaji);
     const list = Array.from({ length: 19 }, (_, i) => addMonths(base, i - 6));
     if (!list.includes(bulan)) list.push(bulan);
     return list.sort();
-  }, [bulan]);
+  }, [bulan, settings.tanggalBatasGaji]);
 
   function validate(): Errors {
     const e: Errors = {};
@@ -242,7 +241,7 @@ function FormBody({
           id={FIELD_IDS.bulanAnggaran}
           label="Bulan anggaran"
           error={errors.bulanAnggaran}
-          hint={autoBulan && bulanOverride === null && autoBulan !== monthOf(tanggal) ? "Otomatis: gaji setelah batas tanggal masuk bulan berikutnya." : undefined}
+          hint={bulanOverride === null && autoBulan !== monthOf(tanggal) ? "Otomatis: mulai tanggal gajian dihitung ke bulan berikutnya." : undefined}
         >
           {(p) => (
             <MonthPicker {...p} value={bulan} onValueChange={setBulanOverride} min={monthOptions[0]} max={monthOptions[monthOptions.length - 1]} />

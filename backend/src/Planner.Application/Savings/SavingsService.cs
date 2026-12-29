@@ -11,7 +11,8 @@ using Planner.Domain.Plans;
 namespace Planner.Application.Savings;
 
 public sealed class SavingsService(
-    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, MonthBoundsGuard bounds, PlanStatusReader statusReader)
+    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, MonthBoundsGuard bounds, PlanStatusReader statusReader,
+    BudgetCycle cycle)
     : IApplicationService
 {
     private const string UniqueViolationSqlState = "23505";
@@ -47,7 +48,7 @@ public sealed class SavingsService(
             throw QueryParsing.Invalid("tanggal", "Tanggal tidak boleh di masa depan.");
         }
 
-        var bulan = request.BulanAnggaran ?? YearMonth.From(tanggal);
+        var bulan = request.BulanAnggaran ?? await cycle.MonthOfAsync(tanggal, ct);
         (await bounds.BeginAsync(ct)).Month(request.BulanAnggaran is null ? "tanggal" : "bulanAnggaran", bulan).ThrowIfInvalid();
 
         var entry = new SavingsEntry
@@ -174,8 +175,7 @@ public sealed class SavingsService(
         var bulan = request.Bulan!.Value;
         (await bounds.BeginAsync(ct)).Month("bulan", bulan).ThrowIfInvalid();
         // Jenis is a non-Pemasukan stand-in: savings are dated like expenses and, like them, can be checked for any month.
-        var batasGaji = await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)
-            ?? UserSettings.DefaultTanggalBatasGaji;
+        var batasGaji = await cycle.CutoffAsync(ct);
 
         var rencana = await db.SavingsPlans.AsNoTracking().Where(p => p.Bulan == bulan).Select(p => (long?)p.Nominal).FirstOrDefaultAsync(ct) ?? 0;
         if (rencana == 0)

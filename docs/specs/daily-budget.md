@@ -154,13 +154,13 @@ Formulas (integers, `floor` = integer division of non-negative values):
 | budget | plan value (manual + loan items) of the **effective** expense link for `bulan`; 0 if none |
 | spent | realisasi of that platform for `bulan` = Σ all its transactions with `bulan_anggaran = bulan` (daily + non-daily) |
 | spentToday | Σ expense of that platform with `tanggal = today` (only when bulan = current month, else 0) |
-| remainingDays | bulan = current → `daysInMonth − day(today) + 1`; bulan > current → `daysInMonth`; bulan < current → 0 |
+| remainingDays | budget month runs payday to payday (`PaydayPeriod`), `daysInMonth` = days in that period; bulan = current → days from today to the period end, inclusive; bulan > current → `daysInMonth`; bulan < current → 0 |
 | sisaBulanIni | budget − spent (may be negative) |
 | sisaPerHari | remainingDays = 0 → `null`; sisaBulanIni ≤ 0 → 0; else floor(sisaBulanIni / remainingDays) |
 | jatahHariIni | only current month: floor(max(0, budget − (spent − spentToday)) / remainingDays); else `null` |
 | sisaHariIni | current month: jatahHariIni − spentToday (may be negative); else `null` |
 | overBudget | spent > budget |
-| perDay | every day 1..daysInMonth, expense/income of the linked platforms by `tanggal` within `bulan_anggaran = bulan` |
+| perDay | every day of the period (extended to the calendar month end when older entries sit there), expense/income of the linked platforms by `tanggal` within `bulan_anggaran = bulan` |
 | perCategory | expense categories with spent > 0 or a budget row, `sortOrder`; plus `{ categoryId: null, name: "Tanpa kategori", icon: "circle-ellipsis", warna: "#94A3B8", … }` when non-daily transactions exist on the platform for the month |
 | status | no budget row → `tanpa_budget`; spent > budget → `over`; spent·5 ≥ budget·4 (≥ 80 %) → `hampir`; else `aman` |
 | categoryBudgetTotal | Σ budget rows of the month (FE warns when > budget) |

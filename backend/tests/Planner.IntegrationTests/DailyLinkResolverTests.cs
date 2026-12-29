@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Planner.Application.Abstractions;
+using Planner.Application.Common;
 using Planner.Application.Daily;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
@@ -28,7 +29,7 @@ public sealed class DailyLinkResolverTests : IClassFixture<ApiFixture>
     }
 
     private async Task<T> RunAsync<T>(Guid userId, Func<AppDbContext, DailyLinkResolver, DailyCategoryDefaults, Task<T>> action) =>
-        await _factory.WithDbAsync(userId, db => action(db, new DailyLinkResolver(db, _factory.Clock), new DailyCategoryDefaults(db, _factory.Clock, new FakeUser(userId))));
+        await _factory.WithDbAsync(userId, db => action(db, new DailyLinkResolver(db, _factory.Clock, new BudgetCycle(db, _factory.Clock)), new DailyCategoryDefaults(db, _factory.Clock, new FakeUser(userId))));
 
     private async Task<Guid> AddPlatformAsync(Guid userId, string name, Jenis jenis, int sortOrder, bool active = true)
     {

@@ -38,7 +38,7 @@ public sealed class ScenarioRunner(CashflowInputLoader loader, IAppDbContext db)
         var knownPlatforms = platforms.Select(p => p.Id).ToHashSet();
         for (var i = 0; i < scenarios.Count; i++)
         {
-            CheckMonths(scenarios[i], fieldPrefix(i), baseline.StartMonth);
+            CheckMonths(scenarios[i], fieldPrefix(i), baseline.StartMonth, baseline.CurrentMonth);
             Check(scenarios[i], fieldPrefix(i), loanById, knownPlatforms);
         }
 
@@ -102,25 +102,28 @@ public sealed class ScenarioRunner(CashflowInputLoader loader, IAppDbContext db)
         l.PlatformCairId,
         l.PlatformCicilanId);
 
-    private static void CheckMonths(ScenarioInputDto input, string prefix, YearMonth start)
+    private static void CheckMonths(ScenarioInputDto input, string prefix, YearMonth start, YearMonth current)
     {
         var check = new MonthBoundsCheck(start);
         var overrides = input.Overrides ?? [];
         for (var i = 0; i < overrides.Count; i++)
         {
-            check.Month($"{prefix}overrides[{i}].bulan", overrides[i].Bulan);
+            check.Month($"{prefix}overrides[{i}].bulan", overrides[i].Bulan)
+                .NotBefore($"{prefix}overrides[{i}].bulan", overrides[i].Bulan, current, "Bulan tidak boleh sebelum bulan berjalan.");
         }
 
         var income = input.ExtraIncome ?? [];
         for (var i = 0; i < income.Count; i++)
         {
-            check.Month($"{prefix}extraIncome[{i}].bulan", income[i].Bulan);
+            check.Month($"{prefix}extraIncome[{i}].bulan", income[i].Bulan)
+                .NotBefore($"{prefix}extraIncome[{i}].bulan", income[i].Bulan, current, "Bulan tidak boleh sebelum bulan berjalan.");
         }
 
         var expense = input.ExtraExpense ?? [];
         for (var i = 0; i < expense.Count; i++)
         {
-            check.Month($"{prefix}extraExpense[{i}].bulan", expense[i].Bulan);
+            check.Month($"{prefix}extraExpense[{i}].bulan", expense[i].Bulan)
+                .NotBefore($"{prefix}extraExpense[{i}].bulan", expense[i].Bulan, current, "Bulan tidak boleh sebelum bulan berjalan.");
         }
 
         var loans = input.Loans ?? [];
@@ -128,7 +131,8 @@ public sealed class ScenarioRunner(CashflowInputLoader loader, IAppDbContext db)
         {
             var loan = loans[i];
             var path = $"{prefix}loans[{i}].";
-            check.Month(path + "bulanCair", loan.BulanCair);
+            check.Month(path + "bulanCair", loan.BulanCair)
+                .NotBefore(path + "bulanCair", loan.BulanCair, current, "Bulan cair tidak boleh sebelum bulan berjalan.");
             check.Month(path + "bulanCicilanPertama", loan.BulanCicilanPertama);
             if (loan.BulanCicilanPertama is { } first && loan.TenorBulan is { } tenor and > 0)
             {

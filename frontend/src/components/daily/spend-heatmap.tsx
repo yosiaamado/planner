@@ -14,7 +14,7 @@ export function heatLevel(expense: number, max: number): Level {
 
 export function SpendHeatmap({ overview }: { overview: DailyOverview }) {
   const max = Math.max(0, ...overview.perDay.map((d) => d.expense));
-  const lead = weekdayMondayFirst(`${overview.bulan}-01`);
+  const lead = weekdayMondayFirst(overview.perDay[0]?.tanggal ?? `${overview.bulan}-01`);
   const monthName = MONTH_NAMES_ID[Number(overview.bulan.slice(5)) - 1];
 
   return (
@@ -31,13 +31,14 @@ export function SpendHeatmap({ overview }: { overview: DailyOverview }) {
         ))}
         {overview.perDay.map((d) => {
           const day = Number(d.tanggal.slice(8));
+          const dayMonth = MONTH_NAMES_ID[Number(d.tanggal.slice(5, 7)) - 1];
           // Future-dated spend (a planned or prepaid entry) still counts toward `max`, so it must be visible too.
           const future = d.tanggal > overview.today && d.expense <= 0;
           const level = future ? null : heatLevel(d.expense, max);
           return (
             <li
               key={d.tanggal}
-              aria-label={`${day} ${monthName}: ${future ? "belum terjadi" : d.expense > 0 ? formatRupiah(d.expense) : "tidak ada pengeluaran"}`}
+              aria-label={`${day} ${dayMonth}: ${future ? "belum terjadi" : d.expense > 0 ? formatRupiah(d.expense) : "tidak ada pengeluaran"}`}
               className="relative"
             >
               <HeatCell level={level} className={cn("rounded-xl", d.tanggal === overview.today && "ring-2 ring-accent ring-offset-2 ring-offset-surface")} />

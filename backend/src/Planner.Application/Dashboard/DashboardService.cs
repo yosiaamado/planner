@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
 using Planner.Application.Bills;
 using Planner.Application.Calculation;
+using Planner.Application.Common;
 using Planner.Application.Savings;
 using Planner.Domain.Bills;
 using Planner.Domain.Calculation;
@@ -12,7 +13,7 @@ namespace Planner.Application.Dashboard;
 
 public sealed class DashboardService(
     CashflowInputLoader loader, IAppClock clock, IAppDbContext db, BillService billService, RecordedBalanceCalculator balance,
-    SavingsService savings)
+    SavingsService savings, BudgetCycle cycle)
     : IApplicationService
 {
     public const int ProjectionMonthsAhead = 12;
@@ -20,8 +21,8 @@ public sealed class DashboardService(
     public async Task<DashboardResponse> GetAsync(CancellationToken ct)
     {
         var today = clock.Today;
-        var cur = clock.CurrentMonth;
         var (input, _) = await loader.LoadAsync(CashflowMode.Proyeksi, null, ct);
+        var cur = input.CurrentMonth;
 
         var proyeksi = CashflowEngine.Compute(input);
         var rencana = CashflowEngine.Compute(input with { Mode = CashflowMode.Rencana });
@@ -31,6 +32,7 @@ public sealed class DashboardService(
         var rencanaNow = rencana.Months.FirstOrDefault(m => m.Month == cur);
         var realisasiNow = realisasi.Months.FirstOrDefault(m => m.Month == cur);
         var bills = await billService.GetMonthAsync(cur, ct);
+        var tunggakan = await billService.GetArrearsAsync(cur, ct);
         var sisaCicilanKeDepan = await SisaCicilanSetelahAsync(cur, ct);
 
         var windowEnd = cur.AddMonths(ProjectionMonthsAhead);
@@ -55,13 +57,14 @@ public sealed class DashboardService(
             input.BufferMinimum,
             new DashboardBebasUtang(
                 lastCicilan?.Month,
-                bills.Items.Where(b => b.Jenis == Jenis.CicilanUtang).Sum(b => b.Sisa),
+                bills.Items.Concat(tunggakan).Where(b => b.Jenis == Jenis.CicilanUtang).Sum(b => b.Sisa),
                 sisaCicilanKeDepan),
             new DashboardTabunganAman(proyeksiNow?.ExpectedTabungan ?? 0, proyeksi.Months[^1].TabunganAmanKumulatif),
-            await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct) ?? UserSettings.DefaultTanggalBatasGaji,
+            await cycle.CutoffAsync(ct),
             await db.BalanceAdjustments.AsNoTracking().MaxAsync(a => (DateOnly?)a.Tanggal, ct),
             await TabunganAsync(saldoSekarang, cur, ct),
-            await StatusRencanaAsync(input, rencanaNow, proyeksiNow, today, ct));
+            await StatusRencanaAsync(input, rencanaNow, proyeksiNow, today, ct),
+            tunggakan);
     }
 
     private async Task<DashboardTabungan> TabunganAsync(long saldoUtama, YearMonth cur, CancellationToken ct)
@@ -83,17 +86,20 @@ public sealed class DashboardService(
             return null;
         }
 
-        var cur = clock.CurrentMonth;
+        var cur = input.CurrentMonth;
         var dailyExpense = await db.Settings.AsNoTracking().Select(s => s.DailyExpensePlatformId).FirstOrDefaultAsync(ct);
         var platforms = await db.Platforms.AsNoTracking()
             .Where(p => p.IsActive && p.TanggalJatuhTempo != null && p.Id != dailyExpense)
             .Select(p => new { p.Id, p.Name, p.Jenis, Due = p.TanggalJatuhTempo!.Value })
             .ToListAsync(ct);
-        var plans = input.Plans.Where(a => a.Month == cur).GroupBy(a => a.PlatformId).ToDictionary(g => g.Key, g => g.Sum(a => a.Nominal));
-        var actuals = input.Actuals.Where(a => a.Month == cur).GroupBy(a => a.PlatformId).ToDictionary(g => g.Key, g => g.Sum(a => a.Nominal));
-        var candidates = platforms
-            .Select(p => new OverdueCandidate(
-                p.Id, p.Name, p.Jenis, p.Due, plans.GetValueOrDefault(p.Id), actuals.GetValueOrDefault(p.Id), input.PaidAdjustments.Contains((p.Id, cur))))
+        var previous = cur.AddMonths(-1);
+        var months = previous < input.StartMonth ? [cur] : new[] { previous, cur };
+        var plans = input.Plans.GroupBy(a => (a.PlatformId, a.Month)).ToDictionary(g => g.Key, g => g.Sum(a => a.Nominal));
+        var actuals = input.Actuals.GroupBy(a => (a.PlatformId, a.Month)).ToDictionary(g => g.Key, g => g.Sum(a => a.Nominal));
+        var candidates = months
+            .SelectMany(month => platforms.Select(p => new OverdueCandidate(
+                p.Id, p.Name, p.Jenis, month, p.Due, plans.GetValueOrDefault((p.Id, month)), actuals.GetValueOrDefault((p.Id, month)),
+                input.PaidAdjustments.Contains((p.Id, month)))))
             .ToList();
         var result = StatusRencanaCalculator.Compute(rencana, proyeksi, candidates, today);
         return new DashboardStatusRencana(

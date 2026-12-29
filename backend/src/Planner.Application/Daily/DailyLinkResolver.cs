@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Planner.Application.Abstractions;
+using Planner.Application.Common;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
 
@@ -9,7 +10,7 @@ public sealed record DailyLinkInfo(Guid PlatformId, string Name, Jenis Jenis, bo
 
 public sealed record DailyLinksResult(DailyLinkInfo? Expense, DailyLinkInfo? Income);
 
-public sealed class DailyLinkResolver(IAppDbContext db, IAppClock clock) : IApplicationService
+public sealed class DailyLinkResolver(IAppDbContext db, IAppClock clock, BudgetCycle cycle) : IApplicationService
 {
     private const string BiayaHidup = "biaya hidup";
     private const string PemasukanLain = "pemasukan lain";
@@ -54,7 +55,7 @@ public sealed class DailyLinkResolver(IAppDbContext db, IAppClock clock) : IAppl
 
         if (settings is null)
         {
-            settings = new UserSettings { UserId = picked.UserId, TanggalSaldoAwal = clock.Today, BulanMulaiRencana = clock.CurrentMonth };
+            settings = new UserSettings { UserId = picked.UserId, TanggalSaldoAwal = clock.Today, BulanMulaiRencana = await cycle.CurrentMonthAsync(ct) };
             db.Settings.Add(settings);
         }
 

@@ -67,10 +67,10 @@ public class BalanceAdjustmentEngineTests
         var anchored = CashflowEngine.Compute(CashflowEngine.AnchorPlan(input)).Months;
         var projected = CashflowEngine.Compute(Input(CashflowMode.Proyeksi, Shift)).Months;
 
-        // Oct: planned 5.000.000, actual 4.700.000 (-300.000). Nov: plan still expected in full, adjustment -250.000.
+        // Oct: income 500.000 short, its open 200.000 bill still counted (-500.000). Nov: plan still expected in full, adjustment -250.000.
         anchored.Single(m => m.Month == Oct).Should().BeEquivalentTo(plain.Single(m => m.Month == Oct), o => o
             .Excluding(m => m.TabunganAmanKumulatif).Excluding(m => m.ExpectedTabungan).Excluding(m => m.TabunganSesuaiTarget));
-        anchored.Single(m => m.Month == Nov).Penyesuaian.Should().Be(-550_000);
+        anchored.Single(m => m.Month == Nov).Penyesuaian.Should().Be(-750_000);
         for (var i = 1; i < anchored.Count; i++)
         {
             anchored[i].Saldo.Should().Be(projected[i].Saldo);

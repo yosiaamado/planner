@@ -62,6 +62,27 @@ public sealed class DashboardTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task FromPayday_ShowsNextMonth_AndKeepsOpenBillsAsTunggakan()
+    {
+        var seed = await LinkedSeedAsync();
+        await seed.AddTransactionAsync(_factory, "Paylater A", new DateOnly(2026, 12, 20), new YearMonth(2026, 12), 2_450_000);
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.FromHours(7)));
+        var before = await (await seed.Client.GetAsync("/api/dashboard")).ReadJsonAsync();
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.FromHours(7)));
+
+        var after = await (await seed.Client.GetAsync("/api/dashboard")).ReadJsonAsync();
+
+        before.GetProperty("currentMonth").GetString().Should().Be("2026-12");
+        before.GetProperty("tunggakan").GetArrayLength().Should().Be(0);
+        after.GetProperty("currentMonth").GetString().Should().Be("2027-01");
+        after.GetProperty("bulanIni").GetProperty("rencana").GetProperty("keluar").GetInt64().Should().Be(ExampleData.Jan2027.Keluar);
+        after.GetProperty("tagihanBelumLunas").EnumerateArray().Should().OnlyContain(b => b.GetProperty("bulan").GetString() == "2027-01");
+        var open = before.GetProperty("tagihanBelumLunas").EnumerateArray().Select(b => b.GetProperty("platformName").GetString()).ToList();
+        after.GetProperty("tunggakan").EnumerateArray().Select(b => b.GetProperty("platformName").GetString()).Should().Equal(open);
+        after.GetProperty("tunggakan").EnumerateArray().Should().OnlyContain(b => b.GetProperty("bulan").GetString() == "2026-12");
+    }
+
+    [Fact]
     public async Task FullyPaidBill_DisappearsFromBelumLunas()
     {
         var seed = await LinkedSeedAsync();

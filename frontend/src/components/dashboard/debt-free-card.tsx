@@ -31,7 +31,7 @@ export function DebtFreeCard({ d, index }: { d: Dashboard; index: number }) {
             <div>
               <dt className="flex items-center gap-2 text-muted">
                 <span aria-hidden className="size-2 rounded-full bg-accent" />
-                Sisa cicilan bulan ini
+                {d.tunggakan.some((b) => b.jenis === "cicilan_utang") ? "Bulan ini dan tunggakan" : "Sisa cicilan bulan ini"}
               </dt>
               <dd className="mt-0.5 font-medium tabular-nums">{formatRupiah(sisaCicilanBulanIni)}</dd>
             </div>

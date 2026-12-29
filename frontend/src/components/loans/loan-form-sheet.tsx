@@ -13,9 +13,10 @@ import { Sheet } from "@/components/ui/sheet";
 import { ApiError, describeError } from "@/lib/api/errors";
 import { LOAN_TIPE_LABEL, useSaveLoan, type Loan, type LoanInput } from "@/lib/api/loans";
 import { usePlatforms } from "@/lib/api/platforms";
-import type { LoanTipe } from "@/lib/api/types";
-import { addMonths, todayJakarta } from "@/lib/month";
+import type { LoanTipe, Month } from "@/lib/api/types";
+import { addMonths } from "@/lib/month";
 import { maskNominal, parseNominal } from "@/lib/nominal-input";
+import { useCurrentMonth } from "@/lib/use-current-month";
 import { cn } from "@/lib/utils";
 import { JadwalEditor, jadwalTotal, type JadwalRow } from "./jadwal-editor";
 import { LoanMetrics } from "./loan-metrics";
@@ -25,9 +26,10 @@ type ErrKey = "nama" | "bulanCair" | "platformCairId" | "platformCicilanId" | "p
 type Errors = Partial<Record<ErrKey, string>>;
 
 export function LoanFormSheet({ open, onOpenChange, loan, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; loan?: Loan; onSaved?: (l: Loan) => void }) {
+  const { month } = useCurrentMonth();
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={loan ? "Ubah pinjaman" : "Tambah pinjaman"} description="Cicilan dan pencairan otomatis masuk ke Rencana saat pinjaman aktif.">
-      <LoanForm loan={loan} onSaved={onSaved} onClose={() => onOpenChange(false)} />
+      <LoanForm key={month} currentMonth={month} loan={loan} onSaved={onSaved} onClose={() => onOpenChange(false)} />
     </Sheet>
   );
 }
@@ -38,7 +40,7 @@ function monthList(start: string, count: number, include: string[]): string[] {
   return [...list].sort();
 }
 
-function LoanForm({ loan, onSaved, onClose }: { loan?: Loan; onSaved?: (l: Loan) => void; onClose: () => void }) {
+function LoanForm({ currentMonth, loan, onSaved, onClose }: { currentMonth: Month; loan?: Loan; onSaved?: (l: Loan) => void; onClose: () => void }) {
   const edit = Boolean(loan);
   const save = useSaveLoan(loan?.id);
   const platforms = usePlatforms(false);
@@ -48,7 +50,7 @@ function LoanForm({ loan, onSaved, onClose }: { loan?: Loan; onSaved?: (l: Loan)
   const [tipe, setTipe] = useState<LoanTipe>(loan?.tipe ?? "institusi");
   const [nama, setNama] = useState(loan?.nama ?? "");
   const [status, setStatus] = useState<"rencana" | "aktif">("rencana");
-  const [bulanCair, setBulanCair] = useState(loan?.bulanCair ?? todayJakarta().slice(0, 7));
+  const [bulanCair, setBulanCair] = useState(loan?.bulanCair ?? currentMonth);
   const [cairId, setCairId] = useState(loan?.platformCairId ?? "");
   const [cicilanId, setCicilanId] = useState(loan?.platformCicilanId ?? "");
   const [catatan, setCatatan] = useState(loan?.catatan ?? "");
@@ -56,18 +58,18 @@ function LoanForm({ loan, onSaved, onClose }: { loan?: Loan; onSaved?: (l: Loan)
   const [cair, setCair] = useState(loan ? maskNominal(String(loan.cair)) : "");
   const [cicilan, setCicilan] = useState(loan?.cicilan ? maskNominal(String(loan.cicilan)) : "");
   const [tenor, setTenor] = useState(loan?.tenorBulan ? String(loan.tenorBulan) : "12");
-  const [pertama, setPertama] = useState(loan?.bulanCicilanPertama ?? addMonths(loan?.bulanCair ?? todayJakarta().slice(0, 7), 1));
+  const [pertama, setPertama] = useState(loan?.bulanCicilanPertama ?? addMonths(loan?.bulanCair ?? currentMonth, 1));
   const [totalKembali, setTotalKembali] = useState(loan?.totalKembali ? maskNominal(String(loan.totalKembali)) : "");
   const [rows, setRows] = useState<JadwalRow[]>(() =>
     loan?.jadwalKembali?.length
       ? loan.jadwalKembali.map((r, i) => ({ key: `i${i}`, bulan: r.bulan, nominal: maskNominal(String(r.nominal)) }))
-      : [{ key: "i0", bulan: addMonths(loan?.bulanCair ?? todayJakarta().slice(0, 7), 1), nominal: "" }],
+      : [{ key: "i0", bulan: addMonths(loan?.bulanCair ?? currentMonth, 1), nominal: "" }],
   );
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Loan | null>(null);
 
-  const base = todayJakarta().slice(0, 7);
+  const base = currentMonth;
   const months = useMemo(() => monthList(addMonths(base, -12), 96, [bulanCair, pertama, ...rows.map((r) => r.bulan)]), [base, bulanCair, pertama, rows]);
   const cairPlatforms = (platforms.data ?? []).filter((p) => p.jenis === "pemasukan_tambahan");
   const cicilanPlatforms = (platforms.data ?? []).filter((p) => p.jenis === "cicilan_utang");

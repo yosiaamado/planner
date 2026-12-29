@@ -10,7 +10,9 @@ import { describeError } from "@/lib/api/errors";
 import { usePlatforms } from "@/lib/api/platforms";
 import { useSettings } from "@/lib/api/settings";
 import { MAX_SCENARIOS, useLoanOptions, useRunSimulation, useSaveScenario, type SavedScenario, type ScenarioInput, type ScenarioResult } from "@/lib/api/simulation";
-import { addMonths, monthOf, todayJakarta } from "@/lib/month";
+import type { Month } from "@/lib/api/types";
+import { addMonths } from "@/lib/month";
+import { useCurrentMonth } from "@/lib/use-current-month";
 import { cn } from "@/lib/utils";
 import { ApplySheet } from "./apply-sheet";
 import { BreakEvenCard } from "./break-even-card";
@@ -25,8 +27,13 @@ const MONTH_SPAN = 36;
 type Ran = { results: ScenarioResult[]; inputs: ScenarioInput[]; names: string[]; signature: string };
 
 export function SimulationView() {
-  const [currentMonth] = useState(() => monthOf(todayJakarta()));
-  const [drafts, setDrafts] = useState<Draft[]>(() => [newDraft(0, monthOf(todayJakarta()))]);
+  const { month } = useCurrentMonth();
+  // Drafts are built from the running month, so start over when settings reveal a different one.
+  return <SimulationBody key={month} currentMonth={month} />;
+}
+
+function SimulationBody({ currentMonth }: { currentMonth: Month }) {
+  const [drafts, setDrafts] = useState<Draft[]>(() => [newDraft(0, currentMonth)]);
   const [activeId, setActiveId] = useState(drafts[0].id);
   const [ran, setRan] = useState<Ran | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});

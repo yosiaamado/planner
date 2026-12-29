@@ -12,8 +12,6 @@ public interface IAppClock
     DateTimeOffset Now { get; }
 
     DateOnly Today { get; }
-
-    YearMonth CurrentMonth { get; }
 }
 
 public interface ICurrentUser

@@ -18,7 +18,7 @@ public class StatusRencanaCalculatorTests
         StatusRencanaCalculator.Compute(Month(keluar, 20_000_000, 20_000_000), Month(keluar, 20_000_000 + selisih, saldoProyeksi), candidates ?? [], Today);
 
     private static OverdueCandidate Overdue(long rencana, int due = 5, long realisasi = 0, bool paid = false, string name = "Kredivo", Guid? id = null) =>
-        new(id ?? Kredivo, name, Jenis.CicilanUtang, due, rencana, realisasi, paid);
+        new(id ?? Kredivo, name, Jenis.CicilanUtang, Dec, due, rencana, realisasi, paid);
 
     [Theory]
     [InlineData(0, StatusRencanaLevel.OnTrack, 0.0)]
@@ -58,7 +58,7 @@ public class StatusRencanaCalculatorTests
         var result = StatusRencanaCalculator.Compute(
             Month(10_000_000, 1, 1),
             Month(10_000_000, 1, 1),
-            [Overdue(1_000_000, due: 31)],
+            [Overdue(1_000_000, due: 31) with { Bulan = new YearMonth(2027, 2) }],
             february);
         result.Terlambat.Should().BeEmpty();
 
@@ -66,6 +66,16 @@ public class StatusRencanaCalculatorTests
         sorted.Terlambat.Select(t => t.Name).Should().Equal("Alfa", "Beta", "Zeta");
         sorted.Terlambat[0].JatuhTempo.Should().Be(new DateOnly(2026, 12, 3));
         sorted.TotalTerlambat.Should().Be(3);
+    }
+
+    [Fact]
+    public void Overdue_AfterPaydayBeforeMonthEnd_UsesTheBillsOwnMonth()
+    {
+        var candidates = new[] { Overdue(1_000_000, due: 5), Overdue(2_000_000, due: 30), Overdue(3_000_000, due: 5) with { Bulan = new YearMonth(2027, 1) } };
+
+        var result = StatusRencanaCalculator.Compute(Month(10_000_000, 1, 1), Month(10_000_000, 1, 1), candidates, new DateOnly(2026, 12, 29));
+
+        result.Terlambat.Should().ContainSingle().Which.JatuhTempo.Should().Be(new DateOnly(2026, 12, 5));
     }
 
     [Fact]

@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
-using Planner.Application.Transactions;
+using Planner.Domain.LivingCost;
 
 namespace Planner.IntegrationTests;
 
@@ -86,10 +86,10 @@ public sealed class BalanceAdjustmentTests : IClassFixture<ApiFixture>
             after[bulan].GetProperty("sisa").GetInt64().Should().Be(before[bulan].GetProperty("sisa").GetInt64());
         }
 
-        // Real 9.000.000 plus January's plan (8.000.000 in, 1.200.000 out).
-        after["2027-01"].GetProperty("saldo").GetInt64().Should().Be(15_800_000);
+        // Real 9.000.000 plus January's plan: 8.000.000 in, 1.200.000 out of which 300.000 was already spent on 26 December.
+        after["2027-01"].GetProperty("saldo").GetInt64().Should().Be(16_100_000);
         after["2027-01"].GetProperty("penyesuaian").GetInt64().Should().Be(
-            15_800_000 - before["2027-01"].GetProperty("saldo").GetInt64());
+            16_100_000 - before["2027-01"].GetProperty("saldo").GetInt64());
 
         (await client.DeleteAsync($"/api/balance-adjustments/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await PlanSummaryAsync(client))["2027-01"].GetProperty("saldo").GetInt64()
@@ -102,8 +102,8 @@ public sealed class BalanceAdjustmentTests : IClassFixture<ApiFixture>
     [InlineData("2026-12-31", 25, "2027-01")]
     [InlineData("2026-12-01", 1, "2027-01")]
     [InlineData("2026-11-30", 28, "2026-12")]
-    public void BudgetMonthRule_ForBalanceAdjustment(string tanggal, int batas, string expected) =>
-        BudgetMonthRule.ForBalanceAdjustment(DateOnly.Parse(tanggal), batas).ToString().Should().Be(expected);
+    public void BudgetMonth_ForBalanceAdjustment(string tanggal, int batas, string expected) =>
+        PaydayPeriod.MonthOf(DateOnly.Parse(tanggal), batas).ToString().Should().Be(expected);
 
     [Fact]
     public async Task Preview_ReturnsTercatatSelisihAndBudgetMonth()

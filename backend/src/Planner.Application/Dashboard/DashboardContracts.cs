@@ -57,4 +57,5 @@ public sealed record DashboardResponse(
     int TanggalBatasGaji,
     DateOnly? PenyesuaianTerakhir,
     DashboardTabungan Tabungan,
-    DashboardStatusRencana? StatusRencana);
+    DashboardStatusRencana? StatusRencana,
+    IReadOnlyList<BillItemDto> Tunggakan);

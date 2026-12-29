@@ -4,12 +4,12 @@ using Planner.Domain.Common;
 
 namespace Planner.Application.Common;
 
-public sealed class MonthBoundsGuard(IAppDbContext db, IAppClock clock) : IApplicationService
+public sealed class MonthBoundsGuard(IAppDbContext db, BudgetCycle cycle) : IApplicationService
 {
     public async Task<MonthBoundsCheck> BeginAsync(CancellationToken ct)
     {
         var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct);
-        return new MonthBoundsCheck(settings?.BulanMulaiRencana ?? clock.CurrentMonth);
+        return new MonthBoundsCheck(settings?.BulanMulaiRencana ?? await cycle.CurrentMonthAsync(ct));
     }
 }
 
@@ -22,6 +22,16 @@ public sealed class MonthBoundsCheck(YearMonth start)
         if (month is { } m && !MonthBounds.IsAllowed(m, start))
         {
             _errors.TryAdd(field, [$"Bulan harus antara {MonthBounds.Min(start)} dan {MonthBounds.Max(start)}."]);
+        }
+
+        return this;
+    }
+
+    public MonthBoundsCheck NotBefore(string field, YearMonth? month, YearMonth earliest, string message)
+    {
+        if (month is { } m && m < earliest)
+        {
+            _errors.TryAdd(field, [message]);
         }
 
         return this;

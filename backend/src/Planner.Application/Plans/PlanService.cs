@@ -14,18 +14,19 @@ namespace Planner.Application.Plans;
 
 public sealed class PlanService(
     IAppDbContext db,
-    IAppClock clock,
     ICurrentUser currentUser,
     CashflowInputLoader loader,
     MonthBoundsGuard bounds,
     DailyLinkResolver dailyLinks,
-    PlanStatusReader statusReader)
+    PlanStatusReader statusReader,
+    BudgetCycle cycle)
     : IApplicationService
 {
     public async Task<PlanGridResponse> GridAsync(YearMonth? from, YearMonth? to, CancellationToken ct)
     {
-        var start = from ?? clock.CurrentMonth;
-        var end = to ?? clock.CurrentMonth.AddMonths(12);
+        var current = await cycle.CurrentMonthAsync(ct);
+        var start = from ?? current;
+        var end = to ?? current.AddMonths(12);
         if (end < start)
         {
             throw QueryParsing.Invalid("to", "Bulan akhir tidak boleh sebelum bulan awal.");
@@ -229,7 +230,7 @@ public sealed class PlanService(
                 continue;
             }
 
-            MonthResult? real = month <= clock.CurrentMonth && realisasi.TryGetValue(month, out var r) ? r : null;
+            MonthResult? real = month <= input.CurrentMonth && realisasi.TryGetValue(month, out var r) ? r : null;
             var selisih = real is null ? null : new SelisihDto(real.Masuk - m.Masuk, real.Keluar - m.Keluar, real.Sisa - m.Sisa);
             var realisasiSisa = real?.Sisa;
             rows.Add(PlanSummaryRowDto.From(MonthRowDto.From(m, selisih), realisasiSisa));

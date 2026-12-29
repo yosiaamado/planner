@@ -10,7 +10,8 @@ using Planner.Domain.Entities;
 namespace Planner.Application.Transactions;
 
 public sealed class TransactionService(
-    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, BillService bills, ILoanAutoStatus autoStatus, MonthBoundsGuard bounds)
+    IAppDbContext db, IAppClock clock, ICurrentUser currentUser, BillService bills, ILoanAutoStatus autoStatus, MonthBoundsGuard bounds,
+    BudgetCycle cycle)
     : IApplicationService
 {
     private const int DefaultPageSize = 50;
@@ -71,7 +72,7 @@ public sealed class TransactionService(
         var platform = await db.RequireAsync(request.PlatformId!.Value, ct);
         platform.EnsureActive();
         var tanggal = request.Tanggal!.Value;
-        var bulanAnggaran = request.BulanAnggaran ?? BudgetMonthRule.Default(tanggal, platform.Jenis, await BatasGajiAsync(ct));
+        var bulanAnggaran = request.BulanAnggaran ?? await cycle.MonthOfAsync(tanggal, ct);
         (await bounds.BeginAsync(ct)).Month(request.BulanAnggaran is null ? "tanggal" : "bulanAnggaran", bulanAnggaran).ThrowIfInvalid();
         var now = clock.Now;
         var transaction = new Transaction
@@ -151,10 +152,6 @@ public sealed class TransactionService(
         var bill = platform.Jenis.IsBill() ? await bills.GetItemAsync(platform.Id, transaction.BulanAnggaran, ct) : null;
         return new TransactionResult(ToDto(transaction, platform), bill);
     }
-
-    private async Task<int> BatasGajiAsync(CancellationToken ct) =>
-        await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)
-        ?? UserSettings.DefaultTanggalBatasGaji;
 
     private static string? Clean(string? keterangan) => string.IsNullOrWhiteSpace(keterangan) ? null : keterangan.Trim();
 
