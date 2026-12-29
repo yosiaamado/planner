@@ -179,6 +179,12 @@ public sealed class SeedImporter(
             platform.SortOrder = seed.SortOrder ?? platform.SortOrder;
             platform.Warna = seed.Warna;
             platform.Catatan = seed.Catatan;
+            if (seed.TanggalJatuhTempo is < 1 or > 31)
+            {
+                throw new SeedException($"platforms[{name}].tanggal_jatuh_tempo harus antara 1 dan 31.");
+            }
+
+            platform.TanggalJatuhTempo = seed.TanggalJatuhTempo ?? platform.TanggalJatuhTempo;
             platform.UpdatedAt = now;
         }
 

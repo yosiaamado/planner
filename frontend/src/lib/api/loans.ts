@@ -41,6 +41,8 @@ type Common = {
   platformCairId: string;
   platformCicilanId: string;
   catatan?: string | null;
+  /** Saved on the instalment platform: 1–31 sets it, 0 removes it. */
+  tanggalJatuhTempo?: number;
   status?: "rencana" | "aktif";
 };
 export type LoanInstitusiInput = Common & { tipe: "institusi"; pokok: number; cicilan: number; tenorBulan: number; bulanCicilanPertama: Month };
@@ -66,7 +68,7 @@ export function useSaveLoan(editId?: string) {
   return useMutation({
     mutationFn: (body: LoanInput) =>
       editId ? apiFetch<Loan>(`/api/loans/${editId}`, { method: "PUT", json: body }) : apiFetch<Loan>("/api/loans", { method: "POST", json: body }),
-    onSuccess: () => invalidateMoney(qc),
+    onSuccess: () => Promise.all([invalidateMoney(qc), qc.invalidateQueries({ queryKey: ["platforms"] })]),
   });
 }
 

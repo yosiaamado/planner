@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useAppMode } from "@/lib/app-mode";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { LogoutButton } from "./logout-button";
 import { AppSwitcher } from "./app-switcher";
 import { NotificationBell } from "./notification-bell";
+import { ProfileMenu } from "./profile-menu";
 
 export function BrandMark() {
   const daily = useAppMode() === "daily";
@@ -34,9 +34,7 @@ export function TopBar() {
             <ThemeToggle />
           </div>
           <NotificationBell />
-          <div data-testid="topbar-secondary" className="hidden sm:block">
-            <LogoutButton variant="icon" />
-          </div>
+          <ProfileMenu />
         </div>
       </div>
     </header>

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeNotification, notificationMock, resetNotificationMock } from "@/mocks/handlers/notifications";
@@ -53,6 +53,18 @@ describe("NotificationBell", () => {
     await user.click(await screen.findByRole("button", { name: "Tandai semua dibaca" }));
     await waitFor(() => expect(screen.queryByTestId("notif-badge")).not.toBeInTheDocument());
     expect(notificationMock.items.every((n) => n.dibaca)).toBe(true);
+  });
+
+  it("lists late bills, counts them in the badge and opens the payment form in the bill's own month", async () => {
+    notificationMock.terlambat = [{ platformId: "p-a", platformName: "Paylater A", bulan: "2026-12", jatuhTempo: "2026-12-10", sisa: 2650000 }];
+    const user = userEvent.setup();
+    renderWithClient(<NotificationBell />);
+    await user.click(await screen.findByRole("button", { name: "Notifikasi, 1 tagihan lewat jatuh tempo" }));
+    expect(screen.getByTestId("notif-badge")).toHaveTextContent("1");
+    await user.click(await screen.findByRole("button", { name: /Paylater A.*Jatuh tempo 10 Des/ }));
+    const form = await screen.findByRole("dialog", { name: "Catat transaksi" });
+    await waitFor(() => expect(within(form).getByLabelText("Nominal")).toHaveValue("2.650.000"));
+    expect(within(form).getByLabelText("Bulan anggaran")).toHaveTextContent("Desember 2026");
   });
 
   it("shows the empty state", async () => {

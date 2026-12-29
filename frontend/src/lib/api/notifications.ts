@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { queryKeys } from "./query-keys";
+import type { DateStr, Month } from "./types";
 
 export type NotificationItem = {
   id: string;
@@ -12,10 +13,12 @@ export type NotificationItem = {
   dibuat: string;
 };
 
+export type OverdueBill = { platformId: string; platformName: string; bulan: Month; jatuhTempo: DateStr; sisa: number };
+
 export function useUnreadCount() {
   return useQuery({
     queryKey: queryKeys.notificationCount,
-    queryFn: () => apiFetch<{ belumDibaca: number }>("/api/notifications/unread-count"),
+    queryFn: () => apiFetch<{ belumDibaca: number; terlambat: number }>("/api/notifications/unread-count"),
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     retry: false,
@@ -25,7 +28,7 @@ export function useUnreadCount() {
 export function useNotifications(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.notifications,
-    queryFn: () => apiFetch<{ items: NotificationItem[]; belumDibaca: number }>("/api/notifications?limit=30"),
+    queryFn: () => apiFetch<{ items: NotificationItem[]; belumDibaca: number; terlambat: OverdueBill[] }>("/api/notifications?limit=30"),
     enabled,
     retry: false,
   });

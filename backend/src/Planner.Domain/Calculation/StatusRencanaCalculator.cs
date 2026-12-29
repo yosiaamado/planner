@@ -34,6 +34,10 @@ public static class StatusRencanaCalculator
 {
     private const decimal MaxPersen = 999.9m;
 
+    /// <summary>A bill falls due in the calendar month of its budget month; day 31 means the last day of a short month.</summary>
+    public static DateOnly DueDate(YearMonth bulan, int tanggal) =>
+        new(bulan.Year, bulan.Month, Math.Min(tanggal, DateTime.DaysInMonth(bulan.Year, bulan.Month)));
+
     public static StatusRencanaResult Compute(
         MonthResult rencana, MonthResult proyeksi, IReadOnlyList<OverdueCandidate> candidates, DateOnly today)
     {
@@ -50,7 +54,7 @@ public static class StatusRencanaCalculator
                 continue;
             }
 
-            var due = new DateOnly(c.Bulan.Year, c.Bulan.Month, Math.Min(c.TanggalJatuhTempo, DateTime.DaysInMonth(c.Bulan.Year, c.Bulan.Month)));
+            var due = DueDate(c.Bulan, c.TanggalJatuhTempo);
             if (due >= today)
             {
                 continue;

@@ -55,7 +55,8 @@ public sealed class LoanService(
     {
         var loan = await FindAsync(id, ct);
         await CheckMonthsAsync(request, ct);
-        await ValidatePlatformsAsync(request.PlatformCairId!.Value, request.PlatformCicilanId!.Value, loan, ct);
+        var cicilan = await ValidatePlatformsAsync(request.PlatformCairId!.Value, request.PlatformCicilanId!.Value, loan, ct);
+        cicilan.SetJatuhTempo(request.TanggalJatuhTempo);
         Fill(loan, request);
         loan.UpdatedAt = clock.Now;
         await InTransactionAsync(async () =>
@@ -152,14 +153,15 @@ public sealed class LoanService(
     private async Task<Loan> CreateEntityAsync(CreateLoanRequest request, CancellationToken ct)
     {
         await CheckMonthsAsync(request, ct);
-        await ValidatePlatformsAsync(request.PlatformCairId!.Value, request.PlatformCicilanId!.Value, null, ct);
+        var cicilan = await ValidatePlatformsAsync(request.PlatformCairId!.Value, request.PlatformCicilanId!.Value, null, ct);
+        cicilan.SetJatuhTempo(request.TanggalJatuhTempo);
         var now = clock.Now;
         var loan = new Loan { UserId = currentUser.UserId, Status = request.Status!.Value, CreatedAt = now, UpdatedAt = now };
         Fill(loan, request);
         return loan;
     }
 
-    private async Task ValidatePlatformsAsync(Guid cairId, Guid cicilanId, Loan? existing, CancellationToken ct)
+    private async Task<Platform> ValidatePlatformsAsync(Guid cairId, Guid cicilanId, Loan? existing, CancellationToken ct)
     {
         var cair = await db.RequireAsync(cairId, ct);
         var cicilan = await db.RequireAsync(cicilanId, ct);
@@ -182,6 +184,8 @@ public sealed class LoanService(
         {
             cicilan.EnsureActive();
         }
+
+        return cicilan;
     }
 
     private static void Fill(Loan loan, ILoanBody body)

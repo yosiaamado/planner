@@ -517,8 +517,9 @@ User decisions (2026-12-03):
 - `limit` 1..50, default 30; otherwise 400.
 - 200 `{ "items": [{ "id": "uuid", "tipe": "jp_setor", "judul": "Setoran baru", "pesan": "Budi setor Rp500.000 ke 🏝️ Liburan Bali.", "link": "/join-plan/0193…", "dibaca": false, "dibuat": "2026-12-03T10:00:00+07:00" }], "belumDibaca": 3 }`, newest first.
 - `link` may be `null`; for `jp_undangan` it is always `null` (D24). Auth required (401).
+- `terlambat`: `[{ "platformId", "platformName", "bulan": "2026-12", "jatuhTempo": "2026-12-10", "sisa": 2650000 }]`, bills still open after the due day of their platform (`tanggalJatuhTempo`). Computed on read, never stored, so an item leaves when its bill is paid; `read-all` does not affect it.
 #### GET /api/notifications/unread-count
-- 200 `{ "belumDibaca": 3 }`. A cheap query for polling.
+- 200 `{ "belumDibaca": 3, "terlambat": 1 }`, for polling. `terlambat` is the length of the list above.
 #### POST /api/notifications/{id}/read
 - 204, idempotent. Another user's or an unknown id → 404.
 #### POST /api/notifications/read-all

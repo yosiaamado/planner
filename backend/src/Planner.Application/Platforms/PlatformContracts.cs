@@ -13,7 +13,8 @@ public sealed record PlatformDto(
     string? Warna,
     string? Catatan,
     bool HasData,
-    int RecentUseCount);
+    int RecentUseCount,
+    int? TanggalJatuhTempo);
 
 public sealed record PlatformRequest(
     string? Name,
@@ -21,7 +22,8 @@ public sealed record PlatformRequest(
     List<string>? Aliases,
     string? Warna,
     string? Catatan,
-    int? SortOrder);
+    int? SortOrder,
+    int? TanggalJatuhTempo = null);
 
 public sealed class PlatformRequestValidator : AbstractValidator<PlatformRequest>
 {
@@ -37,6 +39,8 @@ public sealed class PlatformRequestValidator : AbstractValidator<PlatformRequest
             .WithMessage("Setiap alias harus 1 sampai 60 karakter.");
         RuleFor(x => x.Warna)
             .Matches("^#[0-9A-Fa-f]{6}$").When(x => x.Warna is not null).WithMessage("Warna harus berformat #RRGGBB.");
+        RuleFor(x => x.TanggalJatuhTempo).InclusiveBetween(0, 31).When(x => x.TanggalJatuhTempo is not null)
+            .WithMessage("Tanggal jatuh tempo harus antara 1 dan 31.");
         RuleFor(x => x.Catatan).MaximumLength(500).WithMessage("Catatan maksimal 500 karakter.");
         RuleFor(x => x.SortOrder).InclusiveBetween(0, 100_000).When(x => x.SortOrder is not null)
             .WithMessage("Urutan harus antara 0 dan 100.000.");

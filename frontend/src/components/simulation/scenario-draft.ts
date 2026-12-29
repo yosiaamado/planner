@@ -167,17 +167,23 @@ export function inputToDraft(input: ScenarioInput, nama: string, index: number, 
   d.pokok = loan.pokok;
   d.tenor = loan.tenorBulan;
   d.bulanCicilanPertama = loan.bulanCicilanPertama;
-  if ("scale" in loan) {
+  // Saved scenarios come back with every loan field, so the ones that do not apply are null rather than missing.
+  if ("scale" in loan && loan.scale) {
     d.kind = "skala";
     d.refPokok = loan.scale.refPokok;
     d.refCair = loan.scale.refCair;
     d.refCicilan = loan.scale.refCicilan;
-  } else {
+  } else if ("cicilan" in loan) {
     d.kind = "institusi";
     d.cair = loan.cair;
     d.cicilan = loan.cicilan;
   }
   return d;
+}
+
+/** True while nothing but the generated id differs from a fresh scenario. */
+export function isUntouched(d: Draft, currentMonth: Month): boolean {
+  return JSON.stringify({ ...d, id: "" }) === JSON.stringify({ ...newDraft(0, currentMonth), id: "" });
 }
 
 export function findThr<P extends { jenis: string; name: string }>(platforms: P[]): P | undefined {

@@ -73,7 +73,7 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
                 settings.DailyExpensePlatformId is { } expenseId ? nameById[expenseId] : null,
                 settings.DailyIncomePlatformId is { } incomeId ? nameById[incomeId] : null),
             platforms.Select(p => new BackupPlatform(
-                p.Name, SnakeCase.From(p.Jenis.ToString()), p.Aliases, p.IsActive, p.SortOrder, p.Warna, p.Catatan)).ToList(),
+                p.Name, SnakeCase.From(p.Jenis.ToString()), p.Aliases, p.IsActive, p.SortOrder, p.Warna, p.Catatan, p.TanggalJatuhTempo)).ToList(),
             loans.Select(l => ToBackup(l, nameById)).ToList(),
             plans,
             transactions.Select(t => new BackupTransaction(
@@ -196,7 +196,7 @@ public sealed class BackupExporter(IAppDbContext db, IAppClock clock, ICurrentUs
         string? DailyExpensePlatform,
         string? DailyIncomePlatform);
 
-    private sealed record BackupPlatform(string Name, string Jenis, List<string> Aliases, bool IsActive, int SortOrder, string? Warna, string? Catatan);
+    private sealed record BackupPlatform(string Name, string Jenis, List<string> Aliases, bool IsActive, int SortOrder, string? Warna, string? Catatan, int? TanggalJatuhTempo);
 
     private sealed record BackupRepayment(string Bulan, long Nominal);
 

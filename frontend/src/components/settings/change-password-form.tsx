@@ -10,7 +10,7 @@ import { useChangePassword } from "@/lib/api/settings";
 
 type Errors = Partial<Record<"currentPassword" | "newPassword" | "confirm", string>>;
 
-export function ChangePasswordForm() {
+export function ChangePasswordFields({ id, onDone }: { id: string; onDone?: () => void }) {
   const change = useChangePassword();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -30,7 +30,7 @@ export function ChangePasswordForm() {
     setErrors(e);
     setFormError(null);
     if (Object.keys(e).length > 0) {
-      setTimeout(() => document.querySelector<HTMLElement>("#ganti-password [aria-invalid='true']")?.focus(), 0);
+      setTimeout(() => document.querySelector<HTMLElement>(`#${id} [aria-invalid='true']`)?.focus(), 0);
       return;
     }
     change.mutate(
@@ -41,6 +41,7 @@ export function ChangePasswordForm() {
           setNext("");
           setConfirm("");
           toast.success("Password diganti. Perangkat lain otomatis keluar.");
+          onDone?.();
         },
         onError: (err) => {
           if (err instanceof ApiError && err.code === "CURRENT_PASSWORD_WRONG") setErrors({ currentPassword: "Password saat ini salah." });
@@ -54,30 +55,36 @@ export function ChangePasswordForm() {
   }
 
   return (
+    <form id={id} onSubmit={onSubmit} noValidate className="space-y-4">
+      {formError ? (
+        <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
+          {formError}
+        </div>
+      ) : null}
+      <Field label="Password saat ini" error={errors.currentPassword}>
+        {(p) => <Input {...p} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
+      </Field>
+      <Field label="Password baru" error={errors.newPassword} hint="Minimal 10 karakter.">
+        {(p) => <Input {...p} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />}
+      </Field>
+      <Field label="Ulangi password baru" error={errors.confirm}>
+        {(p) => <Input {...p} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />}
+      </Field>
+      <Button type="submit" disabled={change.isPending}>
+        {change.isPending ? "Menyimpan…" : "Ganti password"}
+      </Button>
+    </form>
+  );
+}
+
+export function ChangePasswordForm() {
+  return (
     <Card index={3} aria-labelledby="pw-title">
       <h2 id="pw-title" className="text-base font-semibold">
         Ganti password
       </h2>
       <p className="mb-4 text-sm text-muted">Setelah diganti, semua perangkat lain harus masuk ulang.</p>
-      <form id="ganti-password" onSubmit={onSubmit} noValidate className="space-y-4">
-        {formError ? (
-          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
-            {formError}
-          </div>
-        ) : null}
-        <Field label="Password saat ini" error={errors.currentPassword}>
-          {(p) => <Input {...p} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
-        </Field>
-        <Field label="Password baru" error={errors.newPassword} hint="Minimal 10 karakter.">
-          {(p) => <Input {...p} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />}
-        </Field>
-        <Field label="Ulangi password baru" error={errors.confirm}>
-          {(p) => <Input {...p} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />}
-        </Field>
-        <Button type="submit" disabled={change.isPending}>
-          {change.isPending ? "Menyimpan…" : "Ganti password"}
-        </Button>
-      </form>
+      <ChangePasswordFields id="ganti-password" />
     </Card>
   );
 }

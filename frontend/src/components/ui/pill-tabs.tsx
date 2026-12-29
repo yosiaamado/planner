@@ -4,8 +4,9 @@ import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { HoverMenu, type HoverMenuItem } from "./hover-menu";
 
-export type PillTab = { href: string; label: string; icon?: LucideIcon; active?: boolean };
+export type PillTab = { href: string; label: string; icon?: LucideIcon; active?: boolean; menu?: HoverMenuItem[] };
 
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -51,7 +52,19 @@ export function PillTabs({
             style={{ width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` }}
           />
         ) : null}
-        {items.map((item, i) => (
+        {items.map((item, i) => {
+          const itemClass = cn(
+            "relative flex items-center justify-center rounded-full font-medium transition-[color,transform] duration-150 active:scale-95",
+            dock ? "min-h-14 w-full flex-col gap-0.5 text-[11px] leading-none" : "h-11 gap-2 px-4 text-sm",
+            item.active ? cn("text-accent-fg", !sliding && "bg-accent") : "text-muted hover:text-text",
+          );
+          const content = (
+            <>
+              {item.icon ? <item.icon className={dock ? "size-5" : "size-4"} aria-hidden /> : null}
+              {item.label}
+            </>
+          );
+          return (
           <li
             key={item.href}
             ref={(el) => {
@@ -59,20 +72,18 @@ export function PillTabs({
             }}
             className={dock ? "flex-1" : undefined}
           >
-            <Link
-              href={item.href}
-              aria-current={item.active ? "page" : undefined}
-              className={cn(
-                "relative flex items-center justify-center rounded-full font-medium transition-[color,transform] duration-150 active:scale-95",
-                dock ? "min-h-14 flex-col gap-0.5 text-[11px] leading-none" : "h-11 gap-2 px-4 text-sm",
-                item.active ? cn("text-accent-fg", !sliding && "bg-accent") : "text-muted hover:text-text",
-              )}
-            >
-              {item.icon ? <item.icon className={dock ? "size-5" : "size-4"} aria-hidden /> : null}
-              {item.label}
-            </Link>
+            {item.menu ? (
+              <HoverMenu label={item.label} items={item.menu} className={itemClass}>
+                {content}
+              </HoverMenu>
+            ) : (
+              <Link href={item.href} aria-current={item.active ? "page" : undefined} className={itemClass}>
+                {content}
+              </Link>
+            )}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </nav>
   );

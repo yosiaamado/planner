@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { DueDayField } from "@/components/ui/due-day-field";
 import { Field, Input } from "@/components/ui/field";
 import { MoneyField } from "@/components/ui/money-field";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -53,6 +54,7 @@ function LoanForm({ currentMonth, loan, onSaved, onClose }: { currentMonth: Mont
   const [bulanCair, setBulanCair] = useState(loan?.bulanCair ?? currentMonth);
   const [cairId, setCairId] = useState(loan?.platformCairId ?? "");
   const [cicilanId, setCicilanId] = useState(loan?.platformCicilanId ?? "");
+  const [pickedDue, setPickedDue] = useState<{ day: number | null } | null>(null);
   const [catatan, setCatatan] = useState(loan?.catatan ?? "");
   const [pokok, setPokok] = useState(loan?.pokok ? maskNominal(String(loan.pokok)) : "");
   const [cair, setCair] = useState(loan ? maskNominal(String(loan.cair)) : "");
@@ -73,6 +75,8 @@ function LoanForm({ currentMonth, loan, onSaved, onClose }: { currentMonth: Mont
   const months = useMemo(() => monthList(addMonths(base, -12), 96, [bulanCair, pertama, ...rows.map((r) => r.bulan)]), [base, bulanCair, pertama, rows]);
   const cairPlatforms = (platforms.data ?? []).filter((p) => p.jenis === "pemasukan_tambahan");
   const cicilanPlatforms = (platforms.data ?? []).filter((p) => p.jenis === "cicilan_utang");
+  const cicilanPlatform = cicilanPlatforms.find((p) => p.id === cicilanId);
+  const dueDay = pickedDue ? pickedDue.day : (cicilanPlatform?.tanggalJatuhTempo ?? null);
 
   function validate(): Errors {
     const e: Errors = {};
@@ -122,6 +126,7 @@ function LoanForm({ currentMonth, loan, onSaved, onClose }: { currentMonth: Mont
       bulanCair,
       platformCairId: cairId,
       platformCicilanId: cicilanId,
+      ...(pickedDue ? { tanggalJatuhTempo: pickedDue.day ?? 0 } : {}),
       ...(catatan.trim() ? { catatan: catatan.trim() } : edit ? { catatan: null } : {}),
       ...(edit ? {} : { status }),
     };
@@ -248,6 +253,12 @@ function LoanForm({ currentMonth, loan, onSaved, onClose }: { currentMonth: Mont
           <Combobox {...p} value={cicilanId || null} onValueChange={setCicilanId} placeholder="Pilih platform…" title="Pilih platform" options={cicilanPlatforms.map((pl) => ({ value: pl.id, label: pl.name }))} />
         )}
       </Field>
+
+      <DueDayField
+        value={dueDay}
+        onChange={(day) => setPickedDue({ day })}
+        hint={`Muncul di notifikasi kalau lewat tanggal ini dan belum lunas. Berlaku untuk semua tagihan ${cicilanPlatform ? cicilanPlatform.name : "di platform cicilan ini"}.`}
+      />
 
       <Field label="Catatan (opsional)">
         {(p) => <Input {...p} autoComplete="off" value={catatan} onChange={(e) => setCatatan(e.target.value)} />}

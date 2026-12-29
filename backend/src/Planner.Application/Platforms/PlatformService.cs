@@ -44,6 +44,7 @@ public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentU
             CreatedAt = now,
             UpdatedAt = now,
         };
+        platform.SetJatuhTempo(request.TanggalJatuhTempo);
         db.Platforms.Add(platform);
         await SaveAsync(platform.Id, name, ct);
         return ToDto(platform, Usage.Empty);
@@ -74,6 +75,7 @@ public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentU
         platform.Aliases = aliases;
         platform.Warna = request.Warna;
         platform.Catatan = request.Catatan;
+        platform.SetJatuhTempo(request.TanggalJatuhTempo);
         platform.SortOrder = request.SortOrder ?? platform.SortOrder;
         platform.UpdatedAt = clock.Now;
         await SaveAsync(id, name, ct);
@@ -195,7 +197,7 @@ public sealed class PlatformService(IAppDbContext db, IAppClock clock, ICurrentU
 
     private static PlatformDto ToDto(Platform p, Usage usage) => new(
         p.Id, p.Name, p.Jenis, p.Aliases, p.IsActive, p.SortOrder, p.Warna, p.Catatan,
-        usage.WithData.Contains(p.Id), usage.Recent.GetValueOrDefault(p.Id));
+        usage.WithData.Contains(p.Id), usage.Recent.GetValueOrDefault(p.Id), p.TanggalJatuhTempo);
 
     private sealed record Usage(HashSet<Guid> WithData, Dictionary<Guid, int> Recent)
     {

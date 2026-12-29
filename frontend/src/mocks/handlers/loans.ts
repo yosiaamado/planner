@@ -20,6 +20,7 @@ function checkPlatforms(input: LoanInput) {
   if (cair.jenis !== "pemasukan_tambahan" || cicilan.jenis !== "cicilan_utang") {
     return problem(422, "PLATFORM_JENIS_MISMATCH", "Jenis platform tidak sesuai untuk pinjaman.");
   }
+  if (input.tanggalJatuhTempo !== undefined) cicilan.tanggalJatuhTempo = input.tanggalJatuhTempo || null;
   return null;
 }
 

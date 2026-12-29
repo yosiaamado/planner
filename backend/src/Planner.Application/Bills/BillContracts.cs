@@ -6,6 +6,8 @@ namespace Planner.Application.Bills;
 
 public sealed record ManualLunasDto(Guid Id, string? Catatan, DateTimeOffset CreatedAt);
 
+public sealed record OverdueBillDto(Guid PlatformId, string PlatformName, YearMonth Bulan, DateOnly JatuhTempo, long Sisa);
+
 public sealed record BillItemDto(
     Guid PlatformId,
     string PlatformName,

@@ -65,6 +65,9 @@ public interface ILoanBody
     Guid? PlatformCicilanId { get; }
 
     string? Catatan { get; }
+
+    /// <summary>Due day of the instalment platform: one bill per platform, so loans sharing it share the day.</summary>
+    int? TanggalJatuhTempo { get; }
 }
 
 public sealed record CreateLoanRequest(
@@ -81,7 +84,8 @@ public sealed record CreateLoanRequest(
     Guid? PlatformCairId,
     Guid? PlatformCicilanId,
     string? Catatan,
-    LoanStatus? Status) : ILoanBody;
+    LoanStatus? Status,
+    int? TanggalJatuhTempo = null) : ILoanBody;
 
 public sealed record UpdateLoanRequest(
     string? Nama,
@@ -96,7 +100,8 @@ public sealed record UpdateLoanRequest(
     List<LoanRepayment>? JadwalKembali,
     Guid? PlatformCairId,
     Guid? PlatformCicilanId,
-    string? Catatan) : ILoanBody;
+    string? Catatan,
+    int? TanggalJatuhTempo = null) : ILoanBody;
 
 public sealed record ChangeLoanStatusRequest(LoanStatus? Status);
 
@@ -117,6 +122,8 @@ public abstract class LoanBodyValidator<T> : AbstractValidator<T>
         RuleFor(x => x.BulanCair).NotNull().WithMessage("Bulan cair wajib diisi.");
         RuleFor(x => x.PlatformCairId).NotNull().WithMessage("Platform cair wajib diisi.");
         RuleFor(x => x.PlatformCicilanId).NotNull().WithMessage("Platform cicilan wajib diisi.");
+        RuleFor(x => x.TanggalJatuhTempo).InclusiveBetween(0, 31).When(x => x.TanggalJatuhTempo is not null)
+            .WithMessage("Tanggal jatuh tempo harus antara 1 dan 31.");
         RuleFor(x => x.Catatan).MaximumLength(500).WithMessage("Catatan maksimal 500 karakter.");
 
         When(x => x.Tipe == LoanTipe.Institusi, () =>

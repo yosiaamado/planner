@@ -11,6 +11,12 @@ export function resetSimulationMock() {
   scenarios.length = 0;
 }
 
+// The API writes out every loan field, with null for the ones that do not apply.
+function withNulls(loan: ScenarioLoan): ScenarioLoan {
+  const empty = { pokok: null, cicilan: null, scale: null, tenorBulan: null, bulanCicilanPertama: null, totalKembali: null, jadwalKembali: null, platformCairId: null, platformCicilanId: null };
+  return { ...empty, ...loan } as unknown as ScenarioLoan;
+}
+
 function resolve(loan: ScenarioLoan) {
   if (loan.tipe === "pribadi") return { pokok: loan.cair, cair: loan.cair, cicilan: 0 };
   if ("scale" in loan) {
@@ -103,18 +109,6 @@ export const simulationHandlers = [
     }
     return HttpResponse.json({ found: false, pokok: null, cair: null, cicilan: null, saldoTerendah: null, checked });
   }),
-  http.post("*/api/simulations/break-even", async ({ request }) => {
-    const b = (await request.json()) as { a: { cair: number; cicilan: number }; b: { cair: number; cicilan: number }; tenorBulan: number };
-    const costA = b.a.cicilan * b.tenorBulan - b.a.cair;
-    const costB = b.b.cicilan * b.tenorBulan - b.b.cair;
-    const dc = b.a.cicilan - b.b.cicilan;
-    return HttpResponse.json({
-      breakEvenMonths: dc === 0 ? null : Math.round(((b.a.cair - b.b.cair) / dc) * 100) / 100,
-      costA,
-      costB,
-      cheaper: costA === costB ? "sama" : costA < costB ? "a" : "b",
-    });
-  }),
   http.post("*/api/simulations/apply", async ({ request }) => {
     const b = (await request.json()) as { scenario: ScenarioInput; loanIndexes: number[] };
     const missing = b.loanIndexes.some((i) => !b.scenario.loans[i]?.platformCairId || !b.scenario.loans[i]?.platformCicilanId);
@@ -134,7 +128,7 @@ export const simulationHandlers = [
     const saved: SavedScenario = {
       id: `sc-${scenarios.length + 1}`,
       nama: b.nama,
-      input: b.input,
+      input: { ...b.input, loans: b.input.loans.map(withNulls) },
       hasilRingkas: { saldoTerendah: r.saldoTerendah, bulanMinus: r.bulanMinus, bulanDiBawahBuffer: r.bulanDiBawahBuffer, totalBiayaUtang: r.totalBiayaUtang, saldoAkhir: r.saldoAkhir },
       createdAt: now,
       updatedAt: now,

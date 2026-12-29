@@ -14,6 +14,7 @@ export type Platform = {
   catatan: string | null;
   hasData: boolean;
   recentUseCount: number;
+  tanggalJatuhTempo: number | null;
 };
 
 export type PlatformInput = {
@@ -23,6 +24,8 @@ export type PlatformInput = {
   warna?: string | null;
   catatan?: string | null;
   sortOrder?: number;
+  /** 1–31 sets the due day, 0 removes it, left out keeps the current one. */
+  tanggalJatuhTempo?: number;
 };
 
 export function usePlatforms(includeArchived = false) {
@@ -35,7 +38,7 @@ export function usePlatforms(includeArchived = false) {
 
 function useInvalidatePlatforms() {
   const qc = useQueryClient();
-  return () => Promise.all(["platforms", "plans", "summary", "summary-platforms", "bills", "dashboard", "living-cost", "daily"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(["platforms", "plans", "summary", "summary-platforms", "bills", "dashboard", "living-cost", "daily", "notifications"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 export function useSavePlatform(editId?: string) {

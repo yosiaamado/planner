@@ -34,6 +34,7 @@ export const platformsHandlers = [
       sortOrder: Math.max(0, ...state.platforms.map((p) => p.sortOrder)) + 1,
       warna: input.warna ?? null,
       catatan: input.catatan ?? null,
+      tanggalJatuhTempo: input.tanggalJatuhTempo || null,
       hasData: false,
       recentUseCount: 0,
     };
@@ -49,7 +50,7 @@ export const platformsHandlers = [
     if (current.hasData && current.jenis !== input.jenis && current.id === "p-cair") {
       return problem(409, "PLATFORM_JENIS_LOCKED", "Jenis dikunci karena dipakai pinjaman.");
     }
-    Object.assign(current, { name: input.name.trim(), jenis: input.jenis, aliases: input.aliases ?? [], warna: input.warna ?? null, catatan: input.catatan ?? null });
+    Object.assign(current, { name: input.name.trim(), jenis: input.jenis, aliases: input.aliases ?? [], warna: input.warna ?? null, catatan: input.catatan ?? null, tanggalJatuhTempo: input.tanggalJatuhTempo === undefined ? current.tanggalJatuhTempo : input.tanggalJatuhTempo || null });
     return HttpResponse.json(current);
   }),
   http.post("*/api/platforms/:id/:action", ({ params }) => {

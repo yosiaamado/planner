@@ -26,6 +26,9 @@ public sealed class Platform : IUserOwned
 
     public int? TanggalJatuhTempo { get; set; }
 
+    /// <summary>Requests send 0 to remove the due day and leave it out to keep the current one.</summary>
+    public void SetJatuhTempo(int? requested) => TanggalJatuhTempo = requested switch { null => TanggalJatuhTempo, 0 => null, _ => requested };
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }

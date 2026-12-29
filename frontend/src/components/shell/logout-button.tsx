@@ -1,21 +1,18 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { logout } from "@/lib/api/auth";
 import { describeError } from "@/lib/api/errors";
 
-export function LogoutButton({ variant = "button" }: { variant?: "button" | "icon" }) {
-  const router = useRouter();
-  const qc = useQueryClient();
+export function useLogout(router: ReturnType<typeof useRouter>, qc: QueryClient) {
   const [pending, setPending] = useState(false);
 
-  async function onClick() {
+  async function onLogout() {
     setPending(true);
     try {
       await logout();
@@ -28,15 +25,13 @@ export function LogoutButton({ variant = "button" }: { variant?: "button" | "ico
     }
   }
 
-  if (variant === "icon") {
-    return (
-      <IconButton label="Keluar dari perangkat ini" variant="outline" onClick={onClick} disabled={pending}>
-        <LogOut className="size-4" aria-hidden />
-      </IconButton>
-    );
-  }
+  return { pending, onLogout };
+}
+
+export function LogoutButton() {
+  const { pending, onLogout } = useLogout(useRouter(), useQueryClient());
   return (
-    <Button variant="secondary" className="w-full" onClick={onClick} disabled={pending}>
+    <Button variant="secondary" className="w-full" onClick={onLogout} disabled={pending}>
       <LogOut className="size-4" aria-hidden />
       {pending ? "Keluar…" : "Keluar dari perangkat ini"}
     </Button>

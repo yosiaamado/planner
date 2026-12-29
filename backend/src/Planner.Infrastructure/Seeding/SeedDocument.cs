@@ -53,7 +53,7 @@ public sealed record SeedSettings(
     string? DailyExpensePlatform = null,
     string? DailyIncomePlatform = null);
 
-public sealed record SeedPlatform(string? Name, string? Jenis, List<string>? Aliases, bool? IsActive, int? SortOrder, string? Warna, string? Catatan);
+public sealed record SeedPlatform(string? Name, string? Jenis, List<string>? Aliases, bool? IsActive, int? SortOrder, string? Warna, string? Catatan, int? TanggalJatuhTempo = null);
 
 public sealed record SeedRepayment(string? Bulan, long Nominal);
 

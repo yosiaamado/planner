@@ -4,10 +4,12 @@ import * as Popover from "@radix-ui/react-popover";
 import { Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { TransactionFormSheet } from "@/components/transactions/transaction-form-sheet";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeError } from "@/lib/api/errors";
-import { type NotificationItem, useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications, useUnreadCount } from "@/lib/api/notifications";
+import { type NotificationItem, type OverdueBill, useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications, useUnreadCount } from "@/lib/api/notifications";
+import { formatRupiah } from "@/lib/format";
 import { formatDateShort, todayJakarta } from "@/lib/month";
 import { cn } from "@/lib/utils";
 
@@ -30,8 +32,13 @@ export function NotificationBell() {
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
   const unread = count.data?.belumDibaca ?? 0;
-  const badge = unread > 9 ? "9+" : String(unread);
+  const lateCount = count.data?.terlambat ?? 0;
+  const total = unread + lateCount;
+  const badge = total > 9 ? "9+" : String(total);
+  const label = ["Notifikasi", unread > 0 ? `${unread} belum dibaca` : null, lateCount > 0 ? `${lateCount} tagihan lewat jatuh tempo` : null].filter(Boolean).join(", ");
   const items = list.data?.items ?? [];
+  const late = list.data?.terlambat ?? [];
+  const [paying, setPaying] = useState<OverdueBill | null>(null);
 
   function onItem(n: NotificationItem) {
     if (!n.dibaca) markRead.mutate(n.id);
@@ -42,15 +49,16 @@ export function NotificationBell() {
   }
 
   return (
+    <>
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : "Notifikasi"}
+          aria-label={label}
           className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border-strong text-muted transition-colors hover:bg-surface-2 hover:text-text"
         >
           <Bell className="size-5" aria-hidden />
-          {unread > 0 ? (
+          {total > 0 ? (
             <span
               data-testid="notif-badge"
               aria-hidden
@@ -90,9 +98,39 @@ export function NotificationBell() {
                   Coba lagi
                 </Button>
               </div>
-            ) : items.length === 0 ? (
+            ) : items.length + late.length === 0 ? (
               <p className="p-6 text-center text-sm text-muted">Belum ada notifikasi</p>
             ) : (
+              <>
+              {late.length > 0 ? (
+                <section aria-labelledby="terlambat-title" className="border-b border-border py-2">
+                  <h3 id="terlambat-title" className="px-4 pb-1 pt-1 text-xs font-semibold text-danger">
+                    Lewat jatuh tempo
+                  </h3>
+                  <ul>
+                    {late.map((b) => (
+                      <li key={b.platformId + b.bulan}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            setPaying(b);
+                          }}
+                          className="flex min-h-11 w-full items-start justify-between gap-3 px-4 py-2 text-left transition-colors hover:bg-surface-2"
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold">{b.platformName}</span>
+                            <span className="block text-sm text-muted">
+                              Jatuh tempo {formatDateShort(b.jatuhTempo)}. Ketuk untuk catat bayar.
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-sm font-semibold tabular-nums">{formatRupiah(b.sisa)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
               <ul className="divide-y divide-border">
                 {items.map((n) => (
                   <li key={n.id}>
@@ -114,10 +152,18 @@ export function NotificationBell() {
                   </li>
                 ))}
               </ul>
+              </>
             )}
           </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+    <TransactionFormSheet
+      key={paying ? paying.platformId + paying.bulan : "none"}
+      open={paying !== null}
+      onOpenChange={(o) => !o && setPaying(null)}
+      initial={paying ? { platformId: paying.platformId, nominal: paying.sisa, bulanAnggaran: paying.bulan } : undefined}
+    />
+    </>
   );
 }

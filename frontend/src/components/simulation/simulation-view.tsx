@@ -1,7 +1,7 @@
 "use client";
 
 import { Calculator, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { ApplySheet } from "./apply-sheet";
 import { BreakEvenCard } from "./break-even-card";
 import { SavedScenarios } from "./saved-scenarios";
-import { draftToInput, findThr, inputToDraft, newDraft, type Draft } from "./scenario-draft";
+import { draftToInput, findThr, inputToDraft, isUntouched, newDraft, type Draft } from "./scenario-draft";
 import { SimulationGuide } from "./simulation-guide";
 import { ScenarioForm } from "./scenario-form";
 import { ScenarioResults } from "./scenario-results";
@@ -38,6 +38,8 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
   const [ran, setRan] = useState<Ran | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [applyIndex, setApplyIndex] = useState<number | null>(null);
+
+  const form = useRef<HTMLDivElement>(null);
 
   const settings = useSettings();
   const platformsQ = usePlatforms(false);
@@ -98,7 +100,16 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
   }
 
   function loadSaved(s: SavedScenario) {
-    add(inputToDraft(s.input, s.nama, drafts.length, currentMonth, thrId));
+    const loaded = inputToDraft(s.input, s.nama, drafts.length, currentMonth, thrId);
+    // A page that was just opened holds one blank scenario; take its place instead of sitting next to it.
+    if (drafts.length === 1 && isUntouched(drafts[0], currentMonth)) {
+      setDrafts([loaded]);
+      setActiveId(loaded.id);
+    } else {
+      add(loaded);
+    }
+    toast.success(`${s.nama} dimuat. Tekan Hitung simulasi untuk melihat hasilnya.`);
+    form.current?.scrollIntoView?.({ block: "start" });
   }
 
   const buffer = settings.data?.bufferMinimum;
@@ -116,6 +127,7 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
 
       <SavedScenarios canLoad={!atLimit} onLoad={loadSaved} />
 
+      <div ref={form} className="scroll-mt-24">
       <Card aria-label="Skenario" index={0}>
         <div className="flex flex-wrap items-center gap-2">
           <div role="tablist" aria-label="Skenario" className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-3xl border border-border bg-surface-2 p-1 sm:w-fit sm:flex-none">
@@ -185,6 +197,7 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
           </p>
         ) : null}
       </Card>
+      </div>
 
       {ran && buffer !== undefined ? (
         <div className={cn("space-y-3 transition-opacity duration-150 lg:space-y-4", run.isPending && "opacity-60")}>

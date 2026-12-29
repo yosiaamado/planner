@@ -5,11 +5,35 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
 import { renderWithClient } from "@/test/render";
+import { PlatformFormSheet } from "./platform-form-sheet";
 import { PlatformList } from "./platform-list";
 
 beforeEach(() => resetMockState());
 
 describe("PlatformList", () => {
+  it("saves a due day for a bill platform and removes it when emptied", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(http.put("*/api/platforms/:id", async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json(platform);
+    }));
+    const platform = { id: "p-x", name: "Kredivo", jenis: "cicilan_utang" as const, aliases: [], isActive: true, sortOrder: 1, warna: null, catatan: null, hasData: true, recentUseCount: 0, tanggalJatuhTempo: 5 };
+    const user = userEvent.setup();
+    const { unmount } = renderWithClient(<PlatformFormSheet open onOpenChange={() => {}} platform={platform} />);
+    const field = await screen.findByLabelText("Tanggal jatuh tempo (opsional)");
+    expect(field).toHaveValue("5");
+    await user.clear(field);
+    await user.type(field, "45");
+    expect(field).toHaveValue("4");
+    await user.click(screen.getByRole("button", { name: "Simpan" }));
+    await waitFor(() => expect(bodies.at(-1)).toMatchObject({ tanggalJatuhTempo: 4 }));
+    unmount();
+    renderWithClient(<PlatformFormSheet open onOpenChange={() => {}} platform={platform} />);
+    await user.clear(await screen.findByLabelText("Tanggal jatuh tempo (opsional)"));
+    await user.click(screen.getByRole("button", { name: "Simpan" }));
+    await waitFor(() => expect(bodies.at(-1)).toMatchObject({ tanggalJatuhTempo: 0 }));
+  });
+
   it("groups by jenis and hides archived platforms until toggled", async () => {
     const user = userEvent.setup();
     renderWithClient(<PlatformList />);

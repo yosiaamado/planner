@@ -133,6 +133,20 @@ function Row({ label, value, danger }: { label: string; value: string; danger?: 
 
 type Month = ScenarioResult["months"][number];
 
+function newInstalments(m: Month): number {
+  return m.lines.reduce((sum, l) => (l.source === "scenario" && l.jenis === "cicilan_utang" ? sum + l.nominal : sum), 0);
+}
+
+function InstalmentCell({ month }: { month: Month }) {
+  const added = newInstalments(month);
+  return (
+    <>
+      <Money value={month.byJenis.cicilan_utang} />
+      {added > 0 ? <span className="block text-xs text-muted">termasuk {formatRupiah(added)} baru</span> : null}
+    </>
+  );
+}
+
 export function ScenarioResults({
   results,
   names,
@@ -161,7 +175,7 @@ export function ScenarioResults({
     { id: "p1", header: "Pemasukan", align: "right", cell: (m) => <Money value={m.byJenis.pemasukan} /> },
     { id: "p2", header: "Pemasukan tambahan", align: "right", cell: (m) => <Money value={m.byJenis.pemasukan_tambahan} /> },
     { id: "k1", header: "Pengeluaran rutin", align: "right", cell: (m) => <Money value={m.byJenis.pengeluaran_rutin} /> },
-    { id: "k2", header: "Cicilan utang", align: "right", cell: (m) => <Money value={m.byJenis.cicilan_utang} /> },
+    { id: "k2", header: "Cicilan utang", align: "right", cell: (m) => <InstalmentCell month={m} /> },
     { id: "saldo", header: "Saldo akhir", align: "right", highlight: true, cell: (m) => <Money value={m.saldo} className="font-semibold" /> },
     { id: "status", header: "Status", cell: (m) => <MonthStatusBadge status={m.status} />, desktopOnly: true },
   ];
@@ -188,6 +202,7 @@ export function ScenarioResults({
         <CardHeader
           title="Tabel saldo per bulan"
           titleId="bulanan-title"
+          description={results[index].loans.length > 0 ? "Cicilan utang sudah termasuk cicilan pinjaman baru di skenario ini." : "Skenario ini tanpa pinjaman baru, jadi cicilan utang hanya yang sudah ada di Rencana."}
           action={
             results.length > 1 ? (
               <div className="w-40 shrink-0 sm:w-60">

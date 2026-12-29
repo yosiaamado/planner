@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DueDayField } from "@/components/ui/due-day-field";
 import { Field, Input } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
@@ -38,6 +39,8 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
   const [aliases, setAliases] = useState(platform?.aliases.join(", ") ?? "");
   const [warna, setWarna] = useState<string | null>(platform?.warna ?? null);
   const [catatan, setCatatan] = useState(platform?.catatan ?? "");
+  const [dueDay, setDueDay] = useState<number | null>(platform?.tanggalJatuhTempo ?? null);
+  const isBill = jenis === "cicilan_utang" || jenis === "pengeluaran_rutin";
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -71,6 +74,7 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
         aliases: parseAliases(aliases),
         warna,
         catatan: catatan.trim() || null,
+        ...(isBill && dueDay !== (platform?.tanggalJatuhTempo ?? null) ? { tanggalJatuhTempo: dueDay ?? 0 } : {}),
         ...(platform ? { sortOrder: platform.sortOrder } : {}),
       },
       {
@@ -129,6 +133,8 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
           <Select {...p} value={jenis} onValueChange={(v) => setJenis(v as Jenis)} options={JENIS_ORDER.map((j) => ({ value: j, label: JENIS_LABEL[j] }))} />
         )}
       </Field>
+
+      {isBill ? <DueDayField value={dueDay} onChange={setDueDay} hint="Muncul di notifikasi kalau lewat tanggal ini dan tagihannya belum lunas." /> : null}
 
       <Field label="Alias (opsional)" error={errors.aliases} hint="Pisahkan dengan koma. Dipakai untuk mencocokkan nama di data lama.">
         {(p) => <Input {...p} autoComplete="off" value={aliases} onChange={(e) => setAliases(e.target.value)} />}

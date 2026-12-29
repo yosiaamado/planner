@@ -1,3 +1,4 @@
+using Planner.Application.Bills;
 using Planner.Application.Export;
 using Planner.Domain.Entities;
 
@@ -5,9 +6,9 @@ namespace Planner.Application.Notifications;
 
 public sealed record NotificationDto(Guid Id, string Tipe, string Judul, string Pesan, string? Link, bool Dibaca, DateTimeOffset Dibuat);
 
-public sealed record NotificationListDto(IReadOnlyList<NotificationDto> Items, int BelumDibaca);
+public sealed record NotificationListDto(IReadOnlyList<NotificationDto> Items, int BelumDibaca, IReadOnlyList<OverdueBillDto> Terlambat);
 
-public sealed record UnreadCountDto(int BelumDibaca);
+public sealed record UnreadCountDto(int BelumDibaca, int Terlambat);
 
 public sealed record NotificationDraft(Guid UserId, NotificationTipe Tipe, string Judul, string Pesan, Guid? JoinPlanId);
 

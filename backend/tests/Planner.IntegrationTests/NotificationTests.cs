@@ -51,6 +51,37 @@ public sealed class NotificationTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task LateBills_AreListedFromTheDayAfterTheirDueDay_UntilPaid()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        var paylater = seed.PlatformIds["Paylater A"];
+        async Task<List<JsonElement>> LateAsync(int year, int month, int day)
+        {
+            _factory.Clock.Set(new DateTimeOffset(year, month, day, 9, 0, 0, TimeSpan.FromHours(7)));
+            var list = (await (await seed.Client.GetAsync("/api/notifications")).ReadJsonAsync()).GetProperty("terlambat").EnumerateArray().ToList();
+            var count = await (await seed.Client.GetAsync("/api/notifications/unread-count")).ReadJsonAsync();
+            count.GetProperty("terlambat").GetInt32().Should().Be(list.Count);
+            count.GetProperty("belumDibaca").GetInt32().Should().Be(0);
+            return list;
+        }
+
+        (await LateAsync(2026, 12, 20)).Should().BeEmpty("no platform has a due day yet");
+        (await seed.Client.PutAsync($"/api/platforms/{paylater}", new { name = "Paylater A", jenis = "cicilan_utang", tanggalJatuhTempo = 10 })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await LateAsync(2026, 12, 10)).Should().BeEmpty("the due day itself is not late");
+        var late = (await LateAsync(2026, 12, 11)).Should().ContainSingle().Subject;
+        late.GetProperty("platformName").GetString().Should().Be("Paylater A");
+        late.GetProperty("bulan").GetString().Should().Be("2026-12");
+        late.GetProperty("jatuhTempo").GetString().Should().Be("2026-12-10");
+        late.GetProperty("sisa").GetInt64().Should().BePositive();
+
+        // After payday January runs, but December's bill is still late and January's is not due yet.
+        (await LateAsync(2026, 12, 29)).Should().ContainSingle().Which.GetProperty("bulan").GetString().Should().Be("2026-12");
+        (await seed.Client.PostAsync("/api/bills/mark-paid", new { platformId = paylater, bulan = "2026-12" })).IsSuccessStatusCode.Should().BeTrue();
+        (await LateAsync(2026, 12, 29)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Notifications_FanOut_PerEvent()
     {
         var ani = await UserWithSaldoAsync("Ani");

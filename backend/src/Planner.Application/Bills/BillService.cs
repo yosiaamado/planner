@@ -5,6 +5,7 @@ using Planner.Application.Daily;
 using Planner.Application.Loans;
 using Planner.Application.Platforms;
 using Planner.Domain.Bills;
+using Planner.Domain.Calculation;
 using Planner.Domain.Common;
 using Planner.Domain.Entities;
 
@@ -31,6 +32,26 @@ public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser 
         return start is null || previous < start
             ? []
             : (await LoadItemsAsync(previous, null, ct)).Where(b => b.Status is BillStatus.BelumBayar or BillStatus.Sebagian).ToList();
+    }
+
+    /// <summary>Open bills whose due day has passed, for active platforms that have one. The due day itself is not late yet.</summary>
+    public async Task<IReadOnlyList<OverdueBillDto>> GetOverdueAsync(CancellationToken ct)
+    {
+        var dueDays = await db.Platforms.AsNoTracking()
+            .Where(p => p.IsActive && p.TanggalJatuhTempo != null)
+            .ToDictionaryAsync(p => p.Id, p => p.TanggalJatuhTempo!.Value, ct);
+        if (dueDays.Count == 0)
+        {
+            return [];
+        }
+
+        var current = await cycle.CurrentMonthAsync(ct);
+        return (await GetArrearsAsync(current, ct)).Concat(await LoadItemsAsync(current, null, ct))
+            .Where(b => b.Status is BillStatus.BelumBayar or BillStatus.Sebagian && dueDays.ContainsKey(b.PlatformId))
+            .Select(b => new OverdueBillDto(b.PlatformId, b.PlatformName, b.Bulan, StatusRencanaCalculator.DueDate(b.Bulan, dueDays[b.PlatformId]), b.Sisa))
+            .Where(b => b.JatuhTempo < clock.Today)
+            .OrderBy(b => b.JatuhTempo)
+            .ToList();
     }
 
     public async Task<BillItemDto?> GetItemAsync(Guid platformId, YearMonth bulan, CancellationToken ct) =>

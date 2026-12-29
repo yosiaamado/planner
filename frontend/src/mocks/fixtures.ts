@@ -21,7 +21,7 @@ export const settings: Settings = {
 };
 
 function platform(id: string, name: string, jenis: Jenis, sortOrder: number, recentUseCount = 0): Platform {
-  return { id, name, jenis, aliases: [], isActive: true, sortOrder, warna: null, catatan: null, hasData: true, recentUseCount };
+  return { id, name, jenis, aliases: [], isActive: true, sortOrder, warna: null, catatan: null, hasData: true, recentUseCount, tanggalJatuhTempo: null };
 }
 
 export const platforms: Platform[] = [

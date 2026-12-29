@@ -75,6 +75,7 @@ export function LoanDetail({ id }: { id: string }) {
   }
 
   const loan = q.data;
+  const dueDay = platforms.data?.find((p) => p.id === loan.platformCicilanId)?.tanggalJatuhTempo;
   const name = (pid: string) => platforms.data?.find((p) => p.id === pid)?.name ?? "—";
 
   return (
@@ -109,6 +110,7 @@ export function LoanDetail({ id }: { id: string }) {
           <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-muted">Platform pencairan</dt><dd className="font-medium">{name(loan.platformCairId)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">Platform cicilan</dt><dd className="font-medium">{name(loan.platformCicilanId)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Jatuh tempo</dt><dd className="font-medium">{dueDay ? `Tanggal ${dueDay} tiap bulan` : "Belum diatur"}</dd></div>
             {loan.catatan ? <div className="flex justify-between gap-3"><dt className="text-muted">Catatan</dt><dd className="text-right">{loan.catatan}</dd></div> : null}
           </dl>
         </Card>

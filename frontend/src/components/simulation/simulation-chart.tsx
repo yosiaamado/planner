@@ -10,6 +10,21 @@ import { ScenarioSwatch, scenarioStyle } from "./scenario-style";
 
 const STEP = 5_000_000;
 
+/** The figures are balances, so say so: a scenario is often named after a lender and its name alone reads like that lender's bill. */
+export function SaldoTooltip({ bulan, rows, compare }: { bulan: string; rows: { index: number; name: string; saldo: number }[]; compare: boolean }) {
+  return (
+    <div className="space-y-1.5 rounded-2xl bg-tooltip px-4 py-3 text-xs text-tooltip-fg shadow-xl">
+      <p className="font-medium text-tooltip-fg/70">{compare ? `Saldo ${formatMonth(bulan)}` : formatMonth(bulan)}</p>
+      {rows.map((r) => (
+        <p key={r.index} className="flex justify-between gap-6 tabular-nums">
+          <span className="text-tooltip-fg/70">{compare ? r.name : "Saldo"}</span>
+          <span className="font-semibold">{formatRupiah(r.saldo)}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export default function SimulationChart({ results, names, buffer }: { results: ScenarioResult[]; names: string[]; buffer: number }) {
   const reduced = useReducedMotion();
   const months = [...new Set(results.flatMap((r) => r.months.map((m) => m.bulan)))].sort();
@@ -52,20 +67,11 @@ export default function SimulationChart({ results, names, buffer }: { results: S
               content={({ active, payload }) => {
                 const p = active ? (payload?.[0]?.payload as Record<string, string | number | undefined> | undefined) : undefined;
                 if (!p) return null;
-                return (
-                  <div className="space-y-1.5 rounded-2xl bg-tooltip px-4 py-3 text-xs text-tooltip-fg shadow-xl">
-                    <p className="font-medium text-tooltip-fg/70">{formatMonth(String(p.bulan))}</p>
-                    {results.map((_, i) => {
-                      const v = p[`s${i}`];
-                      return typeof v === "number" ? (
-                        <p key={i} className="flex justify-between gap-6 tabular-nums">
-                          <span className="text-tooltip-fg/70">{names[i]}</span>
-                          <span className="font-semibold">{formatRupiah(v)}</span>
-                        </p>
-                      ) : null;
-                    })}
-                  </div>
-                );
+                const rows = results.flatMap((_, i) => {
+                  const saldo = p[`s${i}`];
+                  return typeof saldo === "number" ? [{ index: i, name: names[i], saldo }] : [];
+                });
+                return <SaldoTooltip bulan={String(p.bulan)} rows={rows} compare={results.length > 1} />;
               }}
             />
             {results.map((_, i) => (

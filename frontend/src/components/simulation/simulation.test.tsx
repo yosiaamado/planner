@@ -178,6 +178,57 @@ describe("SimulationView", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("says how much of a month's instalments comes from the new loan", async () => {
+    const base = result();
+    const months = base.months.map((m, i) =>
+      i === 1
+        ? { ...m, byJenis: { ...m.byJenis, cicilan_utang: 3500000 }, lines: [
+            { label: "Kredivo", jenis: "cicilan_utang" as const, nominal: 2000000, source: "platform" as const },
+            { label: "Pinjaman baru", jenis: "cicilan_utang" as const, nominal: 1500000, source: "scenario" as const },
+          ] }
+        : m,
+    );
+    server.use(http.post("*/api/simulations/run", () => HttpResponse.json({ results: [result({ months })] })));
+    const { user } = setup();
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
+    expect((await screen.findAllByText("termasuk Rp1.500.000 baru")).length).toBeGreaterThan(0);
+  });
+
+  it.each(["institusi", "skala", "pribadi"] as const)("saves a %s scenario and loads it back into the form", async (kind) => {
+    const { user, unmount } = setup();
+    await ready();
+    await user.clear(screen.getByLabelText("Nama skenario"));
+    await user.type(screen.getByLabelText("Nama skenario"), "SpayLater");
+    if (kind === "skala") {
+      await fillScale(user, "6000000");
+    } else if (kind === "institusi") {
+      await chooseOption(user, screen.getByLabelText("Pinjaman baru"), /bank|aplikasi|institusi/i);
+      await user.type(screen.getByLabelText("Pokok"), "6000000");
+      await user.type(screen.getByLabelText("Uang cair"), "5940000");
+      await user.type(screen.getByLabelText("Cicilan per bulan"), "725150");
+    } else {
+      await chooseOption(user, screen.getByLabelText("Pinjaman baru"), /teman|orang|pribadi/i);
+      await user.type(screen.getByLabelText("Jumlah diterima"), "6000000");
+      await user.type(screen.getByLabelText("Total dikembalikan"), "6000000");
+    }
+    const kindText = screen.getByLabelText("Pinjaman baru").textContent;
+    await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
+    await user.click(await screen.findByRole("button", { name: "Simpan SpayLater" }));
+    await screen.findByRole("button", { name: "Muat SpayLater" });
+    unmount();
+
+    renderWithClient(<SimulationView />);
+    await ready();
+    await user.click(await screen.findByRole("button", { name: "Muat SpayLater" }));
+    // The blank scenario of a fresh page is replaced; a second load is added next to the first.
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["SpayLater"]);
+    expect(screen.getByLabelText("Pinjaman baru")).toHaveTextContent(kindText ?? "");
+    expect(screen.getAllByDisplayValue("6.000.000").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Muat SpayLater" }));
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+  });
+
   it("marks results as outdated once inputs change", async () => {
     server.use(http.post("*/api/simulations/run", () => HttpResponse.json({ results: [result({ loans: [] })] })));
     const { user } = setup();
@@ -188,14 +239,28 @@ describe("SimulationView", () => {
     expect(await screen.findByText(/Isian berubah sejak hitungan terakhir/)).toBeInTheDocument();
   });
 
-  it("computes the break-even point from the server", async () => {
+  it("compares two offers and says where the cheapest one changes", async () => {
     const { user } = setup();
     await user.type(screen.getByLabelText("Uang cair A"), "12000000");
     await user.type(screen.getByLabelText("Cicilan A per bulan"), "1500000");
     await user.type(screen.getByLabelText("Uang cair B"), "18000000");
     await user.type(screen.getByLabelText("Cicilan B per bulan"), "2000000");
     await user.click(screen.getByRole("button", { name: "Bandingkan" }));
-    expect(await screen.findByText(/Titik impas 12 bulan: di bawah itu B lebih murah, di atas itu A lebih murah/)).toBeInTheDocument();
-    expect(screen.getByText(/Kedua penawaran sama mahal/)).toBeInTheDocument();
+    expect(await screen.findByText("Semua penawaran sama biayanya.")).toBeInTheDocument();
+    expect(screen.getByText("1 sampai 11 bulan: B paling murah")).toBeInTheDocument();
+    expect(screen.getByText("13 bulan atau lebih: A paling murah")).toBeInTheDocument();
+
+    // A third offer is optional: its form only appears on request and can be removed again.
+    expect(screen.queryByRole("group", { name: "Penawaran C" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Tambah penawaran" }));
+    await user.click(screen.getByRole("button", { name: "Bandingkan" }));
+    expect(screen.getByText("Isi uang cair dan cicilan untuk semua penawaran.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Uang cair C"), "18000000");
+    await user.type(screen.getByLabelText("Cicilan C per bulan"), "1900000");
+    await user.click(screen.getByRole("button", { name: "Bandingkan" }));
+    expect(await screen.findByText("Penawaran C paling murah, hemat Rp1.200.000 dari pilihan berikutnya.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hapus penawaran C" }));
+    expect(screen.queryByRole("group", { name: "Penawaran C" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/paling murah, hemat/)).not.toBeInTheDocument();
   });
 });

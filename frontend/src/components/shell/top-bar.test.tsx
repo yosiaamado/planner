@@ -29,16 +29,28 @@ describe("TopBar", () => {
       }),
     );
     renderWithClient(<TopBar />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Keluar dari perangkat ini" }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Profil" }));
+    await user.click(screen.getByRole("button", { name: "Keluar dari perangkat ini" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
     expect(called).toBe(true);
   });
 
-  it("keeps theme and logout out of the phone-width bar so it cannot overflow sideways", () => {
+  it("shows the account email and changes the password from the profile menu", async () => {
+    server.use(http.get("*/api/auth/me", () => HttpResponse.json({ user: { id: "u-1", email: "ani@example.com", name: "Ani" }, sessionId: "s" })));
+    const user = userEvent.setup();
+    renderWithClient(<TopBar />);
+    await user.click(screen.getByRole("button", { name: "Profil" }));
+    expect(await screen.findByText("ani@example.com")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ganti password" }));
+    expect(await screen.findByRole("dialog", { name: "Ganti password" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Password saat ini")).toBeInTheDocument();
+  });
+
+  it("keeps the theme switch out of the phone-width bar so it cannot overflow sideways", () => {
     renderWithClient(<TopBar />);
     const hidden = screen.getAllByTestId("topbar-secondary");
-    expect(hidden).toHaveLength(2);
+    expect(hidden).toHaveLength(1);
     for (const el of hidden) expect(el).toHaveClass("hidden");
-    expect(hidden[1]).toContainElement(screen.getByRole("button", { name: "Keluar dari perangkat ini" }));
   });
 });

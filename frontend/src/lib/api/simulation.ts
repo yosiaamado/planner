@@ -46,8 +46,6 @@ export type MinimalPrincipalResult =
   | { found: true; pokok: number; cair: number; cicilan: number; saldoTerendah: { bulan: Month; saldo: number }; checked: number }
   | { found: false; pokok: null; cair: null; cicilan: null; saldoTerendah: null; checked: number };
 
-export type BreakEvenResult = { breakEvenMonths: number | null; costA: number; costB: number; cheaper: "a" | "b" | "sama" };
-
 export type SavedScenario = {
   id: string;
   nama: string;
@@ -77,13 +75,6 @@ export function useMinimalPrincipal() {
   return useMutation({
     mutationFn: (body: { scenario: ScenarioInput; loanIndex: number; step: number; maxPokok: number }) =>
       apiFetch<MinimalPrincipalResult>("/api/simulations/minimal-principal", { method: "POST", json: body }),
-  });
-}
-
-export function useBreakEven() {
-  return useMutation({
-    mutationFn: (body: { a: { cair: number; cicilan: number }; b: { cair: number; cicilan: number }; tenorBulan: number }) =>
-      apiFetch<BreakEvenResult>("/api/simulations/break-even", { method: "POST", json: body }),
   });
 }
 

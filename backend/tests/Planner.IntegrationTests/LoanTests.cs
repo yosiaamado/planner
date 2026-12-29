@@ -373,6 +373,34 @@ public sealed class LoanTests : IClassFixture<ApiFixture>
         unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task DueDay_IsKeptOnTheInstalmentPlatform_AndOnlyChangesWhenSent()
+    {
+        var s = await NewSetupAsync();
+        async Task<int?> DueAsync()
+        {
+            var platforms = await (await s.Client.GetAsync("/api/platforms")).ReadJsonAsync();
+            var due = platforms.EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == s.Cicilan).GetProperty("tanggalJatuhTempo");
+            return due.ValueKind == System.Text.Json.JsonValueKind.Null ? null : due.GetInt32();
+        }
+
+        object Body(int? due) => new
+        {
+            tipe = "pribadi", nama = "Teman", cair = 100, bulanCair = "2026-12", totalKembali = 100,
+            jadwalKembali = new[] { new { bulan = "2027-01", nominal = 100 } }, platformCairId = s.Cair, platformCicilanId = s.Cicilan, status = "aktif", tanggalJatuhTempo = due,
+        };
+
+        var id = await CreateAsync(s, Body(5));
+        (await DueAsync()).Should().Be(5);
+        (await s.Client.PutAsync($"/api/loans/{id}", Body(null))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await DueAsync()).Should().Be(5);
+        (await s.Client.PutAsync($"/api/platforms/{s.Cicilan}", new { name = "Cicilan X", jenis = "cicilan_utang" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await DueAsync()).Should().Be(5);
+        await (await s.Client.PutAsync($"/api/loans/{id}", Body(32))).AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+        (await s.Client.PutAsync($"/api/loans/{id}", Body(0))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await DueAsync()).Should().BeNull();
+    }
+
     [Theory]
     [InlineData("2207-01", "2207-02", "bulanCair")]
     [InlineData("2026-12", "2207-01", "bulanCicilanPertama")]
