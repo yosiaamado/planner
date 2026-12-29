@@ -1,7 +1,7 @@
 "use client";
 
 import { RoundCheck } from "@/components/ui/round-check";
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -17,9 +17,16 @@ import { findThr, type BuildResult, type Draft, type LoanKind } from "./scenario
 
 const KIND_LABEL: Record<LoanKind, string> = {
   none: "Tanpa pinjaman baru",
-  institusi: "Pinjaman institusi (isi manual)",
-  skala: "Skala dari penawaran acuan",
+  institusi: "Pinjaman bank atau aplikasi",
+  skala: "Perkirakan dari penawaran yang ada",
   pribadi: "Pinjaman pribadi",
+};
+
+const KIND_HINT: Record<LoanKind, string> = {
+  none: "Menghitung Rencana Anda apa adanya. Cocok sebagai pembanding.",
+  institusi: "Anda sudah tahu pokok, uang cair, dan cicilannya.",
+  skala: "Anda punya satu penawaran dan ingin mencoba nominal lain dengan bunga yang sama.",
+  pribadi: "Pinjam ke orang, dikembalikan sekaligus di satu bulan.",
 };
 
 type Props = {
@@ -121,10 +128,10 @@ export function ScenarioForm({ draft, onChange, loans, platforms, months, curren
 
   return (
     <div className="space-y-5">
-      <Field label="Nama skenario">{(p) => <Input {...p} value={draft.nama} maxLength={80} onChange={(e) => onChange({ nama: e.target.value })} />}</Field>
+      <Field label="Nama skenario" hint="Bebas, supaya mudah dibedakan di hasil.">{(p) => <Input {...p} value={draft.nama} maxLength={80} onChange={(e) => onChange({ nama: e.target.value })} />}</Field>
 
       <section className="space-y-4" aria-label="Data pinjaman baru">
-        <Field label="Pinjaman baru">
+        <Field label="Pinjaman baru" hint={KIND_HINT[draft.kind]}>
           {(p) => (
             <Select {...p} value={draft.kind} onValueChange={(v) => onChange({ kind: v as LoanKind })} options={(Object.keys(KIND_LABEL) as LoanKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
           )}
@@ -132,8 +139,8 @@ export function ScenarioForm({ draft, onChange, loans, platforms, months, curren
 
         {draft.kind === "skala" ? (
           <div className="space-y-3 rounded-xl bg-surface-2 p-4">
-            <h4 className="text-sm font-semibold">Penawaran acuan</h4>
-            <p className="text-xs text-muted">Uang cair dan cicilan dihitung sebanding dengan pokok yang Anda coba.</p>
+            <h4 className="text-sm font-semibold">Penawaran yang Anda punya</h4>
+            <p className="text-xs text-muted">Salin angkanya dari penawaran itu. Uang cair dan cicilan untuk nominal lain dihitung sebanding.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <MoneyField label="Pokok acuan" value={draft.refPokok} onChange={(refPokok) => onChange({ refPokok })} placeholder="16.000.000" />
               <MoneyField label="Cair acuan" value={draft.refCair} onChange={(refCair) => onChange({ refCair })} placeholder="15.000.000" />
@@ -171,8 +178,14 @@ export function ScenarioForm({ draft, onChange, loans, platforms, months, curren
 
       <details className="group rounded-xl border border-border">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-          <span>Penyesuaian lain</span>
-          <span className="text-xs font-medium text-muted">{adjustments > 0 ? `${adjustments} aktif` : "Opsional"}</span>
+          <span className="min-w-0 py-2">
+            Penyesuaian lain
+            <span className="block text-xs font-normal text-muted">THR, pinjaman lain, atau pemasukan dan pengeluaran sekali.</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted">
+            {adjustments > 0 ? `${adjustments} aktif` : "Opsional"}
+            <ChevronDown className="size-4 text-muted transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+          </span>
         </summary>
         <div className="space-y-6 border-t border-border p-4">
           <label className="flex min-h-11 items-start gap-3 text-sm">

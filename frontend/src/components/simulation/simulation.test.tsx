@@ -40,7 +40,7 @@ function setup() {
 }
 
 async function fillScale(user: ReturnType<typeof userEvent.setup>, pokok?: string) {
-  await chooseOption(user, screen.getByLabelText("Pinjaman baru"), "Skala dari penawaran acuan");
+  await chooseOption(user, screen.getByLabelText("Pinjaman baru"), "Perkirakan dari penawaran yang ada");
   await user.type(screen.getByLabelText("Pokok acuan"), "16000000");
   await user.type(screen.getByLabelText("Cair acuan"), "15000000");
   await user.type(screen.getByLabelText("Cicilan acuan"), "1500000");
@@ -127,7 +127,7 @@ describe("SimulationView", () => {
       }),
     );
     const { user } = setup();
-    await chooseOption(user, screen.getByLabelText("Pinjaman baru"), "Pinjaman institusi (isi manual)");
+    await chooseOption(user, screen.getByLabelText("Pinjaman baru"), "Pinjaman bank atau aplikasi");
     await ready();
     await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Isi pokok pinjaman.");
@@ -194,8 +194,8 @@ describe("SimulationView", () => {
     await user.type(screen.getByLabelText("Cicilan A per bulan"), "1500000");
     await user.type(screen.getByLabelText("Uang cair B"), "18000000");
     await user.type(screen.getByLabelText("Cicilan B per bulan"), "2000000");
-    await user.click(screen.getByRole("button", { name: "Hitung titik impas" }));
-    expect(await screen.findByText("12 bulan")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Bandingkan" }));
+    expect(await screen.findByText(/Titik impas 12 bulan: di bawah itu B lebih murah, di atas itu A lebih murah/)).toBeInTheDocument();
     expect(screen.getByText(/Kedua penawaran sama mahal/)).toBeInTheDocument();
   });
 });

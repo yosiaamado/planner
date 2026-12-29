@@ -16,6 +16,7 @@ import { ApplySheet } from "./apply-sheet";
 import { BreakEvenCard } from "./break-even-card";
 import { SavedScenarios } from "./saved-scenarios";
 import { draftToInput, findThr, inputToDraft, newDraft, type Draft } from "./scenario-draft";
+import { SimulationGuide } from "./simulation-guide";
 import { ScenarioForm } from "./scenario-form";
 import { ScenarioResults } from "./scenario-results";
 
@@ -103,6 +104,8 @@ export function SimulationView() {
         title="Simulasi"
         description={`Coba sampai ${MAX_SCENARIOS} skenario pinjaman berdampingan dan lihat dampaknya pada saldo tiap bulan.`}
       />
+
+      <SimulationGuide buffer={buffer} />
 
       <SavedScenarios canLoad={!atLimit} onLoad={loadSaved} />
 

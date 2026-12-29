@@ -13,12 +13,22 @@ type Offer = { cair: number | null; cicilan: number | null };
 
 function OfferInputs({ title, offer, onChange }: { title: string; offer: Offer; onChange: (o: Offer) => void }) {
   return (
-    <fieldset className="space-y-3 rounded-2xl bg-surface-2 p-4">
-      <legend className="px-1 text-sm font-semibold">{title}</legend>
+    <div role="group" aria-label={`Penawaran ${title}`} className="space-y-3 rounded-2xl border border-border p-4">
+      <h3 className="text-sm font-semibold">Penawaran {title}</h3>
       <MoneyField label={`Uang cair ${title}`} value={offer.cair} onChange={(cair) => onChange({ ...offer, cair })} />
       <MoneyField label={`Cicilan ${title} per bulan`} value={offer.cicilan} onChange={(cicilan) => onChange({ ...offer, cicilan })} />
-    </fieldset>
+    </div>
   );
+}
+
+type Asked = { a: { cair: number; cicilan: number }; b: { cair: number; cicilan: number } };
+
+function breakEvenText(months: number | null, { a, b }: Asked): string {
+  if (months === null) return "Cicilan keduanya sama, jadi selisih biayanya tetap di tenor berapa pun.";
+  const [longer, shorter] = a.cicilan < b.cicilan ? ["A", "B"] : ["B", "A"];
+  if (months <= 0) return `Penawaran ${longer} lebih murah di tenor berapa pun.`;
+  const at = `${months.toLocaleString("id-ID", { maximumFractionDigits: 2 })} bulan`;
+  return `Titik impas ${at}: di bawah itu ${shorter} lebih murah, di atas itu ${longer} lebih murah.`;
 }
 
 export function BreakEvenCard() {
@@ -28,6 +38,8 @@ export function BreakEvenCard() {
   const [error, setError] = useState<string | null>(null);
   const mutation = useBreakEven();
   const r = mutation.data;
+  // The figures that were submitted, so editing the form does not reword an older result.
+  const asked = mutation.variables;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,18 +53,18 @@ export function BreakEvenCard() {
 
   return (
     <Card aria-labelledby="impas-title">
-      <CardHeader title="Titik impas dua penawaran" titleId="impas-title" eyebrow="Pada tenor berapa dua penawaran sama mahal. Cocok untuk membandingkan uang cair lebih besar dengan cicilan lebih besar." />
+      <CardHeader title="Bandingkan dua penawaran" titleId="impas-title" description="Punya dua tawaran pinjaman dan bingung mana yang lebih murah? Isi keduanya untuk melihat total biayanya, dan di tenor berapa bulan pilihan termurahnya berganti. Kartu ini tidak terkait skenario di atas." />
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-4 md:grid-cols-2">
           <OfferInputs title="A" offer={a} onChange={setA} />
           <OfferInputs title="B" offer={b} onChange={setB} />
         </div>
         <div className="max-w-40">
-          <IntField label="Tenor (bulan)" value={tenor} onChange={setTenor} />
+          <IntField label="Tenor (bulan)" value={tenor} onChange={setTenor} hint="Sama untuk keduanya." />
         </div>
         <Button type="submit" disabled={mutation.isPending}>
           <Scale className="size-4" aria-hidden />
-          {mutation.isPending ? "Menghitung…" : "Hitung titik impas"}
+          {mutation.isPending ? "Menghitung…" : "Bandingkan"}
         </Button>
       </form>
       <div aria-live="polite" className="mt-4">
@@ -61,16 +73,13 @@ export function BreakEvenCard() {
             {error ?? describeError(mutation.error)}
           </p>
         ) : null}
-        {r ? (
+        {r && asked ? (
           <div className="space-y-2 rounded-2xl bg-accent-soft p-4 text-accent-text">
-            <p className="text-xs font-semibold uppercase tracking-wider">Titik impas</p>
-            <p className="text-2xl font-semibold tabular-nums">
-              {r.breakEvenMonths === null ? "Tidak ada" : `${r.breakEvenMonths.toLocaleString("id-ID", { maximumFractionDigits: 2 })} bulan`}
+            <p className="text-lg font-semibold">{verdict}</p>
+            <p className="text-sm tabular-nums">
+              Pada tenor {asked.tenorBulan} bulan, biaya A {formatRupiah(r.costA)} dan B {formatRupiah(r.costB)} (total cicilan dikurangi uang cair).
             </p>
-            <p className="text-sm">
-              {r.breakEvenMonths === null ? "Cicilan kedua penawaran sama, jadi selisih biayanya tetap di setiap tenor." : null}
-              Pada tenor {tenor} bulan, total biaya A {formatRupiah(r.costA)} dan B {formatRupiah(r.costB)}. {verdict}
-            </p>
+            <p className="text-sm tabular-nums">{breakEvenText(r.breakEvenMonths, asked)}</p>
           </div>
         ) : null}
       </div>

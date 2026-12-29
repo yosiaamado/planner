@@ -23,7 +23,7 @@ export default function SimulationChart({ results, names, buffer }: { results: S
 
   return (
     <Card aria-labelledby="sim-chart-title" index={1}>
-      <CardHeader title="Saldo per bulan" titleId="sim-chart-title" eyebrow="Setiap garis punya pola berbeda supaya tetap terbaca tanpa warna." />
+      <CardHeader title="Saldo per bulan" titleId="sim-chart-title" description="Garis merah putus-putus adalah saldo nol, titik-titik kuning adalah buffer. Skenario yang aman selalu di atas keduanya." />
       <ul className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
         {results.map((_, i) => (
           <li key={i} className="flex items-center gap-2">

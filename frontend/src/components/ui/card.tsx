@@ -31,12 +31,15 @@ export function CardHeader({
   title,
   titleId,
   eyebrow,
+  description,
   action,
   className,
 }: {
   title: string;
   titleId?: string;
   eyebrow?: string;
+  /** A full sentence that explains the card. Short context (a month, a count) goes in `eyebrow`. */
+  description?: string;
   action?: React.ReactNode;
   className?: string;
 }) {
@@ -47,6 +50,7 @@ export function CardHeader({
         <h2 id={titleId} className="text-base font-semibold tracking-tight">
           {title}
         </h2>
+        {description ? <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p> : null}
       </div>
       {action}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,10 +29,13 @@ export function SavedScenarios({ canLoad, onLoad }: { canLoad: boolean; onLoad: 
   if (q.data.length === 0) return null;
 
   return (
-    <details className="rounded-3xl border border-border bg-surface shadow-card">
+    <details className="group rounded-3xl border border-border bg-surface shadow-card">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
         <span>Skenario tersimpan</span>
-        <span className="text-xs font-medium text-muted">{q.data.length}</span>
+        <span className="flex items-center gap-2 text-xs font-medium text-muted">
+          {q.data.length}
+          <ChevronDown className="size-4 text-muted transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+        </span>
       </summary>
       <ul className="divide-y divide-border border-t border-border">
         {q.data.map((s) => (

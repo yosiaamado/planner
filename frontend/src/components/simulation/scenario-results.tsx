@@ -34,10 +34,12 @@ const STATUS_DELTA = {
   aman: { label: "Aman", tone: "success", trend: "up" },
 } as const;
 
-const GRID_COLS = ["", "xl:grid-cols-3", "", "md:grid-cols-3", "xl:grid-cols-4"];
+const GRID_COLS = ["", "", "md:grid-cols-2", "md:grid-cols-3", "md:grid-cols-2 xl:grid-cols-4"];
 
 type CardProps = {
   index: number;
+  /** The only result: spread it over the full row instead of leaving half of it empty. */
+  alone: boolean;
   best: boolean;
   name: string;
   result: ScenarioResult;
@@ -49,11 +51,11 @@ type CardProps = {
   saving: boolean;
 };
 
-function ResultCard({ index, best, name, result: r, buffer, stale, canApply, onSave, onApply, saving }: CardProps) {
+function ResultCard({ index, alone, best, name, result: r, buffer, stale, canApply, onSave, onApply, saving }: CardProps) {
   const status = statusOf(r.saldoTerendah.saldo, buffer);
   return (
-    <Card as="article" aria-label={`Hasil ${name}`} index={index} className="flex flex-col">
-      <div className="flex items-start justify-between gap-3">
+    <Card as="article" aria-label={`Hasil ${name}`} index={index} className={cn("flex flex-col", alone && "md:grid md:grid-cols-2 md:gap-x-8")}>
+      <div className="col-span-full flex items-start justify-between gap-3">
         <h3 className="flex min-w-0 items-center gap-2 break-words text-base font-semibold">
           <ScenarioSwatch index={index} />
           <span className="min-w-0 break-words">{name}</span>
@@ -75,7 +77,7 @@ function ResultCard({ index, best, name, result: r, buffer, stale, canApply, onS
         caption={formatMonth(r.saldoTerendah.bulan)}
       />
 
-      <dl className="mt-5 space-y-2.5 border-t border-border pt-4 text-sm">
+      <dl className={cn("mt-5 space-y-2.5 border-t border-border pt-4 text-sm", alone && "md:border-t-0 md:pt-0")}>
         {r.loans.map((l) => (
           <div key={l.nama} className="space-y-1 rounded-2xl bg-surface-2 p-3">
             <dt className="font-medium">{l.nama}</dt>
@@ -104,7 +106,7 @@ function ResultCard({ index, best, name, result: r, buffer, stale, canApply, onS
         <Row label={`Saldo ${formatMonth(r.saldoAkhir.bulan)}`} value={formatRupiah(r.saldoAkhir.saldo)} danger={r.saldoAkhir.saldo < 0} />
       </dl>
 
-      <div className="mt-auto flex flex-col gap-2 pt-5 sm:flex-row xl:flex-col">
+      <div className={cn("col-span-full mt-auto flex flex-col gap-2 pt-5 sm:flex-row", !alone && "xl:flex-col")}>
         <Button variant="secondary" onClick={onSave} disabled={saving} aria-label={`Simpan ${name}`}>
           <BookmarkPlus className="size-4" aria-hidden />
           Simpan
@@ -166,12 +168,15 @@ export function ScenarioResults({
 
   return (
     <section aria-labelledby="hasil-title" className="space-y-4">
-      <h2 id="hasil-title" className="px-1 text-lg font-semibold tracking-tight">
-        Hasil simulasi
-      </h2>
-      <div className={cn("grid gap-3 md:grid-cols-2 lg:gap-4", GRID_COLS[Math.min(results.length, 4)])}>
+      <div className="px-1">
+        <h2 id="hasil-title" className="text-lg font-semibold tracking-tight">
+          Hasil simulasi
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">Tekan Simpan kalau skenarionya mau dibuka lagi nanti. Terapkan membuat pinjamannya sungguhan di Rencana.</p>
+      </div>
+      <div className={cn("grid gap-3 lg:gap-4", GRID_COLS[Math.min(results.length, 4)])}>
         {results.map((r, i) => (
-          <ResultCard key={i} index={i} best={results.length > 1 && i === bestIndex} name={names[i]} result={r} buffer={buffer} stale={stale} canApply={canApply[i]} saving={saving} onSave={() => onSave(i)} onApply={() => onApply(i)} />
+          <ResultCard key={i} index={i} alone={results.length === 1} best={results.length > 1 && i === bestIndex} name={names[i]} result={r} buffer={buffer} stale={stale} canApply={canApply[i]} saving={saving} onSave={() => onSave(i)} onApply={() => onApply(i)} />
         ))}
       </div>
 
