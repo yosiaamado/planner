@@ -333,6 +333,40 @@ describe("SimulationView", () => {
       expect(screen.queryByText("Pinjam sekitar Rp6.100.000")).not.toBeInTheDocument();
     });
 
+    it("leaves out unticked extra income, also in the opened scenario", async () => {
+      const search: { scenario: ScenarioInput }[] = [];
+      const runs: ScenarioInput[][] = [];
+      server.use(
+        http.post("*/api/simulations/minimal-principal", async ({ request }) => {
+          search.push((await request.json()) as { scenario: ScenarioInput });
+          return HttpResponse.json({ found: true, pokok: 6100000, cair: 6039000, cicilan: 737236, saldoTerendah: { bulan: "2027-01", saldo: 1596495 }, checked: 62 });
+        }),
+        http.post("*/api/simulations/run", async ({ request }) => {
+          const { scenarios } = (await request.json()) as { scenarios: ScenarioInput[] };
+          runs.push(scenarios);
+          return HttpResponse.json({ results: scenarios.map(() => result()) });
+        }),
+      );
+      const { user } = setup();
+      await ready();
+      const thr = await screen.findByRole("checkbox", { name: "Hitung THR" });
+      expect(thr).toBeChecked();
+      expect(screen.queryByRole("checkbox", { name: /Hitung Cair Pinjaman/ })).not.toBeInTheDocument();
+      await user.click(thr);
+      await ask(user);
+      expect(await screen.findByText("Dihitung tanpa THR.")).toBeInTheDocument();
+      const without = [{ platformId: "p-thr", bulan: "2027-03", nominal: 0 }];
+      expect(search[0].scenario.overrides).toEqual(without);
+      expect(runs[1].map((s) => s.overrides)).toEqual([without, without]);
+
+      await user.click(screen.getByRole("button", { name: "Buka sebagai skenario" }));
+      await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
+      await waitFor(() => expect(runs).toHaveLength(3));
+      expect(runs[2][0].overrides).toEqual(without);
+      await user.click(screen.getByRole("checkbox", { name: "Hitung THR" }));
+      expect(screen.queryByText("Dihitung tanpa THR.")).not.toBeInTheDocument();
+    });
+
     it.each([
       [{ found: true, pokok: 0, cair: 0, cicilan: 0, saldoTerendah: { bulan: "2027-01", saldo: 2000000 }, checked: 1 }, "Tidak perlu pinjam"],
       [{ found: false, pokok: null, cair: null, cicilan: null, saldoTerendah: null, checked: 1001 }, "Satu pinjaman dengan syarat ini tidak menyelesaikannya."],

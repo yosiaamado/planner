@@ -3,6 +3,7 @@ import type { ScenarioInput, ScenarioLoan, ScenarioResult, SavedScenario } from 
 import type { Jenis, Month } from "@/lib/api/types";
 import { addMonths } from "@/lib/month";
 import { settings } from "../fixtures";
+import { state } from "./state";
 import { buildRows, statusOf } from "./summary";
 
 const scenarios: SavedScenario[] = [];
@@ -45,6 +46,11 @@ export function runScenario(input: ScenarioInput): ScenarioResult {
   }
   for (const e of input.extraIncome) add(e.bulan, "pemasukan_tambahan", e.nominal);
   for (const e of input.extraExpense) add(e.bulan, "pengeluaran_rutin", e.nominal);
+  for (const o of input.overrides) {
+    const cell = state.planCells.find((c) => c.platformId === o.platformId && c.bulan === o.bulan);
+    const jenis = state.platforms.find((p) => p.id === o.platformId)?.jenis;
+    if (jenis) add(o.bulan, jenis, o.nominal - (cell ? cell.manual + cell.loan : 0));
+  }
   const resolved = input.loans.map(resolve);
   input.loans.forEach((loan, i) => {
     add(loan.bulanCair, "pemasukan_tambahan", resolved[i].cair);
@@ -56,9 +62,9 @@ export function runScenario(input: ScenarioInput): ScenarioResult {
   const months = rows.map((r) => {
     const d = delta.get(r.bulan);
     const byJenis = {
-      pemasukan: r.byJenis.pemasukan,
+      pemasukan: r.byJenis.pemasukan + (d?.pemasukan ?? 0),
       pemasukan_tambahan: r.byJenis.pemasukan_tambahan + (d?.pemasukan_tambahan ?? 0),
-      biaya_tetap: r.byJenis.biaya_tetap,
+      biaya_tetap: r.byJenis.biaya_tetap + (d?.biaya_tetap ?? 0),
       pengeluaran_rutin: r.byJenis.pengeluaran_rutin + (d?.pengeluaran_rutin ?? 0),
       cicilan_utang: r.byJenis.cicilan_utang + (d?.cicilan_utang ?? 0),
     };

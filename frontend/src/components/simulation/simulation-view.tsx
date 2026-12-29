@@ -15,7 +15,7 @@ import { addMonths } from "@/lib/month";
 import { useCurrentMonth } from "@/lib/use-current-month";
 import { cn } from "@/lib/utils";
 import { ApplySheet } from "./apply-sheet";
-import { LoanAdviceCard, type AdvisedLoan, type SlipLines } from "./loan-advice-card";
+import { LoanAdviceCard, type AdvisedLoan, type AdviceAdjustments } from "./loan-advice-card";
 import { OfferComparison } from "./offer-comparison";
 import { SavedScenarios } from "./saved-scenarios";
 import { draftOffer, draftToInput, findThr, inputToDraft, isUntouched, newDraft, uid, type Draft } from "./scenario-draft";
@@ -110,9 +110,10 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
     open(loaded, `${s.nama} dimuat. Tekan Hitung simulasi untuk melihat hasilnya.`);
   }
 
-  function takeAdvice(loan: AdvisedLoan, slips: SlipLines) {
-    const extraExpense = slips.map((line) => ({ id: uid(), ...line }));
-    open({ ...newDraft(drafts.length, currentMonth), nama: "Saran pinjaman", kind: "institusi", ...loan, extraExpense }, "Saran dibuka sebagai skenario. Tekan Hitung simulasi untuk rinciannya.");
+  function takeAdvice(loan: AdvisedLoan, adjustments: AdviceAdjustments) {
+    const extraExpense = adjustments.extraExpense.map((line) => ({ id: uid(), ...line }));
+    const overrides = adjustments.overrides.map((o) => ({ id: uid(), ...o }));
+    open({ ...newDraft(drafts.length, currentMonth), nama: "Saran pinjaman", kind: "institusi", ...loan, extraExpense, overrides }, "Saran dibuka sebagai skenario. Tekan Hitung simulasi untuk rinciannya.");
   }
 
   function open(loaded: Draft, message: string) {
