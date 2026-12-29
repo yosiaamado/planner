@@ -7,6 +7,24 @@ public static class CashflowEngine
     public const int MaxMonths = 1200;
     private const int ProjectionMonthsAhead = 12;
 
+    /// <summary>
+    /// Ties the plan to real money: every month with a balance adjustment ends on its projected balance, so later plan
+    /// months continue from what the user actually has instead of from an opening balance that has drifted.
+    /// </summary>
+    public static CashflowInput AnchorPlan(CashflowInput input)
+    {
+        var adjusted = (input.BalanceAdjustments ?? []).Select(a => a.Month).ToHashSet();
+        if (adjusted.Count == 0)
+        {
+            return input;
+        }
+
+        var anchors = Compute(input with { Mode = CashflowMode.Proyeksi }).Months
+            .Where(m => adjusted.Contains(m.Month))
+            .ToDictionary(m => m.Month, m => new BalanceAnchor(m.Saldo, m.Tabungan));
+        return input with { PlanAnchors = anchors };
+    }
+
     public static CashflowResult Compute(CashflowInput input)
     {
         var jenisById = input.Platforms.ToDictionary(p => p.Id, p => p.Jenis);
@@ -162,6 +180,13 @@ public static class CashflowEngine
             mutasiJoinPlan[i] = joinPlanByMonth.GetValueOrDefault(month);
             running += masuk[i] - keluar[i] + penyesuaian[i] - mutasi[i] - mutasiJoinPlan[i];
             tab += mutasi[i];
+            if (input.Mode == CashflowMode.Rencana && input.PlanAnchors?.GetValueOrDefault(month) is { } anchor)
+            {
+                penyesuaian[i] = anchor.Saldo - running;
+                running = anchor.Saldo;
+                tab = anchor.Tabungan;
+            }
+
             tabungan[i] = tab;
             jp += mutasiJoinPlan[i];
             joinPlan[i] = jp;
@@ -196,7 +221,8 @@ public static class CashflowEngine
                 month,
                 masuk[i],
                 keluar[i],
-                masuk[i] - keluar[i] + penyesuaian[i],
+                // An anchor also corrects earlier months, so it moves the plan's balance but is not part of this month's flow.
+                masuk[i] - keluar[i] + (input.Mode == CashflowMode.Rencana ? 0 : penyesuaian[i]),
                 saldo[i],
                 aman[i],
                 expected,

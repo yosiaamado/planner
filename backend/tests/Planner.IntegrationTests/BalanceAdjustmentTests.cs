@@ -62,6 +62,40 @@ public sealed class BalanceAdjustmentTests : IClassFixture<ApiFixture>
             .ToDictionary(m => m.GetProperty("bulan").GetString()!, m => m.GetProperty("saldo").GetInt64());
     }
 
+    private static async Task<Dictionary<string, JsonElement>> PlanSummaryAsync(TestClient client) =>
+        (await (await client.GetAsync("/api/plans/grid?from=2026-12&to=2027-03")).ReadJsonAsync()).GetProperty("summary").EnumerateArray()
+            .ToDictionary(r => r.GetProperty("bulan").GetString()!);
+
+    [Fact]
+    public async Task PlanGrid_FollowsRealBalanceAfterAdjustment_AndRevertsOnDelete()
+    {
+        var (client, _, _) = await SeedAsync();
+        var before = await PlanSummaryAsync(client);
+        before["2027-01"].GetProperty("penyesuaian").GetInt64().Should().Be(0);
+
+        var created = await CreateAsync(client, "2026-12-27", 9_000_000);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await created.ReadJsonAsync()).GetProperty("id").GetGuid();
+
+        var after = await PlanSummaryAsync(client);
+        var proyeksi = await DashboardProyeksiAsync(client);
+        after["2026-12"].GetProperty("saldo").GetInt64().Should().Be(before["2026-12"].GetProperty("saldo").GetInt64());
+        foreach (var bulan in new[] { "2027-01", "2027-02", "2027-03" })
+        {
+            after[bulan].GetProperty("saldo").GetInt64().Should().Be(proyeksi[bulan]);
+            after[bulan].GetProperty("sisa").GetInt64().Should().Be(before[bulan].GetProperty("sisa").GetInt64());
+        }
+
+        // Real 9.000.000 plus January's plan (8.000.000 in, 1.200.000 out).
+        after["2027-01"].GetProperty("saldo").GetInt64().Should().Be(15_800_000);
+        after["2027-01"].GetProperty("penyesuaian").GetInt64().Should().Be(
+            15_800_000 - before["2027-01"].GetProperty("saldo").GetInt64());
+
+        (await client.DeleteAsync($"/api/balance-adjustments/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await PlanSummaryAsync(client))["2027-01"].GetProperty("saldo").GetInt64()
+            .Should().Be(before["2027-01"].GetProperty("saldo").GetInt64());
+    }
+
     [Theory]
     [InlineData("2026-12-24", 25, "2026-12")]
     [InlineData("2026-12-25", 25, "2027-01")]

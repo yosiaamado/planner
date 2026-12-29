@@ -56,9 +56,11 @@ export type PlanMonthRow = {
   mutasiJoinPlan: number | null;
   joinPlan: number | null;
   totalAset: number;
+  /** Shift that ties the plan to the real balance in a month with a balance adjustment; 0 otherwise. */
+  penyesuaian: number;
 };
 
-type NullSummary = { masuk: null; keluar: null; sisa: null; saldo: null; status: null; realisasiSisa: null; mutasiTabungan: null; tabungan: null; mutasiJoinPlan: null; joinPlan: null; totalAset: null };
+type NullSummary = { masuk: null; keluar: null; sisa: null; saldo: null; status: null; realisasiSisa: null; mutasiTabungan: null; tabungan: null; mutasiJoinPlan: null; joinPlan: null; totalAset: null; penyesuaian: null };
 export type PlanSummaryRow = PlanMonthRow | ({ bulan: Month } & NullSummary);
 
 export type PlanTabunganRow = { total: number; cells: Record<Month, { nominal: number }>; status: Record<Month, PlanCellStatus> };

@@ -14,6 +14,9 @@ public sealed record SavingsActualAmount(YearMonth Month, long Setor, long Tarik
 
 public sealed record JoinPlanActualAmount(YearMonth Month, long Setor, long Tarik);
 
+/// <summary>Balances a month must end on, whatever the plan adds up to.</summary>
+public sealed record BalanceAnchor(long Saldo, long Tabungan);
+
 public sealed record CashflowInput(
     YearMonth StartMonth,
     YearMonth CurrentMonth,
@@ -32,4 +35,5 @@ public sealed record CashflowInput(
     IReadOnlyList<SavingsActualAmount>? SavingsActuals = null,
     IReadOnlySet<YearMonth>? SavingsPaid = null,
     long JoinPlanAwal = 0,
-    IReadOnlyList<JoinPlanActualAmount>? JoinPlanActuals = null);
+    IReadOnlyList<JoinPlanActualAmount>? JoinPlanActuals = null,
+    IReadOnlyDictionary<YearMonth, BalanceAnchor>? PlanAnchors = null);

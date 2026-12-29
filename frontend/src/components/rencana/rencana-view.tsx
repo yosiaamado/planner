@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BalanceAdjustSheet } from "@/components/balance/balance-adjust-sheet";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { describeError } from "@/lib/api/errors";
 import { describePlanError, useFillPlan, usePlanGrid } from "@/lib/api/plans";
 import { useLivingCost } from "@/lib/api/living-cost";
 import { useSettings } from "@/lib/api/settings";
+import { defaultBudgetMonth } from "@/lib/budget-month";
 import { addMonths, clampMonth, monthBounds, monthOf, monthsBetween, todayJakarta } from "@/lib/month";
 import { CellEditorSheet, type CellTarget } from "./cell-editor-sheet";
 import { CopyMonthSheet } from "./copy-month-sheet";
@@ -63,6 +65,8 @@ export function RencanaView() {
   const [daily, setDaily] = useState<CellTarget | null>(null);
   const [savings, setSavings] = useState<SavingsTarget | null>(null);
   const [fillOpen, setFillOpen] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
+  const adjustMonth = settings.data ? defaultBudgetMonth(todayJakarta(), "pemasukan", settings.data.tanggalBatasGaji) : null;
   const [copyOpen, setCopyOpen] = useState(false);
 
   useEffect(() => {
@@ -149,10 +153,11 @@ export function RencanaView() {
           </Link>
         </StatePanel>
       ) : (
-        <PlanGrid data={q.data} warnings={warnings} onEdit={setCell} onOpenDaily={setDaily} onEditSavings={setSavings} />
+        <PlanGrid data={q.data} warnings={warnings} onEdit={setCell} onOpenDaily={setDaily} onEditSavings={setSavings} adjust={{ month: adjustMonth, onOpen: () => setAdjusting(true) }} />
       )}
 
       <SavingsPlanSheet target={savings} months={q.data?.months ?? []} onClose={() => setSavings(null)} />
+      <BalanceAdjustSheet open={adjusting} onOpenChange={setAdjusting} />
       <CellEditorSheet target={cell} onClose={() => setCell(null)} />
       <DailyMonthModal
         target={daily}

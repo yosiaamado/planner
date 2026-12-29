@@ -42,7 +42,7 @@ describe("RencanaView", () => {
     search = "from=2026-11";
     renderWithClient(<RencanaView />);
     await screen.findByRole("img", { name: /Pinjaman 15 jt, Januari 2027/ });
-    const saldoRow = screen.getByRole("row", { name: /saldo/i });
+    const saldoRow = screen.getByRole("row", { name: /^saldo/i });
     const cells = within(saldoRow).getAllByRole("cell");
     expect(within(cells[0]).getByLabelText("Tidak ada data")).toBeInTheDocument();
     expect(cells[1]).toHaveTextContent("Rp");

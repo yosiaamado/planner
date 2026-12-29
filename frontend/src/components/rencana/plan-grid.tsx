@@ -9,6 +9,7 @@ import { JENIS_LABEL } from "@/lib/api/types";
 import { formatRupiah } from "@/lib/format";
 import { formatMonth, monthLabelShort } from "@/lib/month";
 import { cn } from "@/lib/utils";
+import { BalanceAdjustRow, type BalanceAdjust } from "./balance-adjust-row";
 import type { CellTarget } from "./cell-editor-sheet";
 import { checkKey, StatusRow, plainRupiah as plain, STICKY_CELL as STICKY, UncheckSheet, usePlanChecks, type CheckTarget, type StatusKind } from "./plan-cell-status";
 import { InlineAmountInput } from "./inline-amount-input";
@@ -121,7 +122,7 @@ const FOOTER: { key: FooterKey; label: string; strong?: boolean; signed?: boolea
   { key: "totalAset", label: "Total aset", strong: true },
 ];
 
-export function PlanGrid({ data, warnings, onEdit, onOpenDaily, onEditSavings }: { data: PlanGridData; warnings?: ReadonlyMap<string, LivingPeringatan>; onEdit: (t: CellTarget) => void; onOpenDaily?: (t: CellTarget) => void; onEditSavings?: (t: SavingsTarget) => void }) {
+export function PlanGrid({ data, warnings, onEdit, onOpenDaily, onEditSavings, adjust }: { data: PlanGridData; warnings?: ReadonlyMap<string, LivingPeringatan>; onEdit: (t: CellTarget) => void; onOpenDaily?: (t: CellTarget) => void; onEditSavings?: (t: SavingsTarget) => void; adjust?: BalanceAdjust }) {
   const cols = data.months.length + 2;
   const summaryByMonth = new Map(data.summary.map((r) => [r.bulan, r]));
   const checks = usePlanChecks();
@@ -158,6 +159,7 @@ export function PlanGrid({ data, warnings, onEdit, onOpenDaily, onEditSavings }:
           </tr>
         </thead>
         <tbody>
+          {adjust ? <BalanceAdjustRow data={data} adjust={adjust} /> : null}
           {data.groups.map((g) => (
             <GroupRows key={g.jenis} group={g} months={data.months} cols={cols} busyKeys={checks.busyKeys} onEdit={onEdit} onOpenDaily={onOpenDaily} onToggle={(t) => void checks.toggle(t)} />
           ))}

@@ -104,7 +104,7 @@ function buildGrid(from: string, to: string): PlanGrid {
   let tabungan = 0;
   const summary: PlanSummaryRow[] = [];
   for (const m of months.filter((x) => x < m0)) {
-    summary.push({ bulan: m, masuk: null, keluar: null, sisa: null, saldo: null, status: null, realisasiSisa: null, mutasiTabungan: null, tabungan: null, mutasiJoinPlan: null, joinPlan: null, totalAset: null });
+    summary.push({ bulan: m, masuk: null, keluar: null, sisa: null, saldo: null, status: null, realisasiSisa: null, mutasiTabungan: null, tabungan: null, mutasiJoinPlan: null, joinPlan: null, totalAset: null, penyesuaian: null });
   }
   for (const m of monthsBetween(m0 < from ? m0 : from, to)) {
     let masuk = 0;
@@ -116,7 +116,9 @@ function buildGrid(from: string, to: string): PlanGrid {
       else keluar += c.manual + c.loan;
     }
     const mutasi = savingsPlanOf(m);
-    saldo += masuk - keluar - mutasi;
+    // Simplified: the API ties the balance to the projection; the mock only adds the recorded difference.
+    const penyesuaian = state.balanceAdjustments.filter((a) => a.bulanAnggaran === m).reduce((a, b) => a + b.selisih, 0);
+    saldo += masuk - keluar - mutasi + penyesuaian;
     tabungan += mutasi;
     let realisasiSisa: number | null = null;
     let selisih: { masuk: number; keluar: number; sisa: number } | null = null;
@@ -132,7 +134,7 @@ function buildGrid(from: string, to: string): PlanGrid {
     }
     if (m >= from && m >= m0) {
       summary.push({
-        bulan: m, masuk, keluar, sisa: masuk - keluar, saldo,
+        bulan: m, masuk, keluar, sisa: masuk - keluar, penyesuaian, saldo,
         tabunganAmanKumulatif: 0, expectedTabungan: 0, tabunganSesuaiTarget: 0, sisaCicilanKeDepan: 0,
         status: saldo < 0 ? "minus" : saldo < state.settings.bufferMinimum ? "di_bawah_buffer" : "aman",
         byJenis: { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 },

@@ -69,15 +69,16 @@ public sealed record PlanSummaryRowDto(
     long? Tabungan,
     long? TotalAset,
     long? MutasiJoinPlan,
-    long? JoinPlan)
+    long? JoinPlan,
+    long? Penyesuaian)
 {
     public static PlanSummaryRowDto Empty(YearMonth bulan) =>
-        new(bulan, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        new(bulan, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
     public static PlanSummaryRowDto From(MonthRowDto row, long? realisasiSisa) => new(
         row.Bulan, row.Masuk, row.Keluar, row.Sisa, row.Saldo, row.TabunganAmanKumulatif, row.ExpectedTabungan,
         row.TabunganSesuaiTarget, row.SisaCicilanKeDepan, row.Status, row.ByJenis, row.SelisihRealisasiRencana,
-        realisasiSisa, row.MutasiTabungan, row.Tabungan, row.TotalAset, row.MutasiJoinPlan, row.JoinPlan);
+        realisasiSisa, row.MutasiTabungan, row.Tabungan, row.TotalAset, row.MutasiJoinPlan, row.JoinPlan, row.Penyesuaian);
 }
 
 public sealed record PlanGridResponse(

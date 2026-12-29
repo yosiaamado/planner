@@ -217,7 +217,7 @@ public sealed class PlanService(
     private async Task<List<PlanSummaryRowDto>> SummaryAsync(YearMonth start, YearMonth end, CancellationToken ct)
     {
         var (input, _) = await loader.LoadAsync(CashflowMode.Rencana, end, ct);
-        var rencana = CashflowEngine.Compute(input).Months.ToDictionary(m => m.Month);
+        var rencana = CashflowEngine.Compute(CashflowEngine.AnchorPlan(input)).Months.ToDictionary(m => m.Month);
         var realisasi = CashflowEngine.Compute(input with { Mode = CashflowMode.Realisasi }).Months.ToDictionary(m => m.Month);
 
         var rows = new List<PlanSummaryRowDto>();
