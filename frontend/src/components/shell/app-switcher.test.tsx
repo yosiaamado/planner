@@ -45,7 +45,7 @@ describe("AppSwitcher", () => {
 });
 
 describe("mode-aware nav", () => {
-  it("shows the daily tabs in the top bar and dock, without Lainnya", () => {
+  it("shows the daily tabs in the bottom bar, without Lainnya", () => {
     pathname = "/daily/ringkasan";
     renderWithClient(
       <>
@@ -53,10 +53,10 @@ describe("mode-aware nav", () => {
         <BottomNav />
       </>,
     );
-    expect(screen.getAllByRole("link", { name: "Hari ini" })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Hari ini" })).toHaveLength(1);
     for (const link of screen.getAllByRole("link", { name: "Ringkasan" })) expect(link).toHaveAttribute("aria-current", "page");
     for (const link of screen.getAllByRole("link", { name: "Hari ini" })) expect(link).not.toHaveAttribute("aria-current");
-    expect(screen.queryByRole("button", { name: /Lainnya/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Lainnya/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
   });
 

@@ -13,14 +13,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("TopBar", () => {
-  it("marks the current page and opens the Lainnya menu, closing on Escape", async () => {
-    const user = userEvent.setup();
+  it("leaves page navigation to the bottom bar", () => {
     renderWithClient(<TopBar />);
-    expect(screen.getByRole("link", { name: "Summary" })).toHaveAttribute("aria-current", "page");
-    await user.click(screen.getByRole("button", { name: /Lainnya/ }));
-    expect(screen.getByRole("link", { name: /Pinjaman/ })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("link", { name: /Pinjaman/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Summary" })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Mode aplikasi" })).toBeInTheDocument();
   });
 
   it("offers per-device logout", async () => {

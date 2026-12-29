@@ -16,7 +16,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <ModeRedirect />
       <TopBar />
       <OfflineBanner />
-      <main id="konten" className="mx-auto max-w-[1280px] px-3 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 lg:px-6 lg:pb-16 lg:pt-6">
+      <main id="konten" className="mx-auto max-w-[1280px] px-3 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 md:pb-32 lg:px-6 lg:pt-6">
         {children}
       </main>
       <BottomNav />
