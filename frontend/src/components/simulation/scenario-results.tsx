@@ -127,6 +127,13 @@ function newInstalments(m: Month): number {
   return m.lines.reduce((sum, l) => (l.source === "scenario" && l.jenis === "cicilan_utang" ? sum + l.nominal : sum), 0);
 }
 
+/** One-off or unplanned spending added by the scenario, named when it is all the same thing. */
+function addedSpending(m: Month): { nominal: number; what: string } {
+  const added = m.lines.filter((l) => l.source === "scenario" && l.jenis === "pengeluaran_rutin");
+  const labels = new Set(added.map((l) => l.label));
+  return { nominal: added.reduce((sum, l) => sum + l.nominal, 0), what: labels.size === 1 ? added[0].label.toLowerCase() : "tambahan" };
+}
+
 function Note({ children }: { children: React.ReactNode }) {
   return <span className="block whitespace-nowrap text-xs font-normal text-muted">{children}</span>;
 }
@@ -155,9 +162,11 @@ function PaidCell({ month }: { month: Month }) {
 
 function RoutineCell({ month }: { month: Month }) {
   const paid = month.terbayar.pengeluaran_rutin;
+  const added = addedSpending(month);
   return (
     <>
       <Money value={month.byJenis.pengeluaran_rutin} />
+      {added.nominal > 0 ? <Note>termasuk {formatRupiah(added.nominal)} {added.what}</Note> : null}
       {paid > 0 ? <Note>terbayar {formatRupiah(paid)}</Note> : null}
     </>
   );
@@ -215,9 +224,12 @@ export function ScenarioResults({
     <>
       <ResultCard best={many && index === bestIndex} name={names[index]} result={results[index]} buffer={buffer} stale={stale} canApply={canApply[index]} saving={saving} onSave={() => onSave(index)} onApply={() => onApply(index)} />
 
-      <Suspense fallback={<Skeleton className="h-96 rounded-3xl" />}>
-        <SimulationChart result={results[index]} name={names[index]} buffer={buffer} />
-      </Suspense>
+      <Card aria-labelledby="sim-chart-title" index={1}>
+        <CardHeader title="Saldo per bulan" titleId="sim-chart-title" description="Garis merah putus-putus adalah saldo nol, titik-titik kuning adalah buffer. Saldo yang aman selalu di atas keduanya." />
+        <Suspense fallback={<Skeleton className="h-72 rounded-2xl" />}>
+          <SimulationChart results={[results[index]]} names={[names[index]]} buffer={buffer} />
+        </Suspense>
+      </Card>
 
       <Card aria-labelledby="bulanan-title" index={2}>
         <CardHeader
@@ -278,7 +290,7 @@ export function ScenarioResults({
       ) : (
         panel
       )}
-      {many ? <ScenarioSummary results={results} names={names} statusOf={(saldo) => statusOf(saldo, buffer)} /> : null}
+      {many ? <ScenarioSummary results={results} names={names} buffer={buffer} statusOf={(saldo) => statusOf(saldo, buffer)} /> : null}
     </section>
   );
 }

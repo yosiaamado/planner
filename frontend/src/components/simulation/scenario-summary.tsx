@@ -1,10 +1,14 @@
+import { lazy, Suspense } from "react";
 import { MonthStatusBadge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Money } from "@/components/ui/money";
+import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable, type Column } from "@/components/summary/data-table";
 import type { ScenarioResult } from "@/lib/api/simulation";
 import type { MonthStatus } from "@/lib/api/types";
 import { formatMonth } from "@/lib/month";
+
+const SimulationChart = lazy(() => import("./simulation-chart"));
 
 type Row = { id: string; nama: string; loan: { cair: number; cicilan: number; biaya: number } | null; lowest: ScenarioResult["saldoTerendah"]; minus: number; status: MonthStatus };
 
@@ -19,7 +23,7 @@ function verdict(rows: Row[]): string {
 }
 
 /** Every scenario next to each other, since the tabs above show one at a time. */
-export function ScenarioSummary({ results, names, statusOf }: { results: ScenarioResult[]; names: string[]; statusOf: (saldo: number) => MonthStatus }) {
+export function ScenarioSummary({ results, names, buffer, statusOf }: { results: ScenarioResult[]; names: string[]; buffer: number; statusOf: (saldo: number) => MonthStatus }) {
   const rows = results.map((r, i): Row => {
     const own = new Set(r.loans.map((l) => l.nama));
     return {
@@ -61,7 +65,14 @@ export function ScenarioSummary({ results, names, statusOf }: { results: Scenari
   return (
     <Card aria-labelledby="ringkasan-title" index={3}>
       <CardHeader title="Ringkasan perbandingan" titleId="ringkasan-title" description={verdict(rows)} />
-      <DataTable caption="Ringkasan perbandingan skenario" rows={rows} rowKey={(r) => r.id} columns={columns} mobileTitle={(r) => r.nama} mobileAside={(r) => <MonthStatusBadge status={r.status} />} />
+      <h3 className="text-sm font-semibold">Saldo akhir tiap bulan</h3>
+      <p className="mb-3 mt-0.5 text-xs text-muted">Garis yang lebih tinggi berarti sisa uang lebih banyak. Merah putus-putus adalah saldo nol, titik-titik kuning adalah buffer.</p>
+      <Suspense fallback={<Skeleton className="h-72 rounded-2xl" />}>
+        <SimulationChart results={results} names={names} buffer={buffer} />
+      </Suspense>
+      <div className="mt-5">
+        <DataTable caption="Ringkasan perbandingan skenario" rows={rows} rowKey={(r) => r.id} columns={columns} mobileTitle={(r) => r.nama} mobileAside={(r) => <MonthStatusBadge status={r.status} />} />
+      </div>
     </Card>
   );
 }

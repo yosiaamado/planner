@@ -187,6 +187,7 @@ describe("SimulationView", () => {
         ? { ...m, byJenis: { ...m.byJenis, cicilan_utang: 3500000 }, lines: [
             { label: "Kredivo", jenis: "cicilan_utang" as const, nominal: 2000000, source: "platform" as const },
             { label: "Pinjaman baru", jenis: "cicilan_utang" as const, nominal: 1500000, source: "scenario" as const },
+            { label: "Kelepasan", jenis: "pengeluaran_rutin" as const, nominal: 1000000, source: "scenario" as const },
           ] }
         : m,
     );
@@ -195,6 +196,7 @@ describe("SimulationView", () => {
     await ready();
     await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
     expect((await screen.findAllByText("termasuk Rp1.500.000 baru")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("termasuk Rp1.000.000 kelepasan").length).toBeGreaterThan(0);
   });
 
   it.each(["institusi", "skala", "pribadi"] as const)("saves a %s scenario and loads it back into the form", async (kind) => {
@@ -299,6 +301,10 @@ describe("SimulationView", () => {
       expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Saran pinjaman"]);
       expect(screen.getByLabelText("Pokok")).toHaveValue("6.100.000");
       expect(screen.getByLabelText("Uang cair")).toHaveValue("6.039.000");
+      await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
+      await waitFor(() => expect(runs).toHaveLength(3));
+      expect(runs[2][0].extraExpense).toEqual(runs[1][1].extraExpense);
+      expect(runs[2][0].extraExpense).toHaveLength(2);
       await user.click(screen.getByRole("button", { name: "Salin dari Saran pinjaman" }));
       expect(screen.getByLabelText("Pokok contoh")).toHaveValue("6.100.000");
       expect(screen.queryByText("Pinjam sekitar Rp6.100.000")).not.toBeInTheDocument();
@@ -357,6 +363,8 @@ describe("SimulationView", () => {
     expect(screen.queryByRole("article", { name: "Hasil SpayLater" })).not.toBeInTheDocument();
     expect(screen.getByRole("table", { name: /Kredivo/ })).toBeInTheDocument();
     expect(screen.getByText("Kredivo paling murah, tapi SpayLater paling aman: saldo terendahnya paling tinggi.")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Grafik saldo per bulan Kredivo, SpayLater" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Grafik saldo per bulan Kredivo" })).toBeInTheDocument();
     const summary = screen.getByRole("table", { name: "Ringkasan perbandingan skenario" });
     expect(within(summary).getAllByRole("row")[2]).toHaveTextContent(/SpayLater.*Rp12.000.000.*Rp2.000.000/);
   }, 15_000);

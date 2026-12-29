@@ -15,6 +15,7 @@ import { IntField, MoneyField, MonthField } from "./fields";
 import type { Draft } from "./scenario-draft";
 
 export type AdvisedLoan = { pokok: number; cair: number; cicilan: number; tenor: number; bulanCair: Month; bulanCicilanPertama: Month };
+export type SlipLines = ScenarioInput["extraExpense"];
 
 type Advice = {
   buffer: number;
@@ -35,7 +36,7 @@ const scenario = (nama: string, extraExpense: ScenarioInput["extraExpense"], loa
   loans,
 });
 
-type Props = { currentMonth: Month; months: Month[]; settingsBuffer?: number; example: Draft; canUse: boolean; onUse: (loan: AdvisedLoan) => void };
+type Props = { currentMonth: Month; months: Month[]; settingsBuffer?: number; example: Draft; canUse: boolean; onUse: (loan: AdvisedLoan, slips: SlipLines) => void };
 
 export function LoanAdviceCard({ currentMonth, months, settingsBuffer, example, canUse, onUse }: Props) {
   const search = useMinimalPrincipal();
@@ -124,8 +125,8 @@ export function LoanAdviceCard({ currentMonth, months, settingsBuffer, example, 
       />
       <form onSubmit={submit} className="space-y-5" noValidate>
         <div className="grid gap-4 md:grid-cols-2">
-          <MoneyField label="Buffer yang disisakan" value={buffer} onChange={edit((value: number | null) => setTypedBuffer({ value }))} hint="Saldo tidak boleh turun di bawah ini. Tidak mengubah buffer di Pengaturan." />
-          <MoneyField label="Perkiraan kelepasan per bulan" value={slip} onChange={edit(setSlip)} hint={`Belanja di luar rencana, dihitung ${ADVICE_MONTHS} bulan. Boleh dikosongkan.`} />
+          <MoneyField label="Buffer yang disisakan" value={buffer} onChange={edit((value: number | null) => setTypedBuffer({ value }))} hint="Saldo yang selalu tersisa, tidak bertambah tiap bulan. Tidak mengubah buffer di Pengaturan." />
+          <MoneyField label="Perkiraan kelepasan per bulan" value={slip} onChange={edit(setSlip)} hint={`Uang yang dianggap habis tiap bulan untuk belanja di luar rencana, selama ${ADVICE_MONTHS} bulan. Boleh dikosongkan.`} />
         </div>
         <section aria-labelledby="saran-contoh" className="space-y-3 border-t border-border pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -167,7 +168,7 @@ export function LoanAdviceCard({ currentMonth, months, settingsBuffer, example, 
   );
 }
 
-function AdviceResult({ advice, canUse, onUse }: { advice: Advice; canUse: boolean; onUse: (loan: AdvisedLoan) => void }) {
+function AdviceResult({ advice, canUse, onUse }: { advice: Advice; canUse: boolean; onUse: Props["onUse"] }) {
   const { best, without, buffer, slip } = advice;
   const slipNote = slip > 0 ? `, sudah dikurangi kelepasan ${formatRupiah(slip)} per bulan` : "";
   const lowestWithout = `Tanpa pinjaman, saldo terendahnya ${formatRupiah(without.saldoTerendah.saldo)} di ${formatMonth(without.saldoTerendah.bulan)}${slipNote}.`;
@@ -225,7 +226,7 @@ function AdviceResult({ advice, canUse, onUse }: { advice: Advice; canUse: boole
       ) : null}
       {loan ? (
         <div>
-          <Button variant="secondary" disabled={!canUse} onClick={() => onUse(loan)}>
+          <Button variant="secondary" disabled={!canUse} onClick={() => onUse(loan, slipLines(without.months.slice(0, ADVICE_MONTHS).map((m) => m.bulan), slip))}>
             Buka sebagai skenario
           </Button>
           {!canUse ? <p className="mt-2 text-xs text-muted">Sudah ada 4 skenario. Hapus satu dulu.</p> : null}
