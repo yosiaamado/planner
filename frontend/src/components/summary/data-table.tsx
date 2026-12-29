@@ -36,6 +36,8 @@ export type Column<T> = {
   highlight?: boolean;
   /** Phones: tucked behind a "Rincian lainnya" disclosure so a month card stays short. */
   secondary?: boolean;
+  /** Marks single cells, e.g. a background for a balance below zero. */
+  cellClass?: (row: T) => string | undefined;
 };
 
 type Props<T> = {
@@ -125,6 +127,7 @@ export function DataTable<T>({
                         className={cn(
                           "whitespace-nowrap border-b border-border px-3 py-3.5 tabular-nums",
                           c.align === "right" && "text-right",
+                          c.cellClass?.(row),
                         )}
                       >
                         {c.cell(row)}
@@ -155,7 +158,7 @@ export function DataTable<T>({
               {mobileAside?.(row)}
             </div>
             {hero ? (
-              <div className="mt-3">
+              <div className={cn("mt-3", hero.cellClass?.(row) && ["-mx-2 rounded-xl px-2 py-1.5", hero.cellClass(row)])}>
                 <p className="text-xs text-muted">{hero.header}</p>
                 <p className="mt-0.5 text-2xl font-light tracking-tight tabular-nums">
                   {hero.cell(row)}

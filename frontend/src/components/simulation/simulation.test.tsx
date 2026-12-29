@@ -236,7 +236,11 @@ describe("SimulationView", () => {
   it("orders the monthly table like Rencana and shows what is already paid", async () => {
     const base = result();
     const months = base.months.map((m, i) =>
-      i === 0 ? { ...m, byJenis: { ...m.byJenis, cicilan_utang: 5000000 }, terbayar: { ...NONE, cicilan_utang: 3000000, pengeluaran_rutin: 2000000 }, penyesuaian: -920635 } : m,
+      i === 0 ? { ...m, byJenis: { ...m.byJenis, pemasukan: 6000000, cicilan_utang: 5000000, pengeluaran_rutin: 6000000 }, lines: [
+        { label: "Kos", jenis: "pengeluaran_rutin" as const, nominal: 2000000, source: "platform" as const },
+        { label: "Biaya hidup", jenis: "pengeluaran_rutin" as const, nominal: 3000000, source: "platform" as const },
+        { label: "Kelepasan", jenis: "pengeluaran_rutin" as const, nominal: 1000000, source: "scenario" as const },
+      ], terbayar: { ...NONE, cicilan_utang: 3000000, pengeluaran_rutin: 2000000 }, penyesuaian: -920635 } : m,
     );
     server.use(http.post("*/api/simulations/run", () => HttpResponse.json({ results: [result({ months })] })));
     const { user } = setup();
@@ -244,13 +248,32 @@ describe("SimulationView", () => {
     await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
     const table = await screen.findByRole("table");
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Bulan", "Pemasukan", "Cicilan utang", "Terbayar", "Pemasukan tambahan", "Pengeluaran rutin", "Saldo akhir", "Status",
+      "Bulan", "Pemasukan", "Cicilan utang", "Terbayar", "Pemasukan tambahan", "Pengeluaran rutin", "Sisa bulan itu", "Saldo akhir", "Status",
     ]);
     const row = within(table).getAllByRole("row")[1];
     expect(row).toHaveTextContent("Rp3.000.000");
     expect(row).toHaveTextContent("sisa Rp2.000.000");
     expect(row).toHaveTextContent("terbayar Rp2.000.000");
+    // Salary minus instalments and rent; living costs and slips are left out.
+    expect(within(row).getByText("setelah Kos Rp2.000.000").closest("td")).toHaveTextContent("-Rp1.000.000");
     expect(row).toHaveTextContent("penyesuaian -Rp920.635");
+  });
+
+  it.each([
+    ["both are below zero", 0, -1480000, true, []],
+    ["only the balance is", 5000000, -1480000, false, ["-Rp1.480.000"]],
+    ["only the month itself is", 0, 3000000, false, []],
+  ] as const)("reddens the row or just the balance when %s", async (_, pemasukan, saldo, wholeRow, cells) => {
+    const [first, second] = result().months;
+    const months = [first, { ...second, saldo, status: saldo < 0 ? ("minus" as const) : ("aman" as const), byJenis: { ...NONE, pemasukan, cicilan_utang: 1000000 } }];
+    server.use(http.post("*/api/simulations/run", () => HttpResponse.json({ results: [result({ months })] })));
+    const { user } = setup();
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
+    await screen.findByRole("columnheader", { name: "Sisa bulan itu" });
+    const row = within(screen.getByRole("table")).getAllByRole("row")[2];
+    expect(row.classList.contains("bg-danger-soft")).toBe(wholeRow);
+    expect(within(row).getAllByRole("cell").filter((c) => c.classList.contains("bg-danger-soft")).map((c) => c.textContent)).toEqual(cells);
   });
 
   it("marks results as outdated once inputs change", async () => {
