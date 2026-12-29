@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMockState } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
+import { chooseOption } from "@/test/pickers";
 import { renderWithClient } from "@/test/render";
 import { PlatformFormSheet } from "./platform-form-sheet";
 import { PlatformList } from "./platform-list";
@@ -60,6 +61,29 @@ describe("PlatformList", () => {
     await user.type(within(dialog).getByLabelText("Alias (opsional)"), "PG, Paylater G Pro, PG");
     await user.click(within(dialog).getByRole("button", { name: "Simpan" }));
     await waitFor(() => expect(body).toEqual({ name: "Paylater G", jenis: "cicilan_utang", aliases: ["PG", "Paylater G Pro"], warna: null, catatan: null }));
+  });
+
+  it("saves a new fixed cost with its amount in one request", async () => {
+    const user = userEvent.setup();
+    const bodies: Record<string, unknown>[] = [];
+    server.use(http.post("*/api/fixed-costs", async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json({ platformId: "p-new", name: "Internet", nominal: 350_000, berikutnya: null, tanggalJatuhTempo: null }, { status: 201 });
+    }));
+    renderWithClient(<PlatformFormSheet open onOpenChange={() => {}} />);
+    await user.type(await screen.findByLabelText("Nama"), "Internet");
+    expect(screen.queryByLabelText("Nominal per bulan")).not.toBeInTheDocument();
+    await chooseOption(user, screen.getByLabelText("Jenis"), "Biaya tetap");
+    await waitFor(() => expect(screen.getByLabelText("Mulai bulan")).toHaveTextContent(/\d{4}/));
+    await user.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(await screen.findByText("Isi nominal yang valid.")).toBeInTheDocument();
+    expect(bodies).toHaveLength(0);
+    await user.type(screen.getByLabelText("Nominal per bulan"), "350000");
+    await user.type(screen.getByLabelText("Alias (opsional)"), "Wifi");
+    await user.click(screen.getByRole("button", { name: "Simpan" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ name: "Internet", nominal: 350_000, aliases: ["Wifi"], mulai: expect.stringMatching(/^\d{4}-\d{2}$/) });
+    expect(bodies[0]).not.toHaveProperty("jenis");
   });
 
   it("shows server errors per field and keeps the input", async () => {

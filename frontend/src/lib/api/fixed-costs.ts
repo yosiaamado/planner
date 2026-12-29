@@ -24,14 +24,17 @@ export type FixedCostInput = {
   tanggalJatuhTempo?: number;
 };
 
-export function useFixedCosts() {
-  return useQuery({ queryKey: queryKeys.fixedCosts, queryFn: () => apiFetch<FixedCosts>("/api/fixed-costs") });
+/** Creating from the platform form also sends what a platform can carry. */
+export type NewFixedCostInput = FixedCostInput & { aliases?: string[]; warna?: string | null; catatan?: string | null };
+
+export function useFixedCosts(enabled = true) {
+  return useQuery({ enabled, queryKey: queryKeys.fixedCosts, queryFn: () => apiFetch<FixedCosts>("/api/fixed-costs") });
 }
 
 export function useSaveFixedCost(editId?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: FixedCostInput) =>
+    mutationFn: (body: NewFixedCostInput) =>
       editId ? apiFetch<FixedCost>(`/api/fixed-costs/${editId}`, { method: "PUT", json: body }) : apiFetch<FixedCost>("/api/fixed-costs", { method: "POST", json: body }),
     onSuccess: () => Promise.all([invalidateMoney(qc), qc.invalidateQueries({ queryKey: ["platforms"] })]),
   });

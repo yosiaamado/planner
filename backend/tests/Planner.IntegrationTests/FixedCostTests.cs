@@ -58,6 +58,22 @@ public sealed class FixedCostTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Create_KeepsThePlatformDetails()
+    {
+        var client = await _factory.LoggedInClientAsync();
+        var body = new { name = "Internet", nominal = 350_000, mulai = "2026-12", aliases = new[] { "Wifi" }, warna = "#112233", catatan = "Rumah" };
+        (await client.PostAsync("/api/fixed-costs", body)).StatusCode.Should().Be(HttpStatusCode.Created);
+        await (await client.PostAsync("/api/fixed-costs", new { name = "X", nominal = 5, mulai = "2026-12", warna = "merah" })).AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+
+        var platforms = await (await client.GetAsync("/api/platforms")).ReadJsonAsync();
+        var saved = platforms.EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Internet");
+        saved.GetProperty("jenis").GetString().Should().Be("biaya_tetap");
+        saved.GetProperty("aliases")[0].GetString().Should().Be("Wifi");
+        saved.GetProperty("warna").GetString().Should().Be("#112233");
+        saved.GetProperty("catatan").GetString().Should().Be("Rumah");
+    }
+
+    [Fact]
     public async Task Update_ChangesFromTheChosenMonthOnly_ZeroStopsIt()
     {
         var client = await _factory.LoggedInClientAsync();

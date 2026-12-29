@@ -33,7 +33,7 @@ public sealed class FixedCostService(
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var created = await platforms.CreateAsync(
-            new PlatformRequest(request.Name, Jenis.BiayaTetap, null, null, null, null, request.TanggalJatuhTempo), ct);
+            new PlatformRequest(request.Name, Jenis.BiayaTetap, request.Aliases, request.Warna, request.Catatan, null, request.TanggalJatuhTempo), ct);
         await FillAsync(created.Id, request.Nominal!.Value, request.Mulai!.Value, ct);
         await tx.CommitAsync(ct);
         return await GetAsync(created.Id, ct);

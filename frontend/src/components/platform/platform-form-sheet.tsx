@@ -6,13 +6,17 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DueDayField } from "@/components/ui/due-day-field";
 import { Field, Input } from "@/components/ui/field";
+import { MoneyField } from "@/components/ui/money-field";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { ApiError, describeError } from "@/lib/api/errors";
+import { useFixedCosts, useSaveFixedCost } from "@/lib/api/fixed-costs";
 import { useDeletePlatform, useSavePlatform, type Platform } from "@/lib/api/platforms";
-import { JENIS_LABEL, JENIS_ORDER, type Jenis } from "@/lib/api/types";
+import { JENIS_LABEL, JENIS_ORDER, type Jenis, type Month } from "@/lib/api/types";
+import { parseNominal } from "@/lib/nominal-input";
 
-type Errors = Partial<Record<"name" | "jenis" | "aliases" | "warna" | "catatan", string>>;
+type Errors = Partial<Record<"name" | "jenis" | "aliases" | "warna" | "catatan" | "nominal" | "mulai", string>>;
 
 export function parseAliases(raw: string): string[] {
   const seen = new Set<string>();
@@ -41,6 +45,14 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
   const [catatan, setCatatan] = useState(platform?.catatan ?? "");
   const [dueDay, setDueDay] = useState<number | null>(platform?.tanggalJatuhTempo ?? null);
   const isBill = jenis === "cicilan_utang" || jenis === "biaya_tetap" || jenis === "pengeluaran_rutin";
+  // A new fixed cost is saved with its amount, so it lands in the plan straight away.
+  const isNewFixed = !platform && jenis === "biaya_tetap";
+  const saveFixed = useSaveFixedCost();
+  const bounds = useFixedCosts(isNewFixed).data;
+  const [nominalText, setNominalText] = useState("");
+  const [mulaiPick, setMulaiPick] = useState<Month | null>(null);
+  const mulai = mulaiPick ?? bounds?.bulanIni ?? null;
+  const pending = save.isPending || saveFixed.isPending;
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -54,12 +66,17 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
     if (list.length > 20) e.aliases = "Maksimal 20 alias.";
     else if (list.some((a) => a.length > 60)) e.aliases = "Tiap alias maksimal 60 karakter.";
     if (catatan.length > 500) e.catatan = "Catatan maksimal 500 karakter.";
+    if (isNewFixed) {
+      const nominal = parseNominal(nominalText);
+      if (!nominal || nominal > 1_000_000_000_000) e.nominal = "Isi nominal yang valid.";
+      if (!mulai) e.mulai = "Pilih bulan mulai.";
+    }
     return e;
   }
 
   function onSubmit(ev: React.FormEvent) {
     ev.preventDefault();
-    if (save.isPending) return;
+    if (pending) return;
     const e = validate();
     setErrors(e);
     setFormError(null);
@@ -67,39 +84,37 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
       setTimeout(() => document.querySelector<HTMLElement>("form [aria-invalid='true']")?.focus(), 0);
       return;
     }
-    save.mutate(
-      {
-        name: name.trim(),
-        jenis,
-        aliases: parseAliases(aliases),
-        warna,
-        catatan: catatan.trim() || null,
-        ...(isBill && dueDay !== (platform?.tanggalJatuhTempo ?? null) ? { tanggalJatuhTempo: dueDay ?? 0 } : {}),
-        ...(platform ? { sortOrder: platform.sortOrder } : {}),
+    const body = {
+      name: name.trim(),
+      aliases: parseAliases(aliases),
+      warna,
+      catatan: catatan.trim() || null,
+      ...(isBill && dueDay !== (platform?.tanggalJatuhTempo ?? null) ? { tanggalJatuhTempo: dueDay ?? 0 } : {}),
+    };
+    const handlers = {
+      onSuccess: (saved: { name: string }) => {
+        toast.success(`${saved.name} tersimpan`);
+        onDone();
       },
-      {
-        onSuccess: (saved) => {
-          toast.success(`${saved.name} tersimpan`);
-          onDone();
-        },
-        onError: (err) => {
-          const mapped: Errors = {};
-          if (err instanceof ApiError) {
-            if (err.code === "PLATFORM_NAME_TAKEN") mapped.name = "Nama sudah dipakai platform lain, termasuk yang diarsipkan.";
-            else if (err.code === "ALIAS_TAKEN") mapped.aliases = `Alias "${String(err.extra.alias ?? "")}" sudah dipakai platform lain.`;
-            else if (err.code === "PLATFORM_JENIS_LOCKED") mapped.jenis = "Jenis tidak bisa diubah karena platform ini dipakai oleh pinjaman.";
-            else if (err.errors) {
-              for (const [k, v] of Object.entries(err.errors)) {
-                const key = k.split("[")[0] as keyof Errors;
-                if (["name", "jenis", "aliases", "warna", "catatan"].includes(key)) mapped[key] = v[0];
-              }
+      onError: (err: Error) => {
+        const mapped: Errors = {};
+        if (err instanceof ApiError) {
+          if (err.code === "PLATFORM_NAME_TAKEN") mapped.name = "Nama sudah dipakai platform lain, termasuk yang diarsipkan.";
+          else if (err.code === "ALIAS_TAKEN") mapped.aliases = `Alias "${String(err.extra.alias ?? "")}" sudah dipakai platform lain.`;
+          else if (err.code === "PLATFORM_JENIS_LOCKED") mapped.jenis = "Jenis tidak bisa diubah karena platform ini dipakai oleh pinjaman.";
+          else if (err.errors) {
+            for (const [k, v] of Object.entries(err.errors)) {
+              const key = k.split("[")[0] as keyof Errors;
+              if (["name", "jenis", "aliases", "warna", "catatan", ...(isNewFixed ? ["nominal", "mulai"] : [])].includes(key)) mapped[key] = v[0];
             }
           }
-          setErrors(mapped);
-          if (Object.keys(mapped).length === 0) setFormError(describeError(err));
-        },
+        }
+        setErrors(mapped);
+        if (Object.keys(mapped).length === 0) setFormError(describeError(err));
       },
-    );
+    };
+    if (isNewFixed) saveFixed.mutate({ ...body, nominal: parseNominal(nominalText) as number, mulai: mulai as Month }, handlers);
+    else save.mutate({ ...body, jenis, ...(platform ? { sortOrder: platform.sortOrder } : {}) }, handlers);
   }
 
   function onDelete() {
@@ -134,6 +149,17 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
         )}
       </Field>
 
+      {isNewFixed ? (
+        <>
+          <MoneyField label="Nominal per bulan" value={nominalText} onChange={setNominalText} error={errors.nominal} hint="Terisi otomatis di Rencana tiap bulan." />
+          <Field label="Mulai bulan" error={errors.mulai}>
+            {(p) => <MonthPicker {...p} value={mulai} onValueChange={setMulaiPick} min={bounds?.bulanIni} max={bounds?.bulanTerakhir} />}
+          </Field>
+        </>
+      ) : jenis === "biaya_tetap" ? (
+        <p className="text-sm text-muted">Nominal per bulannya diatur di menu Biaya tetap.</p>
+      ) : null}
+
       {isBill ? <DueDayField value={dueDay} onChange={setDueDay} hint="Muncul di notifikasi kalau lewat tanggal ini dan tagihannya belum lunas." /> : null}
 
       <Field label="Alias (opsional)" error={errors.aliases} hint="Pisahkan dengan koma. Dipakai untuk mencocokkan nama di data lama.">
@@ -165,8 +191,8 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
         )}
       </Field>
 
-      <Button type="submit" className="w-full" disabled={save.isPending}>
-        {save.isPending ? "Menyimpan…" : "Simpan"}
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? "Menyimpan…" : "Simpan"}
       </Button>
 
       {platform ? (

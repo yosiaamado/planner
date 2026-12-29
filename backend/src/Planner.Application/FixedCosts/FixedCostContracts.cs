@@ -1,5 +1,6 @@
 using FluentValidation;
 using Planner.Application.Plans;
+using Planner.Application.Platforms;
 using Planner.Domain.Common;
 
 namespace Planner.Application.FixedCosts;
@@ -12,7 +13,14 @@ public sealed record FixedCostChangeDto(YearMonth Bulan, long Nominal);
 
 public sealed record FixedCostsResponse(YearMonth BulanIni, YearMonth BulanTerakhir, IReadOnlyList<FixedCostDto> Items);
 
-public sealed record CreateFixedCostRequest(string? Name, long? Nominal, YearMonth? Mulai, int? TanggalJatuhTempo = null);
+public sealed record CreateFixedCostRequest(
+    string? Name,
+    long? Nominal,
+    YearMonth? Mulai,
+    int? TanggalJatuhTempo = null,
+    List<string>? Aliases = null,
+    string? Warna = null,
+    string? Catatan = null);
 
 /// <summary>Leaving out nominal and mulai keeps the plan as it is, so a rename never rewrites months.</summary>
 public sealed record UpdateFixedCostRequest(string? Name, long? Nominal = null, YearMonth? Mulai = null, int? TanggalJatuhTempo = null);
@@ -27,6 +35,9 @@ public sealed class CreateFixedCostRequestValidator : AbstractValidator<CreateFi
             .InclusiveBetween(1, PlanRules.MaxNominal).WithMessage("Nominal harus antara 1 dan 1.000.000.000.000.");
         RuleFor(x => x.Mulai).NotNull().WithMessage("Bulan mulai wajib diisi.");
         RuleFor(x => x.TanggalJatuhTempo).DueDay();
+        RuleFor(x => x.Aliases).PlatformAliases();
+        RuleFor(x => x.Warna).PlatformWarna();
+        RuleFor(x => x.Catatan).PlatformCatatan();
     }
 }
 

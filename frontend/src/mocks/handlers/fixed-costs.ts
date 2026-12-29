@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { FixedCost, FixedCostInput } from "@/lib/api/fixed-costs";
+import type { FixedCost, FixedCostInput, NewFixedCostInput } from "@/lib/api/fixed-costs";
 import type { Platform } from "@/lib/api/platforms";
 import { budgetMonthOf } from "@/lib/budget-month";
 import { addMonths, todayJakarta } from "@/lib/month";
@@ -30,11 +30,11 @@ export const fixedCostsHandlers = [
     HttpResponse.json({ bulanIni: current(), bulanTerakhir: last(), items: state.platforms.filter((p) => p.isActive && p.jenis === "biaya_tetap").map(toDto) }),
   ),
   http.post("*/api/fixed-costs", async ({ request }) => {
-    const b = (await request.json()) as Required<FixedCostInput>;
+    const b = (await request.json()) as NewFixedCostInput & { nominal: number; mulai: string };
     if (taken(b.name)) return problem(409, "PLATFORM_NAME_TAKEN", "Nama sudah dipakai platform lain.");
     const created: Platform = {
-      id: `p-${crypto.randomUUID().slice(0, 8)}`, name: b.name.trim(), jenis: "biaya_tetap", aliases: [], isActive: true, sortOrder: 99,
-      warna: null, catatan: null, hasData: true, recentUseCount: 0, tanggalJatuhTempo: b.tanggalJatuhTempo || null,
+      id: `p-${crypto.randomUUID().slice(0, 8)}`, name: b.name.trim(), jenis: "biaya_tetap", aliases: b.aliases ?? [], isActive: true, sortOrder: 99,
+      warna: b.warna ?? null, catatan: b.catatan ?? null, hasData: true, recentUseCount: 0, tanggalJatuhTempo: b.tanggalJatuhTempo || null,
     };
     state.platforms.push(created);
     fill(created.id, b.nominal, b.mulai);
