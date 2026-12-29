@@ -130,7 +130,7 @@ describe("RencanaView", () => {
         HttpResponse.json({
           months: ["2027-01"],
           groups: [{ jenis: "cicilan_utang", platforms: [{ platformId: "p-paylater-a", name: "Paylater A", isActive: true, total: 0, cells: {} }] }],
-          summary: [{ bulan: "2027-01", masuk: 9000000, keluar: 19020000, sisa: -10020000, saldo: -1480000, tabunganAmanKumulatif: 0, expectedTabungan: 0, tabunganSesuaiTarget: 0, sisaCicilanKeDepan: 0, status: "minus", byJenis: { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 }, selisihRealisasiRencana: null }],
+          summary: [{ bulan: "2027-01", masuk: 9000000, keluar: 19020000, sisa: -10020000, saldo: -1480000, tabunganAmanKumulatif: 0, expectedTabungan: 0, tabunganSesuaiTarget: 0, sisaCicilanKeDepan: 0, status: "minus", byJenis: { pemasukan: 0, pemasukan_tambahan: 0, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 0 }, selisihRealisasiRencana: null }],
         }),
       ),
     );

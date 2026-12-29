@@ -40,7 +40,7 @@ public sealed class WorkbookExporter(SummaryService summary, CashflowInputLoader
         [
             "Bulan", "Total Masuk", "Total Keluar", "Sisa Bulan Ini", "Total Saldo", "Status", "Tabungan Aman (Kumulatif)",
             "Tabungan Aman Bulan Ini", "Tabungan Sesuai Target", "Sisa Cicilan ke Depan", "Pemasukan", "Pemasukan Tambahan",
-            "Pengeluaran Rutin", "Cicilan Utang", "Selisih Masuk", "Selisih Keluar", "Selisih Sisa",
+            "Biaya Tetap", "Pengeluaran Rutin", "Cicilan Utang", "Selisih Masuk", "Selisih Keluar", "Selisih Sisa",
         ];
         WriteHeader(sheet, headers);
 
@@ -64,13 +64,14 @@ public sealed class WorkbookExporter(SummaryService summary, CashflowInputLoader
             Money(sheet, row, 10, r.SisaCicilanKeDepan);
             Money(sheet, row, 11, r.ByJenis["pemasukan"]);
             Money(sheet, row, 12, r.ByJenis["pemasukan_tambahan"]);
-            Money(sheet, row, 13, r.ByJenis["pengeluaran_rutin"]);
-            Money(sheet, row, 14, r.ByJenis["cicilan_utang"]);
+            Money(sheet, row, 13, r.ByJenis["biaya_tetap"]);
+            Money(sheet, row, 14, r.ByJenis["pengeluaran_rutin"]);
+            Money(sheet, row, 15, r.ByJenis["cicilan_utang"]);
             if (r.SelisihRealisasiRencana is { } s)
             {
-                Money(sheet, row, 15, s.Masuk);
-                Money(sheet, row, 16, s.Keluar);
-                Money(sheet, row, 17, s.Sisa);
+                Money(sheet, row, 16, s.Masuk);
+                Money(sheet, row, 17, s.Keluar);
+                Money(sheet, row, 18, s.Sisa);
             }
 
             row++;
@@ -133,6 +134,7 @@ public sealed class WorkbookExporter(SummaryService summary, CashflowInputLoader
     {
         Jenis.Pemasukan => "Pemasukan",
         Jenis.PemasukanTambahan => "Pemasukan Tambahan",
+        Jenis.BiayaTetap => "Biaya Tetap",
         Jenis.PengeluaranRutin => "Pengeluaran Rutin",
         _ => "Cicilan Utang",
     };

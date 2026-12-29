@@ -983,7 +983,7 @@ namespace Planner.Infrastructure.Persistence.Migrations
 
                     b.ToTable("platforms", null, t =>
                         {
-                            t.HasCheckConstraint("ck_platforms_jenis", "jenis in ('pemasukan','pemasukan_tambahan','pengeluaran_rutin','cicilan_utang')");
+                            t.HasCheckConstraint("ck_platforms_jenis", "jenis in ('pemasukan','pemasukan_tambahan','biaya_tetap','pengeluaran_rutin','cicilan_utang')");
                         });
                 });
 

@@ -31,7 +31,7 @@ export function runScenario(input: ScenarioInput): ScenarioResult {
   const rows = buildRows("proyeksi");
   const delta = new Map<Month, Record<Jenis, number>>();
   const add = (bulan: Month, jenis: Jenis, n: number) => {
-    const cur = delta.get(bulan) ?? { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 };
+    const cur = delta.get(bulan) ?? { pemasukan: 0, pemasukan_tambahan: 0, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 0 };
     cur[jenis] += n;
     delta.set(bulan, cur);
   };
@@ -58,13 +58,14 @@ export function runScenario(input: ScenarioInput): ScenarioResult {
     const byJenis = {
       pemasukan: r.byJenis.pemasukan,
       pemasukan_tambahan: r.byJenis.pemasukan_tambahan + (d?.pemasukan_tambahan ?? 0),
+      biaya_tetap: r.byJenis.biaya_tetap,
       pengeluaran_rutin: r.byJenis.pengeluaran_rutin + (d?.pengeluaran_rutin ?? 0),
       cicilan_utang: r.byJenis.cicilan_utang + (d?.cicilan_utang ?? 0),
     };
     const masuk = byJenis.pemasukan + byJenis.pemasukan_tambahan;
-    const keluar = byJenis.pengeluaran_rutin + byJenis.cicilan_utang;
+    const keluar = byJenis.biaya_tetap + byJenis.pengeluaran_rutin + byJenis.cicilan_utang;
     saldo += masuk - keluar;
-    return { bulan: r.bulan, masuk, keluar, saldo, status: statusOf(saldo, settings.bufferMinimum), byJenis, lines: [], terbayar: { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 }, penyesuaian: 0, keTabungan: 0 };
+    return { bulan: r.bulan, masuk, keluar, saldo, status: statusOf(saldo, settings.bufferMinimum), byJenis, lines: [], terbayar: { pemasukan: 0, pemasukan_tambahan: 0, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 0 }, penyesuaian: 0, keTabungan: 0 };
   });
   const lowest = months.reduce((m, x) => (x.saldo < m.saldo ? x : m), months[0]);
   const costs = input.loans.map((loan, i) => ({

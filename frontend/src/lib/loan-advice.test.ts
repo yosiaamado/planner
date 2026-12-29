@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ScenarioResult } from "@/lib/api/simulation";
 import { extraIncomeRisk, safeSlip, slipLines } from "./loan-advice";
 
-const none = { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 };
+const none = { pemasukan: 0, pemasukan_tambahan: 0, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 0 };
 const month = (bulan: string, saldo: number, extra = 0, received = 0): ScenarioResult["months"][number] => ({
   bulan, saldo, masuk: 0, keluar: 0, status: "aman", lines: [], penyesuaian: 0, keTabungan: 0,
   byJenis: { ...none, pemasukan_tambahan: extra }, terbayar: { ...none, pemasukan_tambahan: received },

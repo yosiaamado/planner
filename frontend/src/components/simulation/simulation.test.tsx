@@ -16,13 +16,13 @@ const LOANS = [
   { id: "l-2", nama: "Pinjaman pribadi 3 jt", tipe: "pribadi", status: "rencana", cair: 3000000 },
 ];
 
-const NONE = { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 };
+const NONE = { pemasukan: 0, pemasukan_tambahan: 0, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 0 };
 
 function result(over: Partial<ScenarioResult> = {}): ScenarioResult {
   return {
     months: [
-      { bulan: "2026-12", masuk: 1, keluar: 1, saldo: 13085345, status: "aman", byJenis: { pemasukan: 0, pemasukan_tambahan: 1, pengeluaran_rutin: 0, cicilan_utang: 1 }, lines: [], terbayar: NONE, penyesuaian: 0, keTabungan: 0 },
-      { bulan: "2027-01", masuk: 1, keluar: 1, saldo: -1480000, status: "minus", byJenis: { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 1 }, lines: [], terbayar: NONE, penyesuaian: 0, keTabungan: 0 },
+      { bulan: "2026-12", masuk: 1, keluar: 1, saldo: 13085345, status: "aman", byJenis: { pemasukan: 0, pemasukan_tambahan: 1, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 1 }, lines: [], terbayar: NONE, penyesuaian: 0, keTabungan: 0 },
+      { bulan: "2027-01", masuk: 1, keluar: 1, saldo: -1480000, status: "minus", byJenis: { pemasukan: 0, pemasukan_tambahan: 0, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 1 }, lines: [], terbayar: NONE, penyesuaian: 0, keTabungan: 0 },
     ],
     saldoTerendah: { bulan: "2027-01", saldo: -1480000 },
     bulanMinus: 1,
@@ -236,8 +236,8 @@ describe("SimulationView", () => {
   it("orders the monthly table like Rencana and shows what is already paid", async () => {
     const base = result();
     const months = base.months.map((m, i) =>
-      i === 0 ? { ...m, byJenis: { ...m.byJenis, pemasukan: 6000000, cicilan_utang: 5000000, pengeluaran_rutin: 6000000 }, lines: [
-        { label: "Kos", jenis: "pengeluaran_rutin" as const, nominal: 2000000, source: "platform" as const },
+      i === 0 ? { ...m, byJenis: { ...m.byJenis, pemasukan: 6000000, cicilan_utang: 5000000, biaya_tetap: 2000000, pengeluaran_rutin: 4000000 }, lines: [
+        { label: "Kos", jenis: "biaya_tetap" as const, nominal: 2000000, source: "platform" as const },
         { label: "Biaya hidup", jenis: "pengeluaran_rutin" as const, nominal: 3000000, source: "platform" as const },
         { label: "Kelepasan", jenis: "pengeluaran_rutin" as const, nominal: 1000000, source: "scenario" as const },
       ], terbayar: { ...NONE, cicilan_utang: 3000000, pengeluaran_rutin: 2000000 }, penyesuaian: -920635 } : m,
@@ -248,14 +248,14 @@ describe("SimulationView", () => {
     await user.click(screen.getByRole("button", { name: "Hitung simulasi" }));
     const table = await screen.findByRole("table");
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Bulan", "Pemasukan", "Cicilan utang", "Terbayar", "Pemasukan tambahan", "Pengeluaran rutin", "Sisa bulan itu", "Saldo akhir", "Status",
+      "Bulan", "Pemasukan", "Cicilan utang", "Biaya tetap", "Sisa bulan itu", "Pengeluaran rutin", "Pemasukan tambahan", "Saldo akhir", "Status",
     ]);
     const row = within(table).getAllByRole("row")[1];
-    expect(row).toHaveTextContent("Rp3.000.000");
+    expect(row).toHaveTextContent("terbayar Rp3.000.000");
     expect(row).toHaveTextContent("sisa Rp2.000.000");
     expect(row).toHaveTextContent("terbayar Rp2.000.000");
     // Salary minus instalments and rent; living costs and slips are left out.
-    expect(within(row).getByText("setelah Kos Rp2.000.000").closest("td")).toHaveTextContent("-Rp1.000.000");
+    expect(within(row).getByText("setelah biaya tetap Rp2.000.000").closest("td")).toHaveTextContent("-Rp1.000.000");
     expect(row).toHaveTextContent("penyesuaian -Rp920.635");
   });
 

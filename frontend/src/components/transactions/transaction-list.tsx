@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { TransactionFilterBar, type TransactionFilterValue } from "./transaction-filters";
 import { TransactionFormSheet } from "./transaction-form-sheet";
 
-const JENISES = new Set(["pemasukan", "pemasukan_tambahan", "pengeluaran_rutin", "cicilan_utang"]);
+const JENISES = new Set(["pemasukan", "pemasukan_tambahan", "biaya_tetap", "pengeluaran_rutin", "cicilan_utang"]);
 
 export function TransactionList() {
   const router = useRouter();

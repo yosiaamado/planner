@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetDailyReportsMock } from "@/mocks/handlers/daily-reports";
-import { resetMockState } from "@/mocks/handlers/state";
+import { resetMockState, state } from "@/mocks/handlers/state";
 import { server } from "@/mocks/server";
 import { renderWithClient } from "@/test/render";
 import { DailyLinksForm } from "./daily-links-form";
@@ -13,6 +13,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 let putBody: unknown;
 beforeEach(() => {
   resetMockState();
+  // A second routine platform to switch to; fixed costs cannot be linked.
+  state.platforms.find((p) => p.id === "p-kos")!.jenis = "pengeluaran_rutin";
   resetDailyReportsMock();
   putBody = undefined;
   server.events.removeAllListeners();
@@ -29,6 +31,14 @@ async function openSelect(user: ReturnType<typeof userEvent.setup>, label: strin
 }
 
 describe("DailyLinksForm", () => {
+  it("does not offer fixed costs for daily spending", async () => {
+    resetMockState();
+    const user = userEvent.setup();
+    renderWithClient(<DailyLinksForm />);
+    const expense = await openSelect(user, "Platform pengeluaran harian");
+    expect(within(expense).getAllByRole("option").map((o) => o.textContent)).toEqual(["Biaya hidup"]);
+  });
+
   it("offers only platforms of the matching jenis", async () => {
     const user = userEvent.setup();
     renderWithClient(<DailyLinksForm />);

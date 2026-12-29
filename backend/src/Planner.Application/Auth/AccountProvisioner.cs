@@ -13,7 +13,7 @@ public sealed class AccountProvisioner(IAppDbContext db, IAppClock clock) : IApp
     [
         ("Gaji", Jenis.Pemasukan),
         ("Pemasukan lain", Jenis.PemasukanTambahan),
-        ("Kos", Jenis.PengeluaranRutin),
+        ("Kos", Jenis.BiayaTetap),
         ("Biaya hidup", Jenis.PengeluaranRutin),
         ("Pengeluaran lain", Jenis.PengeluaranRutin),
     ];

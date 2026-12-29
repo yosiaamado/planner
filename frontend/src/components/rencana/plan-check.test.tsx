@@ -18,7 +18,7 @@ const cellStatus = (over: Partial<PlanCellStatus> = {}): PlanCellStatus => ({
 });
 const summaryRow = (bulan: string) => ({
   bulan, masuk: 9000000, keluar: 3000000, sisa: 6000000, saldo: 8000000, tabunganAmanKumulatif: 0, expectedTabungan: 0, tabunganSesuaiTarget: 0, sisaCicilanKeDepan: 0, status: "aman",
-  byJenis: { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 }, selisihRealisasiRencana: null, realisasiSisa: null, mutasiTabungan: 0, tabungan: 0, totalAset: 8000000,
+  byJenis: { pemasukan: 0, pemasukan_tambahan: 0, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 0 }, selisihRealisasiRencana: null, realisasiSisa: null, mutasiTabungan: 0, tabungan: 0, totalAset: 8000000,
 });
 const row = (platformId: string, name: string, status: Record<string, PlanCellStatus>, extra: object = {}) => ({
   platformId, name, isActive: true, total: 1500000, dailyLink: null, cells: { "2026-12": { nominal: 1500000, manualNominal: 1500000, loanNominal: 0, loanIds: [], locked: false } }, status, ...extra,

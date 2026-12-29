@@ -6,6 +6,7 @@ import { dailyHandlers } from "./daily";
 import { dailyReportsHandlers } from "./daily-reports";
 import { dashboardHandlers } from "./dashboard";
 import { exportHandlers } from "./export";
+import { fixedCostsHandlers } from "./fixed-costs";
 import { historyHandlers } from "./history";
 import { joinPlanHandlers } from "./join-plans";
 import { livingCostHandlers } from "./living-cost";
@@ -28,6 +29,7 @@ export const handlers = [
   ...platformsHandlers,
   ...billsHandlers,
   ...plansHandlers,
+  ...fixedCostsHandlers,
   ...loansHandlers,
   ...summaryHandlers,
   ...simulationHandlers,

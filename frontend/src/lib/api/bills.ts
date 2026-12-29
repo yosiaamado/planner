@@ -61,7 +61,7 @@ export function describeBillError(e: unknown): string {
     if (e.code === "ADJUSTMENT_EXISTS") return "Tagihan ini sudah ditandai lunas. Data sudah diperbarui.";
     if (e.code === "NO_BILL") return "Tidak ada rencana tagihan untuk platform ini di bulan tersebut, jadi tidak ada yang bisa ditandai lunas.";
     if (e.code === "ADJUSTMENT_FUTURE_MONTH") return "Tagihan bulan yang belum berjalan belum bisa ditandai lunas.";
-    if (e.code === "PLATFORM_JENIS_MISMATCH") return "Hanya pengeluaran rutin dan cicilan utang yang punya tagihan.";
+    if (e.code === "PLATFORM_JENIS_MISMATCH") return "Hanya biaya tetap, pengeluaran rutin, dan cicilan utang yang punya tagihan.";
     if (e.code === "NOT_FOUND") return "Tagihan ini sudah tidak ada. Data sudah diperbarui.";
   }
   return describeError(e);

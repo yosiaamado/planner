@@ -1,4 +1,4 @@
-import { Building2, CalendarCheck, CalendarDays, ChartColumn, ChartPie, Ellipsis, FlaskConical, History, Landmark, PiggyBank, LayoutDashboard, Settings, SquarePen, Tags, Users, type LucideIcon } from "lucide-react";
+import { Building2, CalendarCheck, CalendarDays, ChartColumn, ChartPie, Ellipsis, FlaskConical, History, Landmark, PiggyBank, LayoutDashboard, Repeat, Settings, SquarePen, Tags, Users, type LucideIcon } from "lucide-react";
 import type { AppMode } from "@/lib/app-mode";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; description?: string };
@@ -14,6 +14,7 @@ export const MAIN_NAV: NavItem[] = [
 export const MORE_NAV: NavItem[] = [
   { href: "/pinjaman", label: "Pinjaman", icon: Landmark, description: "Pinjaman aktif, rencana, dan biayanya" },
   { href: "/tabungan", label: "Tabungan", icon: PiggyBank, description: "Setor, tarik, dan saldo tabungan" },
+  { href: "/biaya-tetap", label: "Biaya tetap", icon: Repeat, description: "Kos, internet, dan biaya yang sama tiap bulan" },
   { href: "/join-plan", label: "Join Plan", icon: Users, description: "Nabung bareng untuk satu tujuan" },
   { href: "/simulasi", label: "Simulasi", icon: FlaskConical, description: "Coba dan bandingkan pinjaman baru" },
   { href: "/platform", label: "Platform", icon: Building2, description: "Sumber pemasukan, tagihan, dan cicilan" },

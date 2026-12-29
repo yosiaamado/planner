@@ -192,7 +192,7 @@ public sealed class PlanTests : IClassFixture<ApiFixture>
         var grid = await (await client.GetAsync("/api/plans/grid?from=2026-12&to=2026-12")).ReadJsonAsync();
 
         grid.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("jenis").GetString())
-            .Should().Equal("pemasukan", "pemasukan_tambahan", "pengeluaran_rutin", "cicilan_utang");
+            .Should().Equal("pemasukan", "pemasukan_tambahan", "biaya_tetap", "pengeluaran_rutin", "cicilan_utang");
         grid.GetProperty("groups").EnumerateArray().Single(g => g.GetProperty("jenis").GetString() == "pengeluaran_rutin")
             .GetProperty("platforms").EnumerateArray().Should().BeEmpty();
     }

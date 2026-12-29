@@ -68,6 +68,7 @@ export function buildRows(mode: Mode): MonthRow[] {
       byJenis: {
         pemasukan: masuk - tambahan,
         pemasukan_tambahan: tambahan,
+        biaya_tetap: 0,
         pengeluaran_rutin: rutin > keluar ? keluar : rutin,
         cicilan_utang: Math.max(0, keluar - rutin),
       },

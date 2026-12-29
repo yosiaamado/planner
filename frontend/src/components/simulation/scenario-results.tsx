@@ -9,7 +9,6 @@ import { Money } from "@/components/ui/money";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
 import { DataTable, type Column } from "@/components/summary/data-table";
-import { useDailyLinks } from "@/lib/api/daily-reports";
 import type { ScenarioResult } from "@/lib/api/simulation";
 import type { MonthStatus } from "@/lib/api/types";
 import { formatRupiah } from "@/lib/format";
@@ -141,22 +140,14 @@ function Note({ children }: { children: React.ReactNode }) {
 
 function InstalmentCell({ month }: { month: Month }) {
   const added = newInstalments(month);
-  return (
-    <>
-      <Money value={month.byJenis.cicilan_utang} />
-      {added > 0 ? <Note>termasuk {formatRupiah(added)} baru</Note> : null}
-    </>
-  );
-}
-
-function PaidCell({ month }: { month: Month }) {
   const paid = month.terbayar.cicilan_utang;
-  if (paid === 0) return <span className="text-muted">–</span>;
   const left = month.byJenis.cicilan_utang - paid;
   return (
     <>
-      <Money value={paid} />
-      <Note>{left > 0 ? `sisa ${formatRupiah(left)}` : "lunas"}</Note>
+      <Money value={month.byJenis.cicilan_utang} />
+      {paid > 0 ? <Note>terbayar {formatRupiah(paid)}</Note> : null}
+      {paid > 0 ? <Note>{left > 0 ? `sisa ${formatRupiah(left)}` : "lunas"}</Note> : null}
+      {added > 0 ? <Note>termasuk {formatRupiah(added)} baru</Note> : null}
     </>
   );
 }
@@ -173,19 +164,27 @@ function RoutineCell({ month }: { month: Month }) {
   );
 }
 
-/** What the salary leaves after instalments and fixed costs. Fixed is every routine platform except the one the daily budget spends from. */
-function leftover(month: Month, daily: string | undefined) {
-  const fixed = month.lines.filter((l) => l.source === "platform" && l.jenis === "pengeluaran_rutin" && l.label !== daily);
-  const cost = fixed.reduce((sum, l) => sum + l.nominal, 0);
-  return { fixed, cost, sisa: month.byJenis.pemasukan - month.byJenis.cicilan_utang - cost };
+/** What the salary leaves after instalments and fixed costs, before daily spending and last month's balance. */
+function leftover(m: Month): number {
+  return m.byJenis.pemasukan - m.byJenis.cicilan_utang - m.byJenis.biaya_tetap;
 }
 
-function LeftoverCell({ month, daily }: { month: Month; daily: string | undefined }) {
-  const { fixed, cost, sisa } = leftover(month, daily);
+function LeftoverCell({ month }: { month: Month }) {
+  const cost = month.byJenis.biaya_tetap;
   return (
     <>
-      <Money value={sisa} />
-      {cost > 0 ? <Note>setelah {fixed.length === 1 ? fixed[0].label : "biaya tetap"} {formatRupiah(cost)}</Note> : null}
+      <Money value={leftover(month)} />
+      {cost > 0 ? <Note>setelah biaya tetap {formatRupiah(cost)}</Note> : null}
+    </>
+  );
+}
+
+function FixedCostCell({ month }: { month: Month }) {
+  const paid = month.terbayar.biaya_tetap;
+  return (
+    <>
+      <Money value={month.byJenis.biaya_tetap} />
+      {paid > 0 ? <Note>terbayar {formatRupiah(paid)}</Note> : null}
     </>
   );
 }
@@ -223,23 +222,21 @@ export function ScenarioResults({
   onApply: (i: number) => void;
   saving: boolean;
 }) {
-  const links = useDailyLinks();
-  const daily = links.data?.expense?.name;
   const index = Math.min(shown, results.length - 1);
   const many = results.length > 1;
   const bestIndex = results.reduce((best, r, i) => (r.saldoTerendah.saldo > results[best].saldoTerendah.saldo ? i : best), 0);
 
   // The whole row turns red only when the month itself falls short as well; a balance dragged below zero by earlier months marks just its cell.
-  const shortRow = (m: Month) => m.saldo < 0 && !!links.data && leftover(m, daily).sisa < 0;
+  const shortRow = (m: Month) => m.saldo < 0 && leftover(m) < 0;
 
   const columns: Column<Month>[] = [
     { id: "bulan", header: "Bulan", cell: (m) => formatMonth(m.bulan) },
     { id: "p1", header: "Pemasukan", align: "right", cell: (m) => <Money value={m.byJenis.pemasukan} /> },
     { id: "k2", header: "Cicilan utang", align: "right", cell: (m) => <InstalmentCell month={m} /> },
-    { id: "paid", header: "Terbayar", align: "right", cell: (m) => <PaidCell month={m} /> },
-    { id: "p2", header: "Pemasukan tambahan", align: "right", cell: (m) => <Money value={m.byJenis.pemasukan_tambahan} /> },
+    { id: "tetap", header: "Biaya tetap", align: "right", cell: (m) => <FixedCostCell month={m} /> },
+    { id: "sisa", header: "Sisa bulan itu", align: "right", cell: (m) => <LeftoverCell month={m} /> },
     { id: "k1", header: "Pengeluaran rutin", align: "right", cell: (m) => <RoutineCell month={m} /> },
-    ...(links.data ? [{ id: "sisa", header: "Sisa bulan itu", align: "right" as const, cell: (m: Month) => <LeftoverCell month={m} daily={daily} /> }] : []),
+    { id: "p2", header: "Pemasukan tambahan", align: "right", cell: (m) => <Money value={m.byJenis.pemasukan_tambahan} /> },
     { id: "saldo", header: "Saldo akhir", align: "right", highlight: true, cell: (m) => <BalanceCell month={m} />, cellClass: (m) => (m.saldo < 0 && !shortRow(m) ? "bg-danger-soft" : undefined) },
     { id: "status", header: "Status", cell: (m) => <MonthStatusBadge status={m.status} />, desktopOnly: true },
   ];
@@ -259,7 +256,7 @@ export function ScenarioResults({
         <CardHeader
           title="Tabel saldo per bulan"
           titleId="bulanan-title"
-          description={`Berangkat dari Rencana dan transaksi Anda yang sebenarnya. Terbayar adalah bagian cicilan utang yang sudah dibayar, jadi tidak dikurangi dua kali. ${results[index].loans.length > 0 ? "Cicilan utang sudah termasuk cicilan pinjaman baru." : "Skenario ini tanpa pinjaman baru."}${links.data ? ` Sisa bulan itu adalah pemasukan dikurangi cicilan utang dan biaya tetap seperti kos, belum dikurangi ${daily ?? "belanja harian"} dan tanpa saldo bulan sebelumnya. Satu baris merah kalau Sisa bulan itu dan Saldo akhir sama-sama minus.` : ""}`}
+          description={`Berangkat dari Rencana dan transaksi Anda yang sebenarnya. ${results[index].loans.length > 0 ? "Cicilan utang sudah termasuk cicilan pinjaman baru." : "Skenario ini tanpa pinjaman baru."} Sisa bulan itu adalah pemasukan dikurangi cicilan utang dan biaya tetap, belum dikurangi pengeluaran rutin dan tanpa saldo bulan sebelumnya. Satu baris merah kalau Sisa bulan itu dan Saldo akhir sama-sama minus.`}
         />
         <div>
           <DataTable

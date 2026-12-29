@@ -108,6 +108,7 @@ public static class MarkdownFormat
     {
         Jenis.Pemasukan => "Pemasukan",
         Jenis.PemasukanTambahan => "Pemasukan tambahan",
+        Jenis.BiayaTetap => "Biaya tetap",
         Jenis.PengeluaranRutin => "Pengeluaran rutin",
         _ => "Cicilan utang",
     };

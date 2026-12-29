@@ -38,7 +38,7 @@ export function usePlatforms(includeArchived = false) {
 
 function useInvalidatePlatforms() {
   const qc = useQueryClient();
-  return () => Promise.all(["platforms", "plans", "summary", "summary-platforms", "bills", "dashboard", "living-cost", "daily", "notifications"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(["platforms", "plans", "fixed-costs", "summary", "summary-platforms", "bills", "dashboard", "living-cost", "daily", "notifications"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 export function useSavePlatform(editId?: string) {

@@ -26,7 +26,7 @@ export function makeTransactions(): Transaction[] {
   });
   return [
     t("t-f1", "2026-11-28", "2026-12", "p-gaji", "Gaji", "pemasukan", 9000000, null),
-    t("t-f2", "2026-11-25", "2026-11", "p-kos", "Kos", "pengeluaran_rutin", 2000000, "Kos November"),
+    t("t-f2", "2026-11-25", "2026-11", "p-kos", "Kos", "biaya_tetap", 2000000, "Kos November"),
     t("t-f3", "2026-11-20", "2026-11", "p-paylater-a", "Paylater A", "cicilan_utang", 2000000, "Bayar sebagian"),
     t("t-f4", "2026-11-20", "2026-11", "p-hidup", "Biaya hidup", "pengeluaran_rutin", 450000, "Makan dan transport"),
     t("t-f5", "2026-11-12", "2026-11", "p-paylater-b", "Paylater B", "cicilan_utang", 1730000, null),

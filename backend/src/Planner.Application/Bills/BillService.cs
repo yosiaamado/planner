@@ -126,7 +126,7 @@ public sealed class BillService(IAppDbContext db, IAppClock clock, ICurrentUser 
         var platforms = await db.Platforms.AsNoTracking()
             .Where(p => (onlyPlatform == null || p.Id == onlyPlatform)
                         && p.Id != dailyExpense
-                        && (p.Jenis == Jenis.PengeluaranRutin || p.Jenis == Jenis.CicilanUtang))
+                        && (p.Jenis == Jenis.BiayaTetap || p.Jenis == Jenis.PengeluaranRutin || p.Jenis == Jenis.CicilanUtang))
             .ToListAsync(ct);
         var plans = await db.PlanItems.AsNoTracking().Where(i => i.Bulan == month)
             .GroupBy(i => i.PlatformId).Select(g => new { g.Key, Sum = g.Sum(i => i.Nominal) })

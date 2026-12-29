@@ -138,7 +138,7 @@ function buildGrid(from: string, to: string): PlanGrid {
         bulan: m, masuk, keluar, sisa: masuk - keluar, penyesuaian, saldo,
         tabunganAmanKumulatif: 0, expectedTabungan: 0, tabunganSesuaiTarget: 0, sisaCicilanKeDepan: 0,
         status: saldo < 0 ? "minus" : saldo < state.settings.bufferMinimum ? "di_bawah_buffer" : "aman",
-        byJenis: { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 },
+        byJenis: { pemasukan: 0, pemasukan_tambahan: 0, biaya_tetap: 0, pengeluaran_rutin: 0, cicilan_utang: 0 },
         selisihRealisasiRencana: selisih,
         realisasiSisa, mutasiTabungan: mutasi, tabungan, mutasiJoinPlan: 0, joinPlan: 0, totalAset: saldo + tabungan,
       });

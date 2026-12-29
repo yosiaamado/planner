@@ -68,7 +68,7 @@ public sealed class RegisterTests : IClassFixture<ApiFixture>
             .Should().Equal(
                 ("Gaji", "pemasukan", 1),
                 ("Pemasukan lain", "pemasukan_tambahan", 2),
-                ("Kos", "pengeluaran_rutin", 3),
+                ("Kos", "biaya_tetap", 3),
                 ("Biaya hidup", "pengeluaran_rutin", 4),
                 ("Pengeluaran lain", "pengeluaran_rutin", 5));
     }

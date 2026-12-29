@@ -25,7 +25,7 @@ export function parseAliases(raw: string): string[] {
 
 export function PlatformFormSheet({ open, onOpenChange, platform }: { open: boolean; onOpenChange: (o: boolean) => void; platform?: Platform }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={platform ? "Ubah platform" : "Tambah platform"} description="Sumber pemasukan, pengeluaran rutin, atau cicilan utang.">
+    <Sheet open={open} onOpenChange={onOpenChange} title={platform ? "Ubah platform" : "Tambah platform"} description="Sumber pemasukan, biaya tetap, pengeluaran rutin, atau cicilan utang.">
       <PlatformForm platform={platform} onDone={() => onOpenChange(false)} />
     </Sheet>
   );
@@ -40,7 +40,7 @@ function PlatformForm({ platform, onDone }: { platform?: Platform; onDone: () =>
   const [warna, setWarna] = useState<string | null>(platform?.warna ?? null);
   const [catatan, setCatatan] = useState(platform?.catatan ?? "");
   const [dueDay, setDueDay] = useState<number | null>(platform?.tanggalJatuhTempo ?? null);
-  const isBill = jenis === "cicilan_utang" || jenis === "pengeluaran_rutin";
+  const isBill = jenis === "cicilan_utang" || jenis === "biaya_tetap" || jenis === "pengeluaran_rutin";
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);

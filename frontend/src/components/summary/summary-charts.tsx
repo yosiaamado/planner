@@ -16,6 +16,7 @@ import { formatMonth, monthLabelShort } from "@/lib/month";
 const JENIS_FILL: Record<Jenis, string> = {
   pemasukan: "var(--chart-1)",
   pemasukan_tambahan: "color-mix(in srgb, var(--chart-1) 50%, var(--surface))",
+  biaya_tetap: "color-mix(in srgb, var(--text-muted) 55%, var(--surface))",
   pengeluaran_rutin: "var(--text-muted)",
   cicilan_utang: "color-mix(in srgb, var(--text) 55%, var(--surface))",
 };
@@ -136,6 +137,7 @@ export function JenisChart({ rows, currentMonth }: { rows: MonthRow[]; currentMo
     label: label(r.bulan),
     pemasukan: r.byJenis.pemasukan,
     pemasukan_tambahan: r.byJenis.pemasukan_tambahan,
+    biaya_tetap: -r.byJenis.biaya_tetap,
     pengeluaran_rutin: -r.byJenis.pengeluaran_rutin,
     cicilan_utang: -r.byJenis.cicilan_utang,
   }));

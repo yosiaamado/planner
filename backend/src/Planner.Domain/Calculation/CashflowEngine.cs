@@ -155,6 +155,7 @@ public static class CashflowEngine
             {
                 [Jenis.Pemasukan] = 0,
                 [Jenis.PemasukanTambahan] = 0,
+                [Jenis.BiayaTetap] = 0,
                 [Jenis.PengeluaranRutin] = 0,
                 [Jenis.CicilanUtang] = 0,
             };
@@ -174,7 +175,7 @@ public static class CashflowEngine
             }
 
             masuk[i] = jenisTotals[Jenis.Pemasukan] + jenisTotals[Jenis.PemasukanTambahan];
-            keluar[i] = jenisTotals[Jenis.PengeluaranRutin] + jenisTotals[Jenis.CicilanUtang];
+            keluar[i] = jenisTotals[Jenis.BiayaTetap] + jenisTotals[Jenis.PengeluaranRutin] + jenisTotals[Jenis.CicilanUtang];
             penyesuaian[i] = adjustmentByMonth.GetValueOrDefault(month);
             mutasi[i] = MutasiOf(input, month, savingsPlanByMonth, savingsActualByMonth);
             mutasiJoinPlan[i] = joinPlanByMonth.GetValueOrDefault(month);

@@ -49,7 +49,7 @@ public static class StatusRencanaCalculator
         var overdue = new List<OverdueItem>();
         foreach (var c in candidates)
         {
-            if (c.Jenis is not (Jenis.PengeluaranRutin or Jenis.CicilanUtang) || c.Rencana <= 0)
+            if (!c.Jenis.IsBill() || c.Rencana <= 0)
             {
                 continue;
             }

@@ -31,7 +31,7 @@ internal sealed class PlatformConfiguration : IEntityTypeConfiguration<Platform>
     public void Configure(EntityTypeBuilder<Platform> builder)
     {
         builder.ToTable("platforms", t => t.HasCheckConstraint(
-            "ck_platforms_jenis", "jenis in ('pemasukan','pemasukan_tambahan','pengeluaran_rutin','cicilan_utang')"));
+            "ck_platforms_jenis", "jenis in ('pemasukan','pemasukan_tambahan','biaya_tetap','pengeluaran_rutin','cicilan_utang')"));
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Name).HasMaxLength(60).IsRequired();

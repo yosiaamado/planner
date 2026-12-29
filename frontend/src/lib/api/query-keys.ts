@@ -11,6 +11,7 @@ export const queryKeys = {
   sessions: ["sessions"] as const,
   dashboard: ["dashboard"] as const,
   platforms: (archived: boolean) => ["platforms", archived] as const,
+  fixedCosts: ["fixed-costs"] as const,
   plans: (from: Month, to: Month) => ["plans", from, to] as const,
   transactions: (filters: TransactionFilters) => ["transactions", filters] as const,
   bills: (bulan: Month) => ["bills", bulan] as const,
@@ -32,6 +33,6 @@ export const queryKeys = {
 
 export function invalidateMoney(qc: QueryClient) {
   return Promise.all(
-    ["dashboard", "bills", "transactions", "plans", "summary", "summary-platforms", "loans", "daily", "balance-adjustments", "savings", "living-cost", "join-plans", "notifications"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
+    ["dashboard", "bills", "transactions", "plans", "fixed-costs", "summary", "summary-platforms", "loans", "daily", "balance-adjustments", "savings", "living-cost", "join-plans", "notifications"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
   );
 }

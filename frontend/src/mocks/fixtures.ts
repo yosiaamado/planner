@@ -28,7 +28,7 @@ export const platforms: Platform[] = [
   platform("p-gaji", "Gaji", "pemasukan", 1, 6),
   platform("p-thr", "THR", "pemasukan_tambahan", 1),
   platform("p-cair", "Cair Pinjaman 15 jt", "pemasukan_tambahan", 2),
-  platform("p-kos", "Kos", "pengeluaran_rutin", 1, 3),
+  platform("p-kos", "Kos", "biaya_tetap", 1, 3),
   platform("p-hidup", "Biaya hidup", "pengeluaran_rutin", 2, 12),
   platform("p-paylater-a", "Paylater A", "cicilan_utang", 1, 4),
   platform("p-paylater-b", "Paylater B", "cicilan_utang", 2, 2),
@@ -54,7 +54,7 @@ function bill(platformId: string, platformName: string, jenis: Jenis, rencana: n
 
 export function makeBills(): BillItem[] {
   return [
-    bill("p-kos", "Kos", "pengeluaran_rutin", 2000000),
+    bill("p-kos", "Kos", "biaya_tetap", 2000000),
     bill("p-hidup", "Biaya hidup", "pengeluaran_rutin", 3000000),
     bill("p-paylater-a", "Paylater A", "cicilan_utang", 2650000),
     bill("p-paylater-b", "Paylater B", "cicilan_utang", 1730000),
