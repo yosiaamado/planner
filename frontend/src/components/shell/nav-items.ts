@@ -15,7 +15,7 @@ export const MORE_NAV: NavItem[] = [
   { href: "/pinjaman", label: "Pinjaman", icon: Landmark, description: "Pinjaman aktif, rencana, dan biayanya" },
   { href: "/tabungan", label: "Tabungan", icon: PiggyBank, description: "Setor, tarik, dan saldo tabungan" },
   { href: "/join-plan", label: "Join Plan", icon: Users, description: "Nabung bareng untuk satu tujuan" },
-  { href: "/simulasi", label: "Simulasi", icon: FlaskConical, description: "Bandingkan skenario pinjaman baru" },
+  { href: "/simulasi", label: "Simulasi", icon: FlaskConical, description: "Coba dan bandingkan pinjaman baru" },
   { href: "/platform", label: "Platform", icon: Building2, description: "Sumber pemasukan, tagihan, dan cicilan" },
   { href: "/riwayat", label: "Riwayat", icon: History, description: "Catatan cicilan sebelum Desember 2026" },
   { href: "/pengaturan", label: "Pengaturan", icon: Settings, description: "Saldo awal, gaji, perangkat, password" },

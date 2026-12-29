@@ -77,6 +77,29 @@ public sealed class SimulationTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Run_ShowsWhatIsAlreadyPaid_WithoutCountingItTwice()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        async Task<JsonElement> DecemberAsync() =>
+            (await (await seed.Client.PostAsync("/api/simulations/run", new { scenarios = new[] { Scenario() } })).ReadJsonAsync())
+                .GetProperty("results")[0].GetProperty("months")[0];
+        var before = await DecemberAsync();
+        before.GetProperty("terbayar").GetProperty("cicilan_utang").GetInt64().Should().Be(0);
+
+        await seed.AddTransactionAsync(_factory, "Paylater A", new DateOnly(2026, 12, 1), new Planner.Domain.Common.YearMonth(2026, 12), 1_000_000);
+        var after = await DecemberAsync();
+
+        after.GetProperty("terbayar").GetProperty("cicilan_utang").GetInt64().Should().Be(1_000_000);
+        after.GetProperty("terbayar").GetProperty("pengeluaran_rutin").GetInt64().Should().Be(0);
+        after.GetProperty("byJenis").GetProperty("cicilan_utang").GetInt64().Should().Be(before.GetProperty("byJenis").GetProperty("cicilan_utang").GetInt64());
+        after.GetProperty("saldo").GetInt64().Should().Be(before.GetProperty("saldo").GetInt64());
+
+        var plan = await (await seed.Client.GetAsync("/api/summary?mode=proyeksi")).ReadJsonAsync();
+        var rows = plan.ValueKind == JsonValueKind.Array ? plan : plan.GetProperty("rows");
+        rows[0].GetProperty("saldo").GetInt64().Should().Be(after.GetProperty("saldo").GetInt64(), "a scenario without changes follows the real data");
+    }
+
+    [Fact]
     public async Task Run_MultipleScenarios_ReturnedInOrder()
     {
         var seed = await BudgetSeedData.CreateAsync(_factory);
@@ -324,6 +347,28 @@ public sealed class SimulationTests : IClassFixture<ApiFixture>
         body.GetProperty("saldoTerendah").GetProperty("bulan").GetString().Should().Be("2027-01");
         body.GetProperty("saldoTerendah").GetProperty("saldo").GetInt64().Should().Be(expected.GetProperty("saldoTerendah").GetProperty("saldo").GetInt64());
         body.GetProperty("checked").GetInt32().Should().Be(expected.GetProperty("checked").GetInt32());
+    }
+
+    [Fact]
+    public async Task MinimalPrincipal_OwnBuffer_ReplacesTheOneInSettings()
+    {
+        var seed = await BudgetSeedData.CreateAsync(_factory);
+        async Task<HttpResponseMessage> FindAsync(long? buffer) => await seed.Client.PostAsync("/api/simulations/minimal-principal", new
+        {
+            scenario = Scenario(exclude: [seed.Loan1Id], loans: [ScaledLoan(1_000_000)]), loanIndex = 0, step = 500_000, maxPokok = 100_000_000, buffer,
+        });
+        async Task<(long Pokok, long Saldo)> OkAsync(long? buffer)
+        {
+            var body = await (await FindAsync(buffer)).ReadJsonAsync();
+            return (body.GetProperty("pokok").GetInt64(), body.GetProperty("saldoTerendah").GetProperty("saldo").GetInt64());
+        }
+
+        var settings = await OkAsync(null);
+        var higher = await OkAsync(settings.Saldo + 1);
+        higher.Pokok.Should().Be(settings.Pokok + 500_000, "one step more is the next size that can pass");
+        higher.Saldo.Should().BeGreaterThan(settings.Saldo);
+        (await OkAsync(0)).Pokok.Should().BeLessThanOrEqualTo(settings.Pokok);
+        await (await FindAsync(-1)).AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
     }
 
     [Fact]

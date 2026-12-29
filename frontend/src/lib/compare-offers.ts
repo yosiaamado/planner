@@ -1,6 +1,5 @@
 export type LoanOffer = { cair: number; cicilan: number };
 
-export const MAX_OFFERS = 4;
 export const MAX_TENOR = 120;
 
 /** Total instalments minus the money received. */

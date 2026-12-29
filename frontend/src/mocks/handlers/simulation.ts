@@ -64,7 +64,7 @@ export function runScenario(input: ScenarioInput): ScenarioResult {
     const masuk = byJenis.pemasukan + byJenis.pemasukan_tambahan;
     const keluar = byJenis.pengeluaran_rutin + byJenis.cicilan_utang;
     saldo += masuk - keluar;
-    return { bulan: r.bulan, masuk, keluar, saldo, status: statusOf(saldo, settings.bufferMinimum), byJenis, lines: [] };
+    return { bulan: r.bulan, masuk, keluar, saldo, status: statusOf(saldo, settings.bufferMinimum), byJenis, lines: [], terbayar: { pemasukan: 0, pemasukan_tambahan: 0, pengeluaran_rutin: 0, cicilan_utang: 0 }, penyesuaian: 0, keTabungan: 0 };
   });
   const lowest = months.reduce((m, x) => (x.saldo < m.saldo ? x : m), months[0]);
   const costs = input.loans.map((loan, i) => ({
@@ -97,12 +97,13 @@ export const simulationHandlers = [
     return HttpResponse.json({ results: list.map(runScenario) });
   }),
   http.post("*/api/simulations/minimal-principal", async ({ request }) => {
-    const b = (await request.json()) as { scenario: ScenarioInput; loanIndex: number; step: number; maxPokok: number };
+    const b = (await request.json()) as { scenario: ScenarioInput; loanIndex: number; step: number; maxPokok: number; buffer?: number };
     let checked = 0;
     for (let p = 0; p <= b.maxPokok; p += b.step) {
       checked++;
-      const r = runScenario(withPokok(b.scenario, b.loanIndex, Math.max(p, 1)));
-      if (r.saldoTerendah.saldo >= settings.bufferMinimum) {
+      const r = runScenario(p === 0 ? { ...b.scenario, loans: b.scenario.loans.filter((_, i) => i !== b.loanIndex) } : withPokok(b.scenario, b.loanIndex, p));
+      if (r.saldoTerendah.saldo >= (b.buffer ?? settings.bufferMinimum)) {
+        if (p === 0) return HttpResponse.json({ found: true, pokok: 0, cair: 0, cicilan: 0, saldoTerendah: r.saldoTerendah, checked });
         const loan = r.loans[b.loanIndex];
         return HttpResponse.json({ found: true, pokok: p, cair: loan.cair, cicilan: loan.cicilan, saldoTerendah: r.saldoTerendah, checked });
       }

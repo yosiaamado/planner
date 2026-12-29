@@ -31,6 +31,10 @@ export type ScenarioResult = {
     status: MonthStatus;
     byJenis: ByJenis;
     lines: { label: string; jenis: Jenis; nominal: number; source: "platform" | "scenario" }[];
+    /** Really received or paid so far, already part of byJenis. */
+    terbayar: ByJenis;
+    penyesuaian: number;
+    keTabungan: number;
   }[];
   saldoTerendah: { bulan: Month; saldo: number };
   bulanMinus: number;
@@ -73,7 +77,7 @@ export function useRunSimulation() {
 
 export function useMinimalPrincipal() {
   return useMutation({
-    mutationFn: (body: { scenario: ScenarioInput; loanIndex: number; step: number; maxPokok: number }) =>
+    mutationFn: (body: { scenario: ScenarioInput; loanIndex: number; step: number; maxPokok: number; buffer?: number }) =>
       apiFetch<MinimalPrincipalResult>("/api/simulations/minimal-principal", { method: "POST", json: body }),
   });
 }

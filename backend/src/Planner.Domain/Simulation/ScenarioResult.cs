@@ -18,7 +18,12 @@ public sealed record ScenarioMonth(
     long Saldo,
     MonthStatus Status,
     IReadOnlyDictionary<Jenis, long> ByJenis,
-    IReadOnlyList<ScenarioLine> Lines);
+    IReadOnlyList<ScenarioLine> Lines,
+    /// <summary>What was really received or paid, per jenis. Already part of <see cref="ByJenis"/>.</summary>
+    IReadOnlyDictionary<Jenis, long> Terbayar,
+    long Penyesuaian,
+    /// <summary>Money moved out of the main balance into savings and shared plans.</summary>
+    long KeTabungan);
 
 public sealed record MonthSaldo(YearMonth Bulan, long Saldo);
 

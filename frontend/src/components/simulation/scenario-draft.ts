@@ -71,6 +71,26 @@ export function newDraft(index: number, currentMonth: Month): Draft {
   };
 }
 
+export type Offer = { id: string; nama: string; cair: number; total: number; monthly: { cicilan: number; tenor: number } | null };
+
+/** The loan in a draft as an offer to compare, or `null` while its amounts are incomplete. The principal is not needed for this. */
+export function draftOffer(d: Draft): Offer | null {
+  const base = { id: d.id, nama: d.nama.trim() || "Tanpa nama" };
+  if (d.kind === "none") return null;
+  if (d.kind === "pribadi") {
+    return positive(d.cair) && positive(d.totalKembali) && d.totalKembali >= d.cair ? { ...base, cair: d.cair, total: d.totalKembali, monthly: null } : null;
+  }
+  if (!d.tenor || d.tenor > 120) return null;
+  let { cair, cicilan } = d;
+  if (d.kind === "skala") {
+    if (!positive(d.pokok) || !positive(d.refPokok) || !positive(d.refCair) || !positive(d.refCicilan)) return null;
+    cair = Math.round((d.pokok * d.refCair) / d.refPokok);
+    cicilan = Math.round((d.pokok * d.refCicilan) / d.refPokok);
+  }
+  if (!positive(cair) || !positive(cicilan)) return null;
+  return { ...base, cair, total: cicilan * d.tenor, monthly: { cicilan, tenor: d.tenor } };
+}
+
 export type BuildResult = { ok: true; input: ScenarioInput } | { ok: false; error: string };
 
 type BuildOptions = { thrPlatformId?: string; pokokFallback?: number };

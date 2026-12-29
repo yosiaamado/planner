@@ -157,6 +157,8 @@ public sealed class MinimalPrincipalRequestValidator : AbstractValidator<Minimal
             .InclusiveBetween(1, MaxPokok).WithMessage("maxPokok harus antara 1 dan 1.000.000.000.000.")
             .Must((r, m) => r.Step is not { } step || step < 1 || (m!.Value / step) + 1 <= MaxCandidates)
             .WithMessage("Terlalu banyak kandidat pokok (maksimal 10.000); perbesar step atau kecilkan maxPokok.");
+        RuleFor(x => x.Buffer).InclusiveBetween(0, MaxPokok).When(x => x.Buffer is not null)
+            .WithMessage("Buffer harus antara 0 dan 1.000.000.000.000.");
     }
 }
 

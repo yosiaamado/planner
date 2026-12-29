@@ -15,7 +15,7 @@ public sealed class SimulationService(ScenarioRunner runner) : IApplicationServi
     public async Task<MinimalPrincipalResponse> MinimalPrincipalAsync(MinimalPrincipalRequest request, CancellationToken ct)
     {
         var context = await runner.PrepareAsync([request.Scenario!], _ => "scenario.", ct);
-        return ScenarioRunner.FindMinimalPrincipal(context, request.Scenario!, request.LoanIndex!.Value, request.Step!.Value, request.MaxPokok!.Value);
+        return ScenarioRunner.FindMinimalPrincipal(context, request.Scenario!, request.LoanIndex!.Value, request.Step!.Value, request.MaxPokok!.Value, request.Buffer);
     }
 
     public static BreakEvenResponse BreakEven(BreakEvenRequest request)

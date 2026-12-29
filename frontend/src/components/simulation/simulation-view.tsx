@@ -15,9 +15,10 @@ import { addMonths } from "@/lib/month";
 import { useCurrentMonth } from "@/lib/use-current-month";
 import { cn } from "@/lib/utils";
 import { ApplySheet } from "./apply-sheet";
-import { BreakEvenCard } from "./break-even-card";
+import { LoanAdviceCard, type AdvisedLoan } from "./loan-advice-card";
+import { OfferComparison } from "./offer-comparison";
 import { SavedScenarios } from "./saved-scenarios";
-import { draftToInput, findThr, inputToDraft, isUntouched, newDraft, type Draft } from "./scenario-draft";
+import { draftOffer, draftToInput, findThr, inputToDraft, isUntouched, newDraft, type Draft } from "./scenario-draft";
 import { SimulationGuide } from "./simulation-guide";
 import { ScenarioForm } from "./scenario-form";
 import { ScenarioResults } from "./scenario-results";
@@ -37,6 +38,7 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
   const [activeId, setActiveId] = useState(drafts[0].id);
   const [ran, setRan] = useState<Ran | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [shown, setShown] = useState(0);
   const [applyIndex, setApplyIndex] = useState<number | null>(null);
 
   const form = useRef<HTMLDivElement>(null);
@@ -54,6 +56,7 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
   const atLimit = drafts.length >= MAX_SCENARIOS;
 
   const signature = JSON.stringify(drafts.map((d) => draftToInput(d, { thrPlatformId: thrId })));
+  const offers = drafts.flatMap((d) => draftOffer(d) ?? []);
   const stale = ran !== null && ran.signature !== signature;
 
   function patch(id: string, p: Partial<Draft>) {
@@ -87,7 +90,10 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
     setErrors({});
     const inputs = built.map((b) => (b.r.ok ? b.r.input : (undefined as never)));
     run.mutate(inputs, {
-      onSuccess: ({ results }) => setRan({ results, inputs, names: drafts.map((d) => d.nama.trim()), signature }),
+      onSuccess: ({ results }) => {
+        setRan({ results, inputs, names: drafts.map((d) => d.nama.trim()), signature });
+        setShown(Math.max(0, drafts.findIndex((d) => d.id === active.id)));
+      },
     });
   }
 
@@ -101,6 +107,14 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
 
   function loadSaved(s: SavedScenario) {
     const loaded = inputToDraft(s.input, s.nama, drafts.length, currentMonth, thrId);
+    open(loaded, `${s.nama} dimuat. Tekan Hitung simulasi untuk melihat hasilnya.`);
+  }
+
+  function takeAdvice(loan: AdvisedLoan) {
+    open({ ...newDraft(drafts.length, currentMonth), nama: "Saran pinjaman", kind: "institusi", ...loan }, "Saran dibuka sebagai skenario. Tekan Hitung simulasi untuk rinciannya.");
+  }
+
+  function open(loaded: Draft, message: string) {
     // A page that was just opened holds one blank scenario; take its place instead of sitting next to it.
     if (drafts.length === 1 && isUntouched(drafts[0], currentMonth)) {
       setDrafts([loaded]);
@@ -108,7 +122,7 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
     } else {
       add(loaded);
     }
-    toast.success(`${s.nama} dimuat. Tekan Hitung simulasi untuk melihat hasilnya.`);
+    toast.success(message);
     form.current?.scrollIntoView?.({ block: "start" });
   }
 
@@ -120,7 +134,7 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
       <PageHeader
         eyebrow="Tidak mengubah data asli"
         title="Simulasi"
-        description={`Coba sampai ${MAX_SCENARIOS} skenario pinjaman berdampingan dan lihat dampaknya pada saldo tiap bulan.`}
+        description={`Coba satu pinjaman, atau bandingkan sampai ${MAX_SCENARIOS}, dan lihat dampaknya pada saldo tiap bulan.`}
       />
 
       <SimulationGuide buffer={buffer} />
@@ -196,6 +210,7 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
             Simulasi gagal. {describeError(run.error)}
           </p>
         ) : null}
+        {offers.length > 1 ? <OfferComparison offers={offers} /> : null}
       </Card>
       </div>
 
@@ -209,6 +224,8 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
           <ScenarioResults
             results={ran.results}
             names={ran.names}
+            shown={shown}
+            onShow={setShown}
             buffer={buffer}
             stale={stale}
             canApply={ran.inputs.map((i) => i.loans.length > 0)}
@@ -219,7 +236,7 @@ function SimulationBody({ currentMonth }: { currentMonth: Month }) {
         </div>
       ) : null}
 
-      <BreakEvenCard />
+      <LoanAdviceCard currentMonth={currentMonth} months={months} settingsBuffer={buffer} example={active} canUse={!atLimit} onUse={takeAdvice} />
 
       {ran && applyIndex !== null && ran.inputs[applyIndex] ? (
         <ApplySheet

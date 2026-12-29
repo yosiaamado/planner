@@ -110,6 +110,8 @@ public static class ScenarioCalculator
         var order = platforms.Select((p, i) => (p.Id, Index: i)).ToDictionary(x => x.Id, x => x.Index);
         var byId = platforms.ToDictionary(p => p.Id);
 
+        var actuals = prepared.Actuals.ToLookup(a => a.Month);
+
         var months = window.Select(m => new ScenarioMonth(
             m.Month,
             m.Masuk,
@@ -125,7 +127,10 @@ public static class ScenarioCalculator
                     byId[kv.Key].Jenis,
                     kv.Value,
                     byId[kv.Key].IsVirtual ? ScenarioLineSource.Scenario : ScenarioLineSource.Platform))
-                .ToList())).ToList();
+                .ToList(),
+            Enum.GetValues<Jenis>().ToDictionary(j => j, j => actuals[m.Month].Where(a => byId[a.PlatformId].Jenis == j).Sum(a => a.Nominal)),
+            m.Penyesuaian,
+            m.MutasiTabungan + m.MutasiJoinPlan)).ToList();
 
         var lowest = window[0];
         foreach (var m in window)

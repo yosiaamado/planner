@@ -4,8 +4,8 @@ import { formatRupiah } from "@/lib/format";
 
 const STEPS = [
   { title: "Isi skenario", body: "Pilih jenis pinjaman yang mau dicoba. Biarkan “Tanpa pinjaman baru” untuk melihat kondisi sekarang." },
-  { title: "Bandingkan", body: "Tambah skenario lain, misalnya tenor atau nominal berbeda, lalu tekan Hitung." },
-  { title: "Baca hasilnya", body: "Lihat saldo terendah dulu. Kalau minus, uang Anda tidak cukup di bulan itu." },
+  { title: "Bandingkan (opsional)", body: "Punya tawaran lain? Tambah sebagai skenario. Yang paling murah langsung muncul begitu dua tawaran terisi." },
+  { title: "Baca hasilnya", body: "Tekan Hitung, lalu buka tab tiap skenario. Lihat saldo terendah dulu. Kalau minus, uang Anda tidak cukup di bulan itu." },
 ];
 
 function terms(buffer: number | undefined) {

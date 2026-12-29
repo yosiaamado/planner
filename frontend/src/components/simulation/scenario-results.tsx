@@ -1,12 +1,10 @@
 "use client";
 
-import { BookmarkPlus, Rocket } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { BookmarkPlus, Rocket, ShieldCheck } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { Badge, MonthStatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
 import { Money } from "@/components/ui/money";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
@@ -16,7 +14,7 @@ import type { MonthStatus } from "@/lib/api/types";
 import { formatRupiah } from "@/lib/format";
 import { formatMonth } from "@/lib/month";
 import { cn } from "@/lib/utils";
-import { ScenarioSwatch } from "./scenario-style";
+import { ScenarioSummary } from "./scenario-summary";
 
 const SimulationChart = lazy(() => import("./simulation-chart"));
 
@@ -34,12 +32,7 @@ const STATUS_DELTA = {
   aman: { label: "Aman", tone: "success", trend: "up" },
 } as const;
 
-const GRID_COLS = ["", "", "md:grid-cols-2", "md:grid-cols-3", "md:grid-cols-2 xl:grid-cols-4"];
-
 type CardProps = {
-  index: number;
-  /** The only result: spread it over the full row instead of leaving half of it empty. */
-  alone: boolean;
   best: boolean;
   name: string;
   result: ScenarioResult;
@@ -51,15 +44,12 @@ type CardProps = {
   saving: boolean;
 };
 
-function ResultCard({ index, alone, best, name, result: r, buffer, stale, canApply, onSave, onApply, saving }: CardProps) {
+function ResultCard({ best, name, result: r, buffer, stale, canApply, onSave, onApply, saving }: CardProps) {
   const status = statusOf(r.saldoTerendah.saldo, buffer);
   return (
-    <Card as="article" aria-label={`Hasil ${name}`} index={index} className={cn("flex flex-col", alone && "md:grid md:grid-cols-2 md:gap-x-8")}>
+    <Card as="article" aria-label={`Hasil ${name}`} index={0} className="flex flex-col md:grid md:grid-cols-2 md:gap-x-8">
       <div className="col-span-full flex items-start justify-between gap-3">
-        <h3 className="flex min-w-0 items-center gap-2 break-words text-base font-semibold">
-          <ScenarioSwatch index={index} />
-          <span className="min-w-0 break-words">{name}</span>
-        </h3>
+        <h3 className="min-w-0 break-words text-base font-semibold">{name}</h3>
         <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
           {best ? <Badge tone="accent">Paling aman</Badge> : null}
           {stale ? <Badge tone="warning">Belum diperbarui</Badge> : null}
@@ -77,7 +67,7 @@ function ResultCard({ index, alone, best, name, result: r, buffer, stale, canApp
         caption={formatMonth(r.saldoTerendah.bulan)}
       />
 
-      <dl className={cn("mt-5 space-y-2.5 border-t border-border pt-4 text-sm", alone && "md:border-t-0 md:pt-0")}>
+      <dl className="mt-5 space-y-2.5 border-t border-border pt-4 text-sm md:border-t-0 md:pt-0">
         {r.loans.map((l) => (
           <div key={l.nama} className="space-y-1 rounded-2xl bg-surface-2 p-3">
             <dt className="font-medium">{l.nama}</dt>
@@ -106,7 +96,7 @@ function ResultCard({ index, alone, best, name, result: r, buffer, stale, canApp
         <Row label={`Saldo ${formatMonth(r.saldoAkhir.bulan)}`} value={formatRupiah(r.saldoAkhir.saldo)} danger={r.saldoAkhir.saldo < 0} />
       </dl>
 
-      <div className={cn("col-span-full mt-auto flex flex-col gap-2 pt-5 sm:flex-row", !alone && "xl:flex-col")}>
+      <div className="col-span-full mt-auto flex flex-col gap-2 pt-5 sm:flex-row">
         <Button variant="secondary" onClick={onSave} disabled={saving} aria-label={`Simpan ${name}`}>
           <BookmarkPlus className="size-4" aria-hidden />
           Simpan
@@ -137,12 +127,48 @@ function newInstalments(m: Month): number {
   return m.lines.reduce((sum, l) => (l.source === "scenario" && l.jenis === "cicilan_utang" ? sum + l.nominal : sum), 0);
 }
 
+function Note({ children }: { children: React.ReactNode }) {
+  return <span className="block whitespace-nowrap text-xs font-normal text-muted">{children}</span>;
+}
+
 function InstalmentCell({ month }: { month: Month }) {
   const added = newInstalments(month);
   return (
     <>
       <Money value={month.byJenis.cicilan_utang} />
-      {added > 0 ? <span className="block text-xs text-muted">termasuk {formatRupiah(added)} baru</span> : null}
+      {added > 0 ? <Note>termasuk {formatRupiah(added)} baru</Note> : null}
+    </>
+  );
+}
+
+function PaidCell({ month }: { month: Month }) {
+  const paid = month.terbayar.cicilan_utang;
+  if (paid === 0) return <span className="text-muted">–</span>;
+  const left = month.byJenis.cicilan_utang - paid;
+  return (
+    <>
+      <Money value={paid} />
+      <Note>{left > 0 ? `sisa ${formatRupiah(left)}` : "lunas"}</Note>
+    </>
+  );
+}
+
+function RoutineCell({ month }: { month: Month }) {
+  const paid = month.terbayar.pengeluaran_rutin;
+  return (
+    <>
+      <Money value={month.byJenis.pengeluaran_rutin} />
+      {paid > 0 ? <Note>terbayar {formatRupiah(paid)}</Note> : null}
+    </>
+  );
+}
+
+function BalanceCell({ month }: { month: Month }) {
+  return (
+    <>
+      <Money value={month.saldo} className="font-semibold" />
+      {month.penyesuaian !== 0 ? <Note>penyesuaian {formatRupiah(month.penyesuaian)}</Note> : null}
+      {month.keTabungan !== 0 ? <Note>ke tabungan {formatRupiah(month.keTabungan)}</Note> : null}
     </>
   );
 }
@@ -150,6 +176,8 @@ function InstalmentCell({ month }: { month: Month }) {
 export function ScenarioResults({
   results,
   names,
+  shown,
+  onShow,
   buffer,
   stale,
   canApply,
@@ -159,6 +187,8 @@ export function ScenarioResults({
 }: {
   results: ScenarioResult[];
   names: string[];
+  shown: number;
+  onShow: (i: number) => void;
   buffer: number;
   stale: boolean;
   canApply: boolean[];
@@ -166,54 +196,34 @@ export function ScenarioResults({
   onApply: (i: number) => void;
   saving: boolean;
 }) {
-  const [picked, setPicked] = useState(0);
-  const index = Math.min(picked, results.length - 1);
+  const index = Math.min(shown, results.length - 1);
+  const many = results.length > 1;
   const bestIndex = results.reduce((best, r, i) => (r.saldoTerendah.saldo > results[best].saldoTerendah.saldo ? i : best), 0);
 
   const columns: Column<Month>[] = [
     { id: "bulan", header: "Bulan", cell: (m) => formatMonth(m.bulan) },
     { id: "p1", header: "Pemasukan", align: "right", cell: (m) => <Money value={m.byJenis.pemasukan} /> },
-    { id: "p2", header: "Pemasukan tambahan", align: "right", cell: (m) => <Money value={m.byJenis.pemasukan_tambahan} /> },
-    { id: "k1", header: "Pengeluaran rutin", align: "right", cell: (m) => <Money value={m.byJenis.pengeluaran_rutin} /> },
     { id: "k2", header: "Cicilan utang", align: "right", cell: (m) => <InstalmentCell month={m} /> },
-    { id: "saldo", header: "Saldo akhir", align: "right", highlight: true, cell: (m) => <Money value={m.saldo} className="font-semibold" /> },
+    { id: "paid", header: "Terbayar", align: "right", cell: (m) => <PaidCell month={m} /> },
+    { id: "p2", header: "Pemasukan tambahan", align: "right", cell: (m) => <Money value={m.byJenis.pemasukan_tambahan} /> },
+    { id: "k1", header: "Pengeluaran rutin", align: "right", cell: (m) => <RoutineCell month={m} /> },
+    { id: "saldo", header: "Saldo akhir", align: "right", highlight: true, cell: (m) => <BalanceCell month={m} /> },
     { id: "status", header: "Status", cell: (m) => <MonthStatusBadge status={m.status} />, desktopOnly: true },
   ];
 
-  return (
-    <section aria-labelledby="hasil-title" className="space-y-4">
-      <div className="px-1">
-        <h2 id="hasil-title" className="text-lg font-semibold tracking-tight">
-          Hasil simulasi
-        </h2>
-        <p className="mt-1 max-w-2xl text-sm text-muted">Tekan Simpan kalau skenarionya mau dibuka lagi nanti. Terapkan membuat pinjamannya sungguhan di Rencana.</p>
-      </div>
-      <div className={cn("grid gap-3 lg:gap-4", GRID_COLS[Math.min(results.length, 4)])}>
-        {results.map((r, i) => (
-          <ResultCard key={i} index={i} alone={results.length === 1} best={results.length > 1 && i === bestIndex} name={names[i]} result={r} buffer={buffer} stale={stale} canApply={canApply[i]} saving={saving} onSave={() => onSave(i)} onApply={() => onApply(i)} />
-        ))}
-      </div>
+  const panel = (
+    <>
+      <ResultCard best={many && index === bestIndex} name={names[index]} result={results[index]} buffer={buffer} stale={stale} canApply={canApply[index]} saving={saving} onSave={() => onSave(index)} onApply={() => onApply(index)} />
 
       <Suspense fallback={<Skeleton className="h-96 rounded-3xl" />}>
-        <SimulationChart results={results} names={names} buffer={buffer} />
+        <SimulationChart result={results[index]} name={names[index]} buffer={buffer} />
       </Suspense>
 
       <Card aria-labelledby="bulanan-title" index={2}>
         <CardHeader
           title="Tabel saldo per bulan"
           titleId="bulanan-title"
-          description={results[index].loans.length > 0 ? "Cicilan utang sudah termasuk cicilan pinjaman baru di skenario ini." : "Skenario ini tanpa pinjaman baru, jadi cicilan utang hanya yang sudah ada di Rencana."}
-          action={
-            results.length > 1 ? (
-              <div className="w-40 shrink-0 sm:w-60">
-                <Field label="Skenario">
-                  {(p) => (
-                    <Select {...p} value={String(index)} onValueChange={(v) => setPicked(Number(v))} options={names.map((n, i) => ({ value: String(i), label: n }))} />
-                  )}
-                </Field>
-              </div>
-            ) : null
-          }
+          description={`Berangkat dari Rencana dan transaksi Anda yang sebenarnya. Terbayar adalah bagian cicilan utang yang sudah dibayar, jadi tidak dikurangi dua kali. ${results[index].loans.length > 0 ? "Cicilan utang sudah termasuk cicilan pinjaman baru." : "Skenario ini tanpa pinjaman baru."}`}
         />
         <div>
           <DataTable
@@ -227,6 +237,48 @@ export function ScenarioResults({
           />
         </div>
       </Card>
+    </>
+  );
+
+  return (
+    <section aria-labelledby="hasil-title" className="space-y-4">
+      <div className="px-1">
+        <h2 id="hasil-title" className="text-lg font-semibold tracking-tight">
+          Hasil simulasi
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">Tekan Simpan kalau skenarionya mau dibuka lagi nanti. Terapkan membuat pinjamannya sungguhan di Rencana.</p>
+      </div>
+      {many ? (
+        <div>
+          <div role="tablist" aria-label="Hasil per skenario" className="flex gap-1 overflow-x-auto px-3 pt-1 lg:px-5">
+            {names.map((n, i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                id={`hasil-tab-${i}`}
+                aria-selected={i === index}
+                aria-controls="hasil-panel"
+                aria-label={i === bestIndex ? `${n}, paling aman` : undefined}
+                onClick={() => onShow(i)}
+                className={cn(
+                  "flex min-h-11 min-w-0 max-w-52 shrink-0 items-center gap-2 rounded-t-2xl px-4 text-sm font-semibold transition-colors duration-150",
+                  i === index ? "bg-surface-2 text-text" : "text-muted hover:text-text",
+                )}
+              >
+                <span className="truncate">{n}</span>
+                {i === bestIndex ? <ShieldCheck aria-hidden className="size-4 shrink-0 text-success" /> : null}
+              </button>
+            ))}
+          </div>
+          <div key={index} role="tabpanel" id="hasil-panel" aria-labelledby={`hasil-tab-${index}`} className="space-y-3 rounded-3xl bg-surface-2 p-2 lg:space-y-4 lg:p-4">
+            {panel}
+          </div>
+        </div>
+      ) : (
+        panel
+      )}
+      {many ? <ScenarioSummary results={results} names={names} statusOf={(saldo) => statusOf(saldo, buffer)} /> : null}
     </section>
   );
 }

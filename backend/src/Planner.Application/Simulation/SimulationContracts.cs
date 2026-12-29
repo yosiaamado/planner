@@ -39,7 +39,7 @@ public sealed record ScenarioInputDto(
 
 public sealed record RunSimulationRequest(List<ScenarioInputDto>? Scenarios);
 
-public sealed record MinimalPrincipalRequest(ScenarioInputDto? Scenario, int? LoanIndex, long? Step, long? MaxPokok);
+public sealed record MinimalPrincipalRequest(ScenarioInputDto? Scenario, int? LoanIndex, long? Step, long? MaxPokok, long? Buffer = null);
 
 public sealed record BreakEvenOfferDto(long? Cair, long? Cicilan);
 
@@ -58,7 +58,10 @@ public sealed record ScenarioMonthDto(
     long Saldo,
     MonthStatus Status,
     IReadOnlyDictionary<string, long> ByJenis,
-    IReadOnlyList<ScenarioLineDto> Lines);
+    IReadOnlyList<ScenarioLineDto> Lines,
+    IReadOnlyDictionary<string, long> Terbayar,
+    long Penyesuaian,
+    long KeTabungan);
 
 public sealed record MonthSaldoDto(YearMonth Bulan, long Saldo);
 

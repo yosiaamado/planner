@@ -64,10 +64,11 @@ public sealed class ScenarioRunner(CashflowInputLoader loader, IAppDbContext db)
     public static ScenarioResultDto Run(ScenarioContext context, ScenarioInputDto input) =>
         ToDto(Guarded(() => ScenarioCalculator.Run(context.Baseline, context.LoansById, context.LoanItems, ToDomain(input), context.GajiDefault)));
 
-    public static MinimalPrincipalResponse FindMinimalPrincipal(ScenarioContext context, ScenarioInputDto input, int loanIndex, long step, long maxPokok)
+    public static MinimalPrincipalResponse FindMinimalPrincipal(ScenarioContext context, ScenarioInputDto input, int loanIndex, long step, long maxPokok, long? buffer = null)
     {
+        var baseline = buffer is { } b ? context.Baseline with { BufferMinimum = b } : context.Baseline;
         var result = Guarded(() => MinimalPrincipalSearch.Find(
-            context.Baseline, context.LoansById, context.LoanItems, ToDomain(input), context.GajiDefault, loanIndex, step, maxPokok));
+            baseline, context.LoansById, context.LoanItems, ToDomain(input), context.GajiDefault, loanIndex, step, maxPokok));
         return new MinimalPrincipalResponse(
             result.Found,
             result.Pokok,
@@ -244,7 +245,10 @@ public sealed class ScenarioRunner(CashflowInputLoader loader, IAppDbContext db)
             m.Saldo,
             m.Status,
             m.ByJenis.ToDictionary(kv => SnakeCase.From(kv.Key.ToString()), kv => kv.Value),
-            m.Lines.Select(l => new ScenarioLineDto(l.Label, l.Jenis, l.Nominal, l.Source)).ToList())).ToList(),
+            m.Lines.Select(l => new ScenarioLineDto(l.Label, l.Jenis, l.Nominal, l.Source)).ToList(),
+            m.Terbayar.ToDictionary(kv => SnakeCase.From(kv.Key.ToString()), kv => kv.Value),
+            m.Penyesuaian,
+            m.KeTabungan)).ToList(),
         new MonthSaldoDto(r.SaldoTerendah.Bulan, r.SaldoTerendah.Saldo),
         r.BulanMinus,
         r.BulanDiBawahBuffer,
