@@ -216,10 +216,6 @@ public sealed class SavingsTests : IClassFixture<ApiFixture>
     public async Task SavingsPlanCheck_Errors()
     {
         var client = await SeedAsync();
-        await client.PutAsync("/api/savings/plan", new { bulan = "2027-01", nominal = 1_000_000 });
-
-        await (await client.PostAsync("/api/savings/plan-checks", new { bulan = "2027-01" }))
-            .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "ADJUSTMENT_FUTURE_MONTH");
         await (await client.PostAsync("/api/savings/plan-checks", new { bulan = "2026-12" }))
             .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "NO_PLAN");
         await (await client.DeleteAsync("/api/savings/plan-checks?bulan=2026-12")).AssertProblemAsync(HttpStatusCode.NotFound, "NOT_FOUND");
@@ -227,19 +223,17 @@ public sealed class SavingsTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task SavingsPlanCheck_NextMonth_OpensOnPayday_DatedToday()
+    public async Task SavingsPlanCheck_MonthsAhead_DatedToday()
     {
         var client = await SeedAsync();
-        await client.PutAsync("/api/savings/plan", new { bulan = "2027-01", nominal = 1_000_000 });
-        (await TabunganCellAsync(client, "2027-01")).Should().BeNull();
-
-        _factory.Clock.Set(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.FromHours(7)));
-        (await TabunganCellAsync(client, "2027-01"))!.Value.GetProperty("checkable").GetBoolean().Should().BeTrue();
-        (await client.PostAsync("/api/savings/plan-checks", new { bulan = "2027-01" })).StatusCode.Should().Be(HttpStatusCode.Created);
+        await client.PutAsync("/api/savings/plan", new { bulan = "2027-02", nominal = 1_000_000 });
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.FromHours(7)));
+        (await TabunganCellAsync(client, "2027-02"))!.Value.GetProperty("checkable").GetBoolean().Should().BeTrue();
+        (await client.PostAsync("/api/savings/plan-checks", new { bulan = "2027-02" })).StatusCode.Should().Be(HttpStatusCode.Created);
 
         var entry = (await LedgerAsync(client)).GetProperty("entries").EnumerateArray().Should().ContainSingle().Subject;
-        entry.GetProperty("tanggal").GetString().Should().Be("2026-12-28");
-        entry.GetProperty("bulanAnggaran").GetString().Should().Be("2027-01");
+        entry.GetProperty("tanggal").GetString().Should().Be("2026-12-12");
+        entry.GetProperty("bulanAnggaran").GetString().Should().Be("2027-02");
     }
 
     [Fact]

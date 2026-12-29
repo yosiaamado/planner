@@ -9,34 +9,32 @@ namespace Planner.Application.Plans;
 
 public sealed class PlanStatusReader(IAppDbContext db, IAppClock clock, DailyLinkResolver dailyLinks) : IApplicationService
 {
-    // Status exists for months that have started, plus next month, which opens on payday (PlanCheckDate).
+    // Which months get a status depends on the row's jenis: see PlanCheckDate.IsCheckWindowOpen.
     public async Task<PlanStatusData> LoadAsync(YearMonth from, YearMonth to, CancellationToken ct)
     {
-        var horizon = clock.CurrentMonth.AddMonths(1);
-        var last = to < horizon ? to : horizon;
-        if (last < from)
+        if (to < from)
         {
             return PlanStatusData.Empty;
         }
 
-        var months = Enumerable.Range(0, from.MonthsUntil(last) + 1).Select(from.AddMonths).ToList();
+        var months = Enumerable.Range(0, from.MonthsUntil(to) + 1).Select(from.AddMonths).ToList();
         var plans = await db.PlanItems.AsNoTracking()
-            .Where(i => i.Bulan >= from && i.Bulan <= last)
+            .Where(i => i.Bulan >= from && i.Bulan <= to)
             .GroupBy(i => new { i.PlatformId, i.Bulan })
             .Select(g => new { g.Key.PlatformId, g.Key.Bulan, Sum = g.Sum(i => i.Nominal) })
             .ToListAsync(ct);
         var realisasi = await db.Transactions.AsNoTracking()
-            .Where(t => t.BulanAnggaran >= from && t.BulanAnggaran <= last)
+            .Where(t => t.BulanAnggaran >= from && t.BulanAnggaran <= to)
             .GroupBy(t => new { t.PlatformId, t.BulanAnggaran })
             .Select(g => new { g.Key.PlatformId, g.Key.BulanAnggaran, Sum = g.Sum(t => t.Nominal) })
             .ToListAsync(ct);
         var lunas = (await db.BillAdjustments.AsNoTracking()
-                .Where(a => a.Tipe == BillAdjustment.TandaiLunas && a.Bulan >= from && a.Bulan <= last)
+                .Where(a => a.Tipe == BillAdjustment.TandaiLunas && a.Bulan >= from && a.Bulan <= to)
                 .Select(a => new { a.PlatformId, a.Bulan })
                 .ToListAsync(ct))
             .Select(a => (a.PlatformId, a.Bulan))
             .ToHashSet();
-        var checks = await db.PlanChecks.AsNoTracking().Where(c => c.Bulan >= from && c.Bulan <= last).ToListAsync(ct);
+        var checks = await db.PlanChecks.AsNoTracking().Where(c => c.Bulan >= from && c.Bulan <= to).ToListAsync(ct);
 
         var transactionIds = checks.Where(c => c.TransactionId is not null).Select(c => c.TransactionId!.Value).ToList();
         var transactionNominals = transactionIds.Count == 0
@@ -50,10 +48,10 @@ public sealed class PlanStatusReader(IAppDbContext db, IAppClock clock, DailyLin
                 .ToDictionaryAsync(e => e.Id, e => e.Nominal, ct);
 
         var savingsPlans = await db.SavingsPlans.AsNoTracking()
-            .Where(p => p.Bulan >= from && p.Bulan <= last)
+            .Where(p => p.Bulan >= from && p.Bulan <= to)
             .ToDictionaryAsync(p => p.Bulan, p => p.Nominal, ct);
         var setor = await db.SavingsEntries.AsNoTracking()
-            .Where(e => e.Tipe == SavingsTipe.Setor && e.BulanAnggaran >= from && e.BulanAnggaran <= last)
+            .Where(e => e.Tipe == SavingsTipe.Setor && e.BulanAnggaran >= from && e.BulanAnggaran <= to)
             .GroupBy(e => e.BulanAnggaran)
             .Select(g => new { g.Key, Sum = g.Sum(e => e.Nominal) })
             .ToDictionaryAsync(x => x.Key, x => x.Sum, ct);
@@ -121,11 +119,6 @@ public sealed class PlanStatusData(
 
     public PlanCellStatusDto? Tabungan(YearMonth bulan)
     {
-        if (!PlanCheckDate.IsCheckWindowOpen(bulan, today, Jenis.PengeluaranRutin, null, tanggalBatasGaji))
-        {
-            return null;
-        }
-
         var rencana = savingsPlans.GetValueOrDefault(bulan);
         var check = savingsChecks.GetValueOrDefault(bulan);
         var checkRef = check is null

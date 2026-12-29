@@ -175,7 +175,7 @@ public sealed class PlanCheckTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Grid_NextMonthCheckable_OnlyFromPayday()
+    public async Task Grid_NextMonth_GajiFromPayday_ExpenseAnytime()
     {
         var s = await SeedAsync();
         await s.Client.PutCellAsync(s.Gaji, "2027-01", 8_000_000);
@@ -183,7 +183,7 @@ public sealed class PlanCheckTests : IClassFixture<ApiFixture>
 
         _factory.Clock.Set(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.FromHours(7)));
         (await CellAsync(s.Client, s.Gaji, "2027-01")).Should().BeNull();
-        (await CellAsync(s.Client, s.Kredivo, "2027-01")).Should().BeNull();
+        (await CellAsync(s.Client, s.Kredivo, "2027-01"))!.Value.GetProperty("checkable").GetBoolean().Should().BeTrue();
 
         _factory.Clock.Set(new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.FromHours(7)));
         (await CellAsync(s.Client, s.Gaji, "2027-01"))!.Value.GetProperty("checkable").GetBoolean().Should().BeTrue();
@@ -203,6 +203,24 @@ public sealed class PlanCheckTests : IClassFixture<ApiFixture>
         transaction.Tanggal.Should().Be(new DateOnly(2026, 12, 28));
         transaction.BulanAnggaran.Should().Be(new YearMonth(2027, 1));
         (await CellAsync(s.Client, s.Kredivo, "2027-01"))!.Value.GetProperty("checked").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CheckExpense_MonthsAhead_DatedToday_AndUncheckable()
+    {
+        var s = await SeedAsync();
+        await s.Client.PutCellAsync(s.Kredivo, "2027-02", 1_000_000);
+        _factory.Clock.Set(new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.FromHours(7)));
+
+        (await CheckAsync(s.Client, s.Kredivo, "2027-02")).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var transaction = (await TransactionsAsync(s, s.Kredivo)).Should().ContainSingle().Subject;
+        transaction.Tanggal.Should().Be(new DateOnly(2026, 12, 10));
+        transaction.BulanAnggaran.Should().Be(new YearMonth(2027, 2));
+        (await CellAsync(s.Client, s.Kredivo, "2027-02"))!.Value.GetProperty("checked").GetBoolean().Should().BeTrue();
+
+        (await UncheckAsync(s.Client, s.Kredivo, "2027-02")).IsSuccessStatusCode.Should().BeTrue();
+        (await TransactionsAsync(s, s.Kredivo)).Should().BeEmpty();
     }
 
     [Fact]
@@ -234,7 +252,7 @@ public sealed class PlanCheckTests : IClassFixture<ApiFixture>
     {
         var s = await SeedAsync();
         await s.Client.PutCellAsync(s.Kredivo, "2026-12", 1_000_000);
-        await s.Client.PutCellAsync(s.Kredivo, "2027-01", 1_000_000);
+        await s.Client.PutCellAsync(s.Gaji, "2027-02", 1_000_000);
         var harian = await s.Client.CreatePlatformAsync("Biaya hidup", "pengeluaran_rutin");
         var harianMasuk = await s.Client.CreatePlatformAsync("Pemasukan lain", "pemasukan_tambahan");
         var arsip = await s.Client.CreatePlatformAsync("Arsip", "pengeluaran_rutin");
@@ -249,7 +267,7 @@ public sealed class PlanCheckTests : IClassFixture<ApiFixture>
         });
         (await s.Client.PostAsync($"/api/platforms/{arsip}/archive")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        await (await CheckAsync(s.Client, s.Kredivo, "2027-01")).AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "ADJUSTMENT_FUTURE_MONTH");
+        await (await CheckAsync(s.Client, s.Gaji, "2027-02")).AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "ADJUSTMENT_FUTURE_MONTH");
         await (await CheckAsync(s.Client, harian, "2026-12")).AssertProblemAsync(HttpStatusCode.Conflict, "PLATFORM_DAILY_LINKED");
         await (await CheckAsync(s.Client, harianMasuk, "2026-12")).AssertProblemAsync(HttpStatusCode.Conflict, "PLATFORM_DAILY_LINKED");
         await (await CheckAsync(s.Client, s.Gaji, "2026-12")).AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "NO_PLAN");
@@ -361,19 +379,21 @@ public sealed class PlanCheckTests : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Grid_StatusOnlyUpToCurrentMonth()
+    public async Task Grid_ExpenseStatusEveryMonth_IncomeOnlyUpToCurrent()
     {
         var s = await SeedAsync();
         foreach (var bulan in new[] { "2026-12", "2027-01", "2027-02" })
         {
             await s.Client.PutCellAsync(s.Kredivo, bulan, 1_000_000);
+            await s.Client.PutCellAsync(s.Gaji, bulan, 8_000_000);
         }
 
         var grid = await GridAsync(s.Client);
-        var kredivo = grid.GetProperty("groups").EnumerateArray().SelectMany(g => g.GetProperty("platforms").EnumerateArray())
-            .Single(p => p.GetProperty("platformId").GetGuid() == s.Kredivo);
+        IEnumerable<string> StatusMonths(Guid id) => grid.GetProperty("groups").EnumerateArray().SelectMany(g => g.GetProperty("platforms").EnumerateArray())
+            .Single(p => p.GetProperty("platformId").GetGuid() == id).GetProperty("status").EnumerateObject().Select(p => p.Name);
 
-        kredivo.GetProperty("status").EnumerateObject().Select(p => p.Name).Should().Equal("2026-12");
+        StatusMonths(s.Kredivo).Should().Equal("2026-12", "2027-01", "2027-02");
+        StatusMonths(s.Gaji).Should().Equal("2026-12");
         grid.GetProperty("tabungan").GetProperty("status").EnumerateObject().Should().BeEmpty();
     }
 

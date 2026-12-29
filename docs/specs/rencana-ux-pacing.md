@@ -12,7 +12,7 @@ Size: Large · Spec in English with Indonesian domain terms. All user-facing cop
 - Dashboard `DashboardService` (`Application/Dashboard/DashboardService.cs`). Bills of the current month = `billService.GetMonthAsync(cur)` with `Sisa` and `Status`.
 
 ## Requirement
-- AC-1 Rencana cells for months ≤ current show a **round status circle** left of the amount: empty = belum, orange = sebagian, green = lunas/diterima/disetor/lebih. The circle is the check toggle when `checkable`. Hover/focus (desktop) → tooltip; tap on the amount (touch) → popover with the same info: status label, Rencana, Realisasi, Sisa (+ Lebih when > 0).
+- AC-1 Rencana cells for months ≤ current (expenses, instalments and savings: any month) show a **round status circle** left of the amount: empty = belum, orange = sebagian, green = lunas/diterima/disetor/lebih. The circle is the check toggle when `checkable`. Hover/focus (desktop) → tooltip; tap on the amount (touch) → popover with the same info: status label, Rencana, Realisasi, Sisa (+ Lebih when > 0).
 - AC-2 Inline edit of Rencana cells (empty, or a single manual item with no loan): Enter saves, Esc cancels, blur saves if changed. Cells with loan items and Daily Budget rows keep the existing modal/sheet.
 - AC-3 Every checklist in the app is round (custom control; native `type="checkbox"` banned), including the dashboard bills list.
 - AC-4 Checking a `Jenis.Pemasukan` row creates the transaction dated on **payday**: day `platform.TanggalJatuhTempo ?? settings.TanggalBatasGaji` in month **M−1** for budget month M (clamped to month end), even if that date is not today.

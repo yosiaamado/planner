@@ -42,7 +42,7 @@ All endpoints: authenticated session cookie (existing auth), user-scoped via que
 ```
 - `status`: `belum | sebagian | lunas | lebih | tanpa_rencana` (rencana 0 & realisasi > 0 → `tanpa_rencana`). Entry omitted when rencana = 0, realisasi = 0, not checked.
 - `checked`: a `plan_checks` row exists. `ditandaiLunas`: a `bill_adjustments` `tandai_lunas` row exists (platform rows only). Status is evaluated with `manualLunas = checked || ditandaiLunas` (checked ⇒ at least `lunas`; realisasi > rencana still `lebih` because `BillStatusCalculator` returns Lunas for manual — keep that: manual ⇒ `lunas`, `lebih` = excess amount field still filled).
-- `checkable` (checkbox enabled): month ≤ current month AND row not daily-linked AND platform active AND not `ditandaiLunas` AND (`checked` OR rencana > 0).
+- `checkable` (checkbox enabled): check window open (expenses/instalments/savings: any month; income: month ≤ current, or next month from payday) AND row not daily-linked AND platform active AND not `ditandaiLunas` AND (`checked` OR rencana > 0).
 - `check`: `null` when unchecked; else `{ "autoId": "0193…" | null, "autoNominal": 1000000 | null }` — id + current nominal of the auto transaction (platform rows) or auto savings entry (Tabungan row); null when the check created nothing.
 - Realisasi for platform rows = Σ transactions.nominal where platform_id & bulan_anggaran match. For the Tabungan row = Σ `setor` entries with that bulan_anggaran (tarik ignored).
 
@@ -82,7 +82,7 @@ Existing response plus:
   | 404 | NOT_FOUND | platform not found / other user | "Data tidak ditemukan." |
   | 409 | PLATFORM_DAILY_LINKED | platform is daily expense or income platform | "Baris Daily Budget tidak bisa dicentang. Catat lewat Daily Budget." |
   | 422 | PLATFORM_ARCHIVED | platform inactive | (existing `EnsureActive` message) |
-  | 422 | ADJUSTMENT_FUTURE_MONTH | bulan > current month, except next month once today ≥ payday (`TanggalBatasGaji`; gaji rows: own due day first) — expenses and savings are then dated today | "Bulan yang belum berjalan tidak bisa dicentang." |
+  | 422 | ADJUSTMENT_FUTURE_MONTH | income rows only: bulan > current month, except next month once today ≥ payday (`TanggalBatasGaji`; gaji rows: own due day first). Expenses, instalments and savings can be checked for any month; months ahead are dated today | "Bulan yang belum berjalan tidak bisa dicentang." |
   | 422 | NO_PLAN (new) | rencana = 0 | "Tidak ada rencana di bulan ini." |
   | 409 | ADJUSTMENT_EXISTS | `tandai_lunas` exists for platform+bulan | "Tagihan ini sudah ditandai lunas." |
   | 409 | PLAN_ALREADY_CHECKED (new) | check exists (incl. unique-index race → map `DbUpdateException` 23505) | "Rencana ini sudah dicentang." |
@@ -117,7 +117,7 @@ Existing response plus:
 - Body/validation/response identical to `POST /api/plans/fill` minus `platformId`: `{ "from", "to", "nominal", "onlyEmpty" }` → `{ "updated": 12, "skipped": 0 }` (pattern `PlanService.FillAsync`, max 36 months).
 
 ### POST /api/savings/plan-checks · DELETE /api/savings/plan-checks?bulan={yyyy-MM}
-- POST body `{ "bulan": "2026-12" }`. Same errors as plan checks minus platform ones (ADJUSTMENT_FUTURE_MONTH, NO_PLAN when no savings plan, PLAN_ALREADY_CHECKED). Effect: sisa = plan − Σsetor(bulan); if > 0 create entry `{tipe: setor, nominal: sisa, tanggal: PlanCheckDate.For(bulan, today, null), bulanAnggaran: bulan, keterangan: "Setoran rencana"}`; insert check with `platform_id = null`, `savings_entry_id`. 201 → `PlanCellStatus` of the Tabungan cell.
+- POST body `{ "bulan": "2026-12" }`. Same errors as plan checks minus platform ones (NO_PLAN when no savings plan, PLAN_ALREADY_CHECKED). Effect: sisa = plan − Σsetor(bulan); if > 0 create entry `{tipe: setor, nominal: sisa, tanggal: PlanCheckDate.For(bulan, today, null), bulanAnggaran: bulan, keterangan: "Setoran rencana"}`; insert check with `platform_id = null`, `savings_entry_id`. 201 → `PlanCellStatus` of the Tabungan cell.
 - DELETE: 204; deletes check + linked entry; if that makes balance negative → 409 `SAVINGS_BALANCE_NEGATIVE` and nothing is deleted. 404 if no check.
 
 ### GET/PUT /api/settings (changed)

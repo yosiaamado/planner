@@ -173,13 +173,9 @@ public sealed class SavingsService(
     {
         var bulan = request.Bulan!.Value;
         (await bounds.BeginAsync(ct)).Month("bulan", bulan).ThrowIfInvalid();
-        // Jenis is a non-Pemasukan stand-in: savings follow the same check window and date as expenses.
+        // Jenis is a non-Pemasukan stand-in: savings are dated like expenses and, like them, can be checked for any month.
         var batasGaji = await db.Settings.AsNoTracking().Select(s => (int?)s.TanggalBatasGaji).FirstOrDefaultAsync(ct)
             ?? UserSettings.DefaultTanggalBatasGaji;
-        if (!PlanCheckDate.IsCheckWindowOpen(bulan, clock.Today, Jenis.PengeluaranRutin, null, batasGaji))
-        {
-            throw new DomainException(ErrorCodes.AdjustmentFutureMonth, "Bulan yang belum berjalan tidak bisa dicentang.");
-        }
 
         var rencana = await db.SavingsPlans.AsNoTracking().Where(p => p.Bulan == bulan).Select(p => (long?)p.Nominal).FirstOrDefaultAsync(ct) ?? 0;
         if (rencana == 0)

@@ -59,9 +59,15 @@ function cellStatus(rencana: number, realisasi: number, platformId: string | nul
   };
 }
 
+// Mirrors PlanCheckDate.IsCheckWindowOpen without the payday rule: expenses any month, income only months that have started.
+function checkWindowOpen(platformId: string, bulan: string) {
+  const jenis = state.platforms.find((p) => p.id === platformId)?.jenis;
+  return bulan <= currentMonth() || (!!jenis && !INCOME.includes(jenis));
+}
+
 function platformStatus(platformId: string, months: string[], isActive: boolean) {
   const out: Record<string, PlanCellStatus> = {};
-  for (const m of months.filter((x) => x <= currentMonth())) {
+  for (const m of months.filter((x) => checkWindowOpen(platformId, x))) {
     const s = cellStatus(planOf(platformId, m), realisasiOf(platformId, m), platformId, m, isActive && !dailyLinkOf(platformId));
     if (s) out[m] = s;
   }
@@ -69,7 +75,7 @@ function platformStatus(platformId: string, months: string[], isActive: boolean)
 }
 
 function checkTransactionDate(bulan: string) {
-  return bulan === currentMonth() ? todayJakarta() : `${bulan}-28`;
+  return bulan >= currentMonth() ? todayJakarta() : `${bulan}-28`;
 }
 
 function buildGrid(from: string, to: string): PlanGrid {
@@ -142,10 +148,8 @@ function buildGrid(from: string, to: string): PlanGrid {
     const nominal = savingsPlanOf(m);
     if (nominal > 0) tabunganCells[m] = { nominal };
     tabunganTotal += nominal;
-    if (m <= currentMonth()) {
-      const s = cellStatus(nominal, setorOf(m), null, m, true);
-      if (s) tabunganStatus[m] = s;
-    }
+    const s = cellStatus(nominal, setorOf(m), null, m, true);
+    if (s) tabunganStatus[m] = s;
   }
   return { months, groups, tabungan: { total: tabunganTotal, cells: tabunganCells, status: tabunganStatus }, summary };
 }
@@ -193,7 +197,7 @@ export const plansHandlers = [
     if (!platform) return problem(404, "NOT_FOUND", "Data tidak ditemukan.");
     if (dailyLinkOf(b.platformId)) return problem(409, "PLATFORM_DAILY_LINKED", "Baris Daily Budget tidak bisa dicentang. Catat lewat Daily Budget.");
     if (!platform.isActive) return problem(422, "PLATFORM_ARCHIVED", "Platform diarsipkan.");
-    if (b.bulan > currentMonth()) return problem(422, "ADJUSTMENT_FUTURE_MONTH", "Bulan yang belum berjalan tidak bisa dicentang.");
+    if (!checkWindowOpen(b.platformId, b.bulan)) return problem(422, "ADJUSTMENT_FUTURE_MONTH", "Bulan yang belum berjalan tidak bisa dicentang.");
     const rencana = planOf(b.platformId, b.bulan);
     if (rencana === 0) return problem(422, "NO_PLAN", "Tidak ada rencana di bulan ini.");
     if (checkOf(b.platformId, b.bulan)) return problem(409, "PLAN_ALREADY_CHECKED", "Rencana ini sudah dicentang.");
@@ -241,7 +245,6 @@ export const plansHandlers = [
   }),
   http.post("*/api/savings/plan-checks", async ({ request }) => {
     const b = (await request.json()) as { bulan: string };
-    if (b.bulan > currentMonth()) return problem(422, "ADJUSTMENT_FUTURE_MONTH", "Bulan yang belum berjalan tidak bisa dicentang.");
     const rencana = savingsPlanOf(b.bulan);
     if (rencana === 0) return problem(422, "NO_PLAN", "Tidak ada rencana di bulan ini.");
     if (checkOf(null, b.bulan)) return problem(409, "PLAN_ALREADY_CHECKED", "Rencana ini sudah dicentang.");

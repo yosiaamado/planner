@@ -12,7 +12,7 @@ public static class PlanCheckDate
             return new DateOnly(previous.Year, previous.Month, DayOfMonth(previous, tanggalJatuhTempo ?? tanggalBatasGaji));
         }
 
-        // Next month's bills paid early from this month's salary leave the balance today, not on their due day.
+        // Bills paid ahead leave the balance today, not on their due day.
         if (bulan >= YearMonth.From(today))
         {
             return today;
@@ -21,11 +21,11 @@ public static class PlanCheckDate
         return new DateOnly(bulan.Year, bulan.Month, tanggalJatuhTempo is { } d ? DayOfMonth(bulan, d) : DateTime.DaysInMonth(bulan.Year, bulan.Month));
     }
 
-    // The next budget month opens on payday: its gaji has arrived, and its bills and savings may already be paid from it.
+    // Money going out can be paid ahead for any month. Income only opens once it can have arrived: next month's, from payday.
     public static bool IsCheckWindowOpen(YearMonth bulan, DateOnly today, Jenis jenis, int? tanggalJatuhTempo, int tanggalBatasGaji)
     {
         var current = YearMonth.From(today);
-        if (bulan <= current)
+        if (bulan <= current || !jenis.IsIncome())
         {
             return true;
         }
